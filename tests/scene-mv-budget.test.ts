@@ -72,10 +72,10 @@ async function song(hh: Harness, user: TestUser): Promise<string> {
 const call = (hh: Harness, who: TestUser, method: 'GET' | 'POST' | 'DELETE', url: string, payload?: unknown) =>
   hh.app.inject({ method, url, headers: who.authHeader, ...(payload !== undefined ? { payload: payload as never } : {}) });
 
-/** A two-shot draft over 16 s: two 8-second clips, $0.48 at $0.03/s. */
+/** A 15-second draft: two 8-second clips, $0.48 at $0.03/s. */
 async function twoShotDraft(hh: Harness, who: TestUser): Promise<string> {
   const track = await song(hh, who);
-  const d = await call(hh, who, 'POST', `/v1/tracks/${track}/scene-mvs`, { clipStart: 0, clipEnd: 16, style: 'neon_rain' });
+  const d = await call(hh, who, 'POST', `/v1/tracks/${track}/scene-mvs`, { start: 0, seconds: 15, style: 'neon_rain' });
   const id = d.json().id as string;
   await call(hh, who, 'PATCH', `/v1/scene-mvs/${id}`, { shots: ['one', 'two'] });
   return id;

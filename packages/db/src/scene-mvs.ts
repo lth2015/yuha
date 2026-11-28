@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type mysql from 'mysql2/promise';
 import { db, execute, query, queryOne, withTx } from './pool.js';
+import { consumeReservation, releaseReservation, reserveUnit } from './ledger.js';
 
 /**
  * AI scene MV jobs and their shots (migration 0036; docs/AI_SCENE_MV_SPEC.md).
@@ -151,6 +152,26 @@ async function refundUnsent(sceneMvId: string, tx: mysql.PoolConnection): Promis
   );
 }
 
+/**
+ * What the owner pays for an MV (docs/AI_VIDEO_LITE_PLAN.md §1): song credits,
+ * through the same ledger as a song, keyed by the MV's id. Reserved when it
+ * starts, spent only when it is ready to download, and given back when it
+ * fails, is cancelled or is stopped by a deletion — the platform carries the
+ * video service's bill for those. A staff test reserves nothing, so there is
+ * nothing to settle. Called inside the transaction that moves the MV.
+ */
+async function settleCredit(sceneMvId: string, ownerId: string, how: 'spend' | 'return', tx: mysql.PoolConnection): Promise<void> {
+  const reserve = await queryOne<{ units: number }>(
+    `SELECT units FROM ledger_entries WHERE job_id = ? AND entry_type = 'reserve'`,
+    [sceneMvId],
+    tx,
+  );
+  if (!reserve) return;
+  const units = Number(reserve.units);
+  if (how === 'spend') await consumeReservation({ userId: ownerId, jobId: sceneMvId, units, reason: 'scene_mv_delivered' }, tx);
+  else await releaseReservation({ userId: ownerId, jobId: sceneMvId, units, reason: 'scene_mv_returned' }, tx);
+}
+
 /** What this MV's attempts may have cost, refunds excluded (for the console and reconciliation). */
 export async function sceneMvSpendMicros(params: { sceneMvId?: string } = {}): Promise<number> {
   const row = await queryOne<{ n: number }>(
@@ -206,8 +227,11 @@ export async function queueSceneMv(
   id: string,
   ownerId: string,
   budget?: SceneMvBudget | null,
-): Promise<{ ok: true } | { ok: false; reason: 'not_found' | 'not_draft' | 'busy' | SceneMvBudgetRefusal }> {
-  type Out = { ok: true } | { ok: false; reason: 'not_found' | 'not_draft' | 'busy' | SceneMvBudgetRefusal };
+  /** Song credits the owner pays; 0 or absent for a staff test. Reserved last, so a refusal above reserves nothing. */
+  priceUnits = 0,
+): Promise<{ ok: true } | { ok: false; reason: 'not_found' | 'not_draft' | 'busy' | 'insufficient_credits' | SceneMvBudgetRefusal }> {
+  type Out = { ok: true } | { ok: false; reason: 'not_found' | 'not_draft' | 'busy' | 'insufficient_credits' | SceneMvBudgetRefusal };
+  class NoCredits extends Error {}
   const run = () =>
     withTx(async (tx): Promise<Out> => {
       const row = await queryOne<{ status: SceneMvStatus }>(`SELECT status FROM scene_mvs WHERE id = ? AND owner_id = ? FOR UPDATE`, [id, ownerId], tx);
@@ -233,6 +257,11 @@ export async function queueSceneMv(
           }
         }
         await execute(`UPDATE scene_mvs SET status = 'queued', queued_at = UTC_TIMESTAMP(3) WHERE id = ?`, [id], tx);
+        if (priceUnits > 0) {
+          const held = await reserveUnit({ userId: ownerId, jobId: id, units: priceUnits, reason: 'scene_mv_reserve' }, tx);
+          // Thrown, not returned: the budget rows and the queue move above must roll back with it.
+          if (!held.ok) throw new NoCredits();
+        }
         return { ok: true };
       };
       return start();
@@ -243,6 +272,7 @@ export async function queueSceneMv(
     const out = await holdingBudgetLock(run);
     return out === 'locked' ? { ok: false, reason: 'budget' } : out;
   } catch (err) {
+    if (err instanceof NoCredits) return { ok: false, reason: 'insufficient_credits' };
     if ((err as { errno?: number }).errno === ER_DUP_ENTRY) return { ok: false, reason: 'busy' };
     throw err;
   }
@@ -258,7 +288,7 @@ export async function advanceSceneMv(
   if (!MOVES[from]?.includes(to)) return false;
   if (to === 'ready' && !extra.outputKey) throw new Error('a ready scene MV needs its output');
   return withTx(async (tx) => {
-    const row = await queryOne<{ status: SceneMvStatus }>(`SELECT status FROM scene_mvs WHERE id = ? FOR UPDATE`, [id], tx);
+    const row = await queryOne<{ status: SceneMvStatus; owner_id: string }>(`SELECT status, owner_id FROM scene_mvs WHERE id = ? FOR UPDATE`, [id], tx);
     if (row?.status !== from) return false;
     const ends = to === 'ready' || to === 'failed';
     await execute(
@@ -267,7 +297,9 @@ export async function advanceSceneMv(
       [to, extra.outputKey ?? null, to === 'failed' ? (extra.failure ?? 'failed').slice(0, 64) : null, extra.expiresAt ?? null, id],
       tx,
     );
+    if (to === 'ready') await settleCredit(id, row.owner_id, 'spend', tx);
     if (to === 'failed') {
+      await settleCredit(id, row.owner_id, 'return', tx);
       await refundUnsent(id, tx);
       await execute(`UPDATE scene_mv_shots SET status = 'cancelled' WHERE scene_mv_id = ? AND status IN ('pending','running','failed')`, [id], tx);
     }
@@ -280,6 +312,7 @@ export async function cancelSceneMv(id: string, ownerId: string): Promise<boolea
   return withTx(async (tx) => {
     const row = await queryOne<{ status: SceneMvStatus }>(`SELECT status FROM scene_mvs WHERE id = ? AND owner_id = ? FOR UPDATE`, [id, ownerId], tx);
     if (!row || !OPEN.includes(row.status)) return false;
+    await settleCredit(id, ownerId, 'return', tx);
     await refundUnsent(id, tx);
     await execute(`UPDATE scene_mvs SET status = 'cancelled', finished_at = UTC_TIMESTAMP(3) WHERE id = ?`, [id], tx);
     await execute(`UPDATE scene_mv_shots SET status = 'cancelled' WHERE scene_mv_id = ? AND status IN ('pending','running','failed')`, [id], tx);
@@ -432,7 +465,7 @@ export async function finishShot(
   if (!ref) return;
   await withTx(async (tx) => {
     // The job first, then the shot: the order cancelSceneMv takes them in.
-    const mv = await queryOne<{ status: SceneMvStatus }>(`SELECT status FROM scene_mvs WHERE id = ? FOR UPDATE`, [ref.scene_mv_id], tx);
+    const mv = await queryOne<{ status: SceneMvStatus; owner_id: string }>(`SELECT status, owner_id FROM scene_mvs WHERE id = ? FOR UPDATE`, [ref.scene_mv_id], tx);
     const shot = await queryOne<{ status: SceneMvShotStatus; attempts: number }>(
       `SELECT status, attempts FROM scene_mv_shots WHERE id = ? FOR UPDATE`,
       [shotId],
@@ -449,6 +482,7 @@ export async function finishShot(
     }
     await execute(`UPDATE scene_mv_shots SET status = 'failed', failure = ?, finished_at = UTC_TIMESTAMP(3) WHERE id = ?`, [outcome.failure.slice(0, 64), shotId], tx);
     if (Number(shot.attempts) >= SHOT_TRIES || outcome.final) {
+      await settleCredit(ref.scene_mv_id, mv.owner_id, 'return', tx);
       await refundUnsent(ref.scene_mv_id, tx);
       await execute(`UPDATE scene_mvs SET status = 'failed', failure = 'shot_failed', finished_at = UTC_TIMESTAMP(3) WHERE id = ?`, [ref.scene_mv_id], tx);
       await execute(`UPDATE scene_mv_shots SET status = 'cancelled' WHERE scene_mv_id = ? AND status IN ('pending','failed') AND id <> ?`, [ref.scene_mv_id, shotId], tx);
@@ -473,8 +507,15 @@ export async function sceneMvStorageKeys(trackId: string): Promise<string[]> {
  */
 export async function stopAndScrubSceneMvs(trackId: string): Promise<void> {
   await withTx(async (tx) => {
-    const mvs = await query<{ id: string }>(`SELECT id FROM scene_mvs WHERE track_id = ? FOR UPDATE`, [trackId], tx);
-    for (const mv of mvs) await refundUnsent(mv.id, tx);
+    const mvs = await query<{ id: string; owner_id: string; status: SceneMvStatus }>(
+      `SELECT id, owner_id, status FROM scene_mvs WHERE track_id = ? FOR UPDATE`,
+      [trackId],
+      tx,
+    );
+    for (const mv of mvs) {
+      if (OPEN.includes(mv.status)) await settleCredit(mv.id, mv.owner_id, 'return', tx);
+      await refundUnsent(mv.id, tx);
+    }
     await execute(
       `UPDATE scene_mvs SET status = IF(status IN ('draft','queued','generating','composing'), 'cancelled', status),
               finished_at = COALESCE(finished_at, UTC_TIMESTAMP(3)), description = NULL WHERE track_id = ?`,
@@ -542,7 +583,8 @@ export async function sceneMvKeys(id: string): Promise<string[]> {
 /** Stops one MV and drops what was written for it; the first step of deleting it, as for a song's. */
 export async function stopAndScrubSceneMv(id: string): Promise<void> {
   await withTx(async (tx) => {
-    await query(`SELECT id FROM scene_mvs WHERE id = ? FOR UPDATE`, [id], tx);
+    const mv = await queryOne<{ owner_id: string; status: SceneMvStatus }>(`SELECT owner_id, status FROM scene_mvs WHERE id = ? FOR UPDATE`, [id], tx);
+    if (mv && OPEN.includes(mv.status)) await settleCredit(id, mv.owner_id, 'return', tx);
     await refundUnsent(id, tx);
     await execute(
       `UPDATE scene_mvs SET status = IF(status IN ('draft','queued','generating','composing'), 'cancelled', status),

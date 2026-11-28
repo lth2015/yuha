@@ -23,19 +23,22 @@ import {
 export default async function sceneMvRoutes(app: FastifyInstance, opts: { ctx: AppContext }) {
   const { ctx } = opts;
   const idParam = z.object({ id: z.string().uuid() });
+  // `{ start, seconds: 8 | 15 }`; `{ clipStart, clipEnd }` is still read when it spans one of those (sceneMvPlan).
   const draftBody = z.object({
-    clipStart: z.number().min(0),
-    clipEnd: z.number().positive(),
+    start: z.number().min(0).optional(),
+    seconds: z.number().positive().optional(),
+    clipStart: z.number().min(0).optional(),
+    clipEnd: z.number().positive().optional(),
     style: z.enum(SCENE_MV_STYLES),
     description: z.string().max(300).nullable().optional(),
   });
-  const shotsBody = z.object({ shots: z.array(z.string().trim().min(1).max(300)).min(1).max(4) });
+  const shotsBody = z.object({ shots: z.array(z.string().trim().min(1).max(300)).min(1).max(2) });
   const guard = async (req: { user?: { role?: string } | null }) => assertSceneMvAllowed(ctx, req.user?.role);
 
   app.post('/v1/tracks/:id/scene-mvs', { preHandler: app.requireAuth }, async (req, reply) => {
     await guard(req);
     const { id } = idParam.parse(req.params);
-    return reply.code(201).send(await draftSceneMv(ctx, req.user!.id, id, draftBody.parse(req.body)));
+    return reply.code(201).send(await draftSceneMv(ctx, req.user!.id, id, draftBody.parse(req.body), req.user!.role));
   });
 
   app.get('/v1/tracks/:id/scene-mvs', { preHandler: app.requireAuth }, async (req, reply) => {
@@ -45,7 +48,7 @@ export default async function sceneMvRoutes(app: FastifyInstance, opts: { ctx: A
     if (!track || track.deleted_at || track.owner_id !== req.user!.id) throw new AppError('NOT_FOUND', 'no such song');
     const items = [];
     for (const row of await listSceneMvsForTrack(id)) {
-      const v = await viewSceneMv(row.id, req.user!.id);
+      const v = await viewSceneMv(row.id, req.user!.id, req.user!.role);
       if (v) items.push(v);
     }
     return reply.header('cache-control', 'no-store').send({ items });
@@ -54,7 +57,7 @@ export default async function sceneMvRoutes(app: FastifyInstance, opts: { ctx: A
   app.get('/v1/scene-mvs/:id', { preHandler: app.requireAuth }, async (req, reply) => {
     await guard(req);
     const { id } = idParam.parse(req.params);
-    const v = await viewSceneMv(id, req.user!.id);
+    const v = await viewSceneMv(id, req.user!.id, req.user!.role);
     if (!v) throw new AppError('NOT_FOUND', 'no such scene MV');
     return reply.header('cache-control', 'no-store').send(v);
   });
@@ -62,19 +65,19 @@ export default async function sceneMvRoutes(app: FastifyInstance, opts: { ctx: A
   app.patch('/v1/scene-mvs/:id', { preHandler: app.requireAuth }, async (req) => {
     await guard(req);
     const { id } = idParam.parse(req.params);
-    return editSceneMvShots(id, req.user!.id, shotsBody.parse(req.body).shots);
+    return editSceneMvShots(id, req.user!.id, shotsBody.parse(req.body).shots, req.user!.role);
   });
 
   app.post('/v1/scene-mvs/:id/start', { preHandler: app.requireAuth }, async (req, reply) => {
     await guard(req);
     const { id } = idParam.parse(req.params);
-    return reply.code(202).send(await startSceneMv(ctx, id, req.user!.id));
+    return reply.code(202).send(await startSceneMv(ctx, id, req.user!.id, req.user!.role));
   });
 
   app.post('/v1/scene-mvs/:id/cancel', { preHandler: app.requireAuth }, async (req) => {
     await guard(req);
     const { id } = idParam.parse(req.params);
-    return cancelOwnSceneMv(ctx, id, req.user!.id);
+    return cancelOwnSceneMv(ctx, id, req.user!.id, req.user!.role);
   });
 
   app.get('/v1/scene-mvs/:id/download', { preHandler: app.requireAuth }, async (req, reply) => {
