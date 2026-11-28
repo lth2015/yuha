@@ -413,7 +413,7 @@ async function openSceneMv(page, state) {
     }
     return route.fulfill({ json: fixture });
   });
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await openPhotoVideo(page);
   await page.locator('.scene-mv-entry > summary').click();
   await page.waitForSelector('.scene-mv', { timeout: 10_000 });
