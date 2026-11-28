@@ -10,22 +10,25 @@ import { Blob as NetworkBlob } from 'node:buffer';
 
 const job = {
   id: 'mv-1', trackId: 'song-1', status: 'generating', style: 'neon_rain',
-  clipStart: 45, clipEnd: 75, shots: [{ idx: 0, status: 'succeeded' }, { idx: 1, status: 'submitted' },
-    { idx: 2, status: 'pending' }, { idx: 3, status: 'pending' }],
-  drawn: 1, total: 4, othersInProgress: 2, failure: null, expiresAt: null, createdAt: '2026-11-26T00:00:00Z',
+  clipStart: 45, clipEnd: 60, shots: [{ idx: 0, status: 'succeeded' }, { idx: 1, status: 'submitted' }],
+  drawn: 1, total: 2, priceUnits: 1, charged: false, failure: null, expiresAt: null, createdAt: '2026-11-26T00:00:00Z',
 };
+const draft = { ...job, status: 'draft', clipEnd: 53, total: 1, drawn: 0,
+  shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+const clip = { start: 45, duration: 15, why: 'chosen' as const };
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(async () => {
   await loadAllLangs();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   localStorage.clear();
+  sessionStorage.clear();
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 async function mount(extra = {}) {
   await act(async () => root.render(createElement(I18nProvider, { initialLang: 'en' },
-    createElement(SceneMv, { trackId: 'song-1', title: 'A synthetic song', duration: 120, timings: null, ...extra }))));
+    createElement(SceneMv, { trackId: 'song-1', title: 'A synthetic song', duration: 120, clip, seconds: 15, ...extra }))));
 }
 async function click(text: string) {
   const button = [...host.querySelectorAll('button')].find((b) => b.textContent === text);
@@ -40,8 +43,8 @@ it('recovers a server-side task when the owner returns, without creating another
     return Response.json({ items: [job] });
   });
   await mount();
-  expect(host.textContent).toContain('1 / 4');
-  expect(host.textContent).toContain('Others are making videos too');
+  expect(host.textContent).toContain('1 / 2');
+  expect(host.querySelector('progress')).toBeNull();
   expect(requests).toEqual(['GET /v1/tracks/song-1/scene-mvs']);
   expect(host.querySelector('textarea')).toBeNull();
 });
@@ -58,7 +61,7 @@ it('pauses progress polling while the page is hidden and refreshes when it retur
   });
   await mount();
   await act(async () => { await vi.advanceTimersByTimeAsync(12_000); });
-  expect(host.textContent).toContain('2 / 4 scenes drawn');
+  expect(host.textContent).toContain('2 / 2 scenes drawn');
   hidden = true;
   await act(async () => { document.dispatchEvent(new Event('visibilitychange')); await vi.advanceTimersByTimeAsync(36_000); });
   expect(reads).toBe(1);
@@ -68,7 +71,6 @@ it('pauses progress polling while the page is hidden and refreshes when it retur
 });
 
 it('reconciles a lost start response without replaying the write', async () => {
-  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
   let starts = 0;
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (path.endsWith('/start')) { starts++; throw new TypeError('connection lost after acceptance'); }
@@ -80,6 +82,53 @@ it('reconciles a lost start response without replaying the write', async () => {
   expect(starts).toBe(1);
   expect(host.textContent).toContain('Queued, waiting to begin');
   expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('keeps an unconfirmed start locked when the user leaves and returns', async () => {
+  let accepted = false;
+  let starts = 0;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path.endsWith('/start')) { starts++; throw new TypeError('lost after submission'); }
+    if (path.includes('/tracks/')) return Response.json({ items: [draft] });
+    return Response.json(accepted ? { ...job, status: 'queued' } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  await act(async () => root.render(null));
+  await mount();
+  expect(host.textContent).toContain('Checking the task status');
+  expect(host.textContent).not.toContain('Confirm and generate');
+  accepted = true;
+  await click('Refresh progress');
+  expect(host.textContent).toContain('Queued, waiting to begin');
+  expect(starts).toBe(1);
+});
+
+it('does not repeat a draft if its response is lost and an earlier result is still listed', async () => {
+  let newer = false;
+  let drafts = 0;
+  const previous = { ...job, status: 'ready' };
+  vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+    if (init.method === 'POST') { drafts++; throw new TypeError('lost after submission'); }
+    return Response.json({ items: newer ? [{ ...draft, id: 'new', clipEnd: 60, total: 2, shots: job.shots }, previous] : [previous] });
+  });
+  await mount();
+  await click('Make another video');
+  await click('Review storyboard');
+  expect(host.textContent).toContain('Checking the task status');
+  expect(host.querySelector('form')).toBeNull();
+  newer = true;
+  await click('Refresh progress');
+  expect(host.querySelectorAll('.scene-mv__shots li')).toHaveLength(2);
+  expect(drafts).toBe(1);
+});
+
+it('disables the scene workflow if its task response is malformed', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ items: [{ ...draft, shots: undefined }] }));
+  await mount();
+  expect(host.querySelector('.scene-mv__draft')).toBeNull();
+  expect(host.querySelector('.scene-mv form')).toBeNull();
+  expect(host.querySelector('[role="alert"]')).toBeTruthy();
 });
 
 it('does not offer an expired video for download', async () => {
@@ -98,42 +147,33 @@ it('never renders raw provider failure text and keeps the no-charge recovery act
   expect(host.querySelector('form')).toBeTruthy();
 });
 
-it('lets the owner audition the selected start through the existing song player', async () => {
-  const onListen = vi.fn();
-  vi.stubGlobal('fetch', async () => Response.json({ items: [] }));
-  await mount({ onListen });
-  await click('Listen from here');
-  expect(onListen).toHaveBeenCalledWith(45);
-});
-
 it('does not let a delayed list refresh overwrite a successful cancellation', async () => {
   let lists = 0;
   let finishRefresh!: (r: Response) => void;
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (init.method === 'POST') return Response.json({ ...job, status: 'cancelled' });
-    if (path.includes('/tracks/')) {
-      if (++lists === 2) return new Promise<Response>((resolve) => { finishRefresh = resolve; });
-      return Response.json({ items: [job] });
-    }
+    if (path.includes('/tracks/')) return Response.json({ items: [job] });
+    if (++lists === 1) return new Promise<Response>((resolve) => { finishRefresh = resolve; });
     return Response.json(job);
   });
   await mount();
   await click('Refresh progress');
   await click('Cancel generation');
-  await act(async () => { finishRefresh(Response.json({ items: [job] })); });
-  expect(host.textContent).toContain('Generation cancelled. No song credits were spent.');
-  expect(host.textContent).not.toContain('Drawing scene');
+  await act(async () => { finishRefresh(Response.json(job)); });
+  expect(host.textContent).toContain('Generation cancelled.');
+  expect(host.textContent).not.toContain('Generating visuals');
 });
 
 it('keeps unsubmitted storyboard edits across both video folds without reopening the inner fold', async () => {
-  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'An original coastline' }] };
-  vi.stubGlobal('fetch', async (path: string) => Response.json(path === '/v1/runtime' ? { features: {} } : { items: [draft] }));
+  const coastDraft = { ...draft, shots: [{ idx: 0, status: 'pending', prompt: 'An original coastline' }] };
+  vi.stubGlobal('fetch', async (path: string) => Response.json(path === '/v1/runtime' ? { features: {} } : { items: [coastDraft] }));
   await act(async () => root.render(createElement(I18nProvider, { initialLang: 'en' }, createElement(SessionProvider, null,
     createElement(PhotoVideo, {
       song: { trackId: 'song-1', title: 'A synthetic song', durationSeconds: 120, coverSeed: 1, styles: [], dedication: null },
       labels: { site: 'YUHA' }, lyrics: null, lyricTimings: null, photosEnabled: false,
       makeCoverVideo: async () => new File([], 'unused.mp4'),
-      sceneMv: (visible: boolean) => createElement(SceneMv, { trackId: 'song-1', title: 'A synthetic song', duration: 120, timings: null, visible }),
+      sceneMv: (visible, clip, seconds, excerptControls) =>
+        createElement(SceneMv, { trackId: 'song-1', title: 'A synthetic song', duration: 120, visible, clip, seconds, excerptControls }),
     })))));
   await act(async () => host.querySelector<HTMLButtonElement>('.photo-video__open')!.click());
   const details = host.querySelector<HTMLDetailsElement>('.scene-mv-entry')!;
@@ -151,25 +191,102 @@ it('keeps unsubmitted storyboard edits across both video folds without reopening
   expect(host.querySelector<HTMLTextAreaElement>('.scene-mv textarea')!.value).toBe('My edited coastline');
 });
 
-it('shows a four-shot draft for confirmation before it queues any video work', async () => {
+it.each([8, 15] as const)('uses the shared start and %i-second contract before any video starts', async (seconds) => {
   const writes: { path: string; body: unknown }[] = [];
+  const total = seconds === 8 ? 1 : 2;
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (init.method === 'GET') return Response.json({ items: [] });
     writes.push({ path, body: JSON.parse(init.body as string) });
-    return Response.json({ ...job, status: 'draft', drawn: 0,
-      shots: [0, 1, 2, 3].map((idx) => ({ idx, status: 'pending', prompt: `An original seaside scene ${idx + 1}` })) });
+    return Response.json({ ...draft, clipStart: 21.5, clipEnd: 21.5 + seconds, total,
+      shots: Array.from({ length: total }, (_, idx) => ({ idx, status: 'pending', prompt: `A seaside scene ${idx + 1}` })) });
+  });
+  await mount({ seconds, clip: { ...clip, start: 21.5, duration: seconds } });
+  await click('Review storyboard');
+  expect(writes).toEqual([{ path: '/v1/tracks/song-1/scene-mvs',
+    body: { start: 21.5, seconds, style: 'neon_rain', description: '' } }]);
+  expect(host.querySelectorAll('textarea')).toHaveLength(total);
+  expect(host.textContent).toContain('Uses 1 song credit (charged when the video is available to download)');
+  expect(host.textContent).toContain('through TokenStars');
+  expect(host.querySelector('input[type="range"]')).toBeNull();
+});
+
+it('keeps legacy or unquoted video starts locked', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ items: [{ ...draft, priceUnits: undefined }] }));
+  await mount();
+  const confirm = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Confirm and generate');
+  expect(confirm?.disabled).toBe(true);
+  expect(host.textContent).toContain('could not be confirmed');
+});
+
+it('requires a fresh confirmation when the server quote changes', async () => {
+  const writes: string[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (init.method === 'GET') return Response.json({ items: [draft] });
+    writes.push(`${init.method} ${path}`);
+    return Response.json({ ...draft, priceUnits: 0 });
   });
   await mount();
-  await click('Plan four scenes');
-  expect(writes).toEqual([{ path: '/v1/tracks/song-1/scene-mvs',
-    body: { clipStart: 45, clipEnd: 75, style: 'neon_rain', description: '' } }]);
-  expect(host.querySelectorAll('textarea')).toHaveLength(4);
+  await click('Confirm and generate');
+  expect(writes).toEqual(['PATCH /v1/scene-mvs/mv-1']);
+  expect(host.textContent).toContain('Staff test.');
+  expect(host.textContent).toContain('Review them again');
+});
+
+it('keeps new AI plans unavailable for songs under eight seconds', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ items: [] }));
+  await mount({ duration: 7 });
+  expect(host.querySelector('form')).toBeNull();
+  expect(host.textContent).toContain('For songs under 8 seconds');
+});
+
+it.each([
+  ['INSUFFICIENT_CREDITS', 402, undefined, 'enough song credits'],
+  ['RATE_LIMITED', 429, 'budget', 'AI video budget has been used up'],
+  ['RATE_LIMITED', 429, 'user_daily_limit', 'AI video limit has been reached'],
+])('shows the expected guard when start returns %s and %s', async (code, status, reason, copy) => {
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path.endsWith('/start')) return Response.json({ error: { code, details: { reason } } }, { status });
+    return Response.json(init.method === 'GET' ? { items: [draft] } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(copy);
   expect(host.textContent).toContain('Confirm and generate');
+});
+
+it('keeps a lost start in reconciliation while the read still says draft', async () => {
+  let started = 0;
+  let queued = false;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path.endsWith('/start')) { started++; throw new TypeError('lost response'); }
+    if (path.includes('/tracks/')) return Response.json({ items: [draft] });
+    return Response.json(queued ? { ...draft, status: 'queued' } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  expect(host.textContent).toContain('Checking the task status');
+  expect(host.textContent).not.toContain('Confirm and generate');
+  queued = true;
+  await click('Refresh progress');
+  expect(host.textContent).toContain('Queued, waiting to begin');
+  expect(started).toBe(1);
+});
+
+it('shows cancellation in flight until the server confirms it', async () => {
+  let complete!: (response: Response) => void;
+  vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => init.method === 'POST'
+    ? new Promise<Response>((resolve) => { complete = resolve; })
+    : Response.json({ items: [job] }));
+  await mount();
+  await click('Cancel generation');
+  expect(host.textContent).toContain('Confirming cancellation');
+  expect(host.textContent).not.toContain('Generation cancelled.');
+  await act(async () => { complete(Response.json({ ...job, status: 'cancelled' })); });
+  expect(host.textContent).toContain('No song credits were spent.');
 });
 
 it('saves the reviewed storyboard before starting and shows the server queue state', async () => {
   const writes: string[] = [];
-  const draft = { ...job, status: 'draft', drawn: 0, shots: [0, 1, 2, 3].map((idx) => ({ idx, status: 'pending', prompt: `Scene ${idx}` })) };
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (init.method === 'GET') return Response.json({ items: [draft] });
     writes.push(`${init.method} ${path}`);
@@ -190,14 +307,13 @@ it('cancels an active task using its real server state, with an honest in-flight
     return Response.json({ ...job, status: 'cancelled' });
   });
   await mount();
-  expect(host.textContent).toContain('A scene already running on the machine will still finish');
+  expect(host.textContent).toContain('Visuals already requested may still finish');
   await click('Cancel generation');
   expect(writes).toEqual(['POST /v1/scene-mvs/mv-1/cancel']);
-  expect(host.textContent).toContain('Generation cancelled. No song credits were spent.');
+  expect(host.textContent).toContain('Generation cancelled.');
 });
 
 it('handles another active MV as a recoverable conflict and links to its actual song', async () => {
-  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (path.endsWith('/start')) return Response.json({ error: { code: 'CONFLICT', message: 'busy', details: { reason: 'busy', activeId: 'other-mv' } } }, { status: 409 });
     if (path.endsWith('/other-mv')) return Response.json({ ...job, id: 'other-mv', trackId: 'other-song' });
@@ -207,7 +323,7 @@ it('handles another active MV as a recoverable conflict and links to its actual 
   await click('Confirm and generate');
   expect(host.textContent).toContain('Another scene MV is already in progress');
   await click('View the active MV');
-  expect(host.querySelector<HTMLAnchorElement>('a')?.getAttribute('href')).toBe('/song/other-song?video=1');
+  expect(host.querySelector<HTMLAnchorElement>('a')?.getAttribute('href')).toBe('/song/other-song?video=1&scene=1');
 });
 
 it.each(['video/mp4', 'audio/mpeg'])('loads a signed MP4 file even when storage labels it %s, without forwarding the account token', async (type) => {
@@ -226,8 +342,16 @@ it.each(['video/mp4', 'audio/mpeg'])('loads a signed MP4 file even when storage 
   await mount();
   expect(host.textContent).toContain('2099');
   await click('Load preview and download');
-  expect(host.querySelector('video')?.getAttribute('src')).toBe('blob:scene-mv');
+  const preview = host.querySelector('video')!;
+  expect(preview.getAttribute('src')).toBe('blob:scene-mv');
+  expect(host.querySelector('a[download]')).toBeNull();
+  await act(async () => {
+    Object.defineProperties(preview, { videoWidth: { value: 720 }, duration: { value: 8 } });
+    preview.dispatchEvent(new Event('loadedmetadata'));
+  });
   expect(host.querySelector('a[download]')?.getAttribute('href')).toBe('blob:scene-mv');
+  await act(async () => preview.dispatchEvent(new Event('error')));
+  expect(host.querySelector('a[download]')).toBeNull();
   expect(binaryRequests[0]).toMatchObject({ credentials: 'omit' });
   expect(binaryRequests[0]?.headers).toBeUndefined();
 });
@@ -258,5 +382,5 @@ it('pauses the scene preview when its video section is folded', async () => {
   expect(host.querySelector('video')).toBeTruthy();
   await mount({ visible: false });
   expect(paused).toHaveBeenCalled();
-  expect(host.querySelector('a[download]')).toBeTruthy();
+  expect(host.querySelector('video')).toBeTruthy();
 });

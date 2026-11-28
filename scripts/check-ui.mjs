@@ -147,7 +147,7 @@ const PAGES = [
   { name: 'song-photo-video', path: '/song/:track', as: 'creator', needs: 'photoVideoEnabled', prepare: openPhotoVideo },
   // Synthetic HTTP fixtures measure every scene-MV state even while its production switch is off.
   // They never submit GPU work; actual demo lifecycle acceptance is recorded separately.
-  ...['setup', 'draft', 'progress', 'ready', 'failed'].map((state) => ({
+  ...['setup', 'draft', 'queued', 'generating', 'composing', 'reconciling', 'cancelling', 'ready', 'failed', 'credits', 'budget'].map((state) => ({
     name: `song-scene-mv-${state}`, path: '/song/:track', as: 'creator', allLanguages: true, prepare: (page) => openSceneMv(page, state),
   })),
   // AI BGM (docs/BGM_STUDIO_PLAN.md): the form, and a job's three ends, from synthetic fixtures that spend nothing.
@@ -385,7 +385,7 @@ async function openGiftMake(page) {
 async function openSceneMv(page, state) {
   await page.unroute('**/v1/runtime*');
   await page.unroute('**/v1/tracks/*/scene-mvs');
-  await page.unroute('**/v1/scene-mvs/ui-scene-*');
+  await page.unroute('**/v1/scene-mvs/**');
   await page.route('**/v1/runtime*', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
@@ -393,23 +393,43 @@ async function openSceneMv(page, state) {
     await route.fulfill({ response, json: body });
   });
   const trackId = new URL(page.url()).pathname.split('/').pop();
+  const denial = state === 'credits' || state === 'budget';
+  const draft = state === 'draft' || denial;
   const fixture = {
-    id: `ui-scene-${state}`, trackId, status: state === 'progress' ? 'generating' : state,
-    style: 'seaside_sunset', clipStart: 15, clipEnd: 45, drawn: state === 'ready' ? 4 : 1, total: 4,
-    othersInProgress: 2, failure: state === 'failed' ? 'shot_failed' : null,
+    id: `ui-scene-${state}`, trackId, status: draft ? 'draft' : state,
+    style: 'seaside_sunset', clipStart: 15, clipEnd: 30, drawn: state === 'ready' || state === 'composing' ? 2 : 1, total: 2,
+    priceUnits: 1, charged: state === 'ready', failure: state === 'failed' ? 'shot_failed' : null,
     expiresAt: state === 'ready' ? '2099-12-03T09:00:00Z' : null, createdAt: '2026-11-26T09:00:00Z',
-    shots: [0, 1, 2, 3].map((idx) => ({ idx, status: idx === 0 ? 'succeeded' : 'pending',
-      ...(state === 'draft' ? { prompt: 'A quiet beach at sunset. Gentle waves and warm light, a slow pan along the shore. Vertical composition, no text, no people in close-up.' } : {}),
+    shots: [0, 1].map((idx) => ({ idx, status: idx === 0 ? 'succeeded' : 'pending',
+      ...(draft ? { prompt: 'A quiet beach at sunset. Gentle waves and warm light, a slow pan along the shore. Vertical composition, no text, no people in close-up.' } : {}),
     })),
   };
   await page.route('**/v1/tracks/*/scene-mvs', (route) => route.fulfill({ json: { items: state === 'setup' ? [] : [fixture] } }));
-  await page.route('**/v1/scene-mvs/ui-scene-*', (route) => route.fulfill({ json: fixture }));
+  await page.route('**/v1/scene-mvs/**', (route) => {
+    if (denial && new URL(route.request().url()).pathname.endsWith('/start')) {
+      return route.fulfill({ status: state === 'credits' ? 402 : 429, json: {
+        error: state === 'credits' ? { code: 'INSUFFICIENT_CREDITS' } : { code: 'RATE_LIMITED', details: { reason: 'budget' } },
+      } });
+    }
+    return route.fulfill({ json: fixture });
+  });
   await page.reload({ waitUntil: 'networkidle' });
   await openPhotoVideo(page);
   await page.locator('.scene-mv-entry > summary').click();
   await page.waitForSelector('.scene-mv', { timeout: 10_000 });
-  if (state === 'setup') await page.waitForSelector('.scene-mv__styles img');
-  else await page.waitForSelector(state === 'draft' ? '.scene-mv__shots' : state === 'progress' ? '.scene-mv__progress' : state === 'ready' ? '.scene-mv__result' : '.scene-mv [role="status"]');
+  if (state === 'setup') {
+    await page.waitForSelector('.scene-mv__styles img');
+    if (await page.locator('.photo-video__excerpt:visible').count() !== 1) throw new Error('expected one shared video excerpt control');
+  } else if (draft) {
+    const confirm = page.locator('.scene-mv__draft .btn--primary');
+    await confirm.waitFor();
+    if (denial) {
+      await confirm.click();
+      await page.waitForSelector('.scene-mv [role="alert"]');
+    }
+  } else {
+    await page.waitForSelector(state === 'ready' ? '.scene-mv__result' : '.scene-mv [role="status"]');
+  }
 }
 
 async function checkLyricDownloadEntry(page) {

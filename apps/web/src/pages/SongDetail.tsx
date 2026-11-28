@@ -55,7 +55,7 @@ export default function SongDetail() {
   const { t, lang } = useI18n();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { me, runtime } = useSession();
+  const { me, runtime, refreshEntitlements } = useSession();
   const strictTimeline = Boolean(runtime?.features?.lyricStrictTimeline);
   const player = usePlayer();
   const sceneSeek = useRef<number | null>(null);
@@ -455,6 +455,17 @@ export default function SongDetail() {
    * chorus, each sung line on its own frame, drawn here and put on the song's
    * audio by the API. Returned as a file for the phone's share sheet.
    */
+  const listenToExcerpt = (start: number, end: number) => {
+    stopAuditionAt(start, end);
+    if (active && player.duration > 0) {
+      player.seek(start);
+      if (player.status !== 'playing') player.toggle();
+    } else {
+      sceneSeek.current = start;
+      play();
+    }
+  };
+
   const makeVideo = async (excerpt: Excerpt): Promise<File> => {
     // Only trusted lines are drawn under the shared rule (isTrustedLine); an estimate makes a video without words.
     const lines = sung ? timedLinesFor(resolveLyricTimings(sung, song.durationSeconds, song.lyricTimings), strictTimeline) : [];
@@ -888,30 +899,24 @@ export default function SongDetail() {
               and only where the switch is on. */}
           {manages && song.state === 'deliverable' && (
             <PhotoVideo
+              key={song.trackId}
               song={song}
               labels={shareLabels()}
               lyrics={sung}
               lyricTimings={song.lyricTimings}
               makeCoverVideo={makeVideo}
-              onListen={(start, end) => {
-                stopAuditionAt(start, end);
-                if (active && player.duration > 0) {
-                  player.seek(start);
-                  if (player.status !== 'playing') player.toggle();
-                } else { sceneSeek.current = start; play(); }
-              }}
-              startOpen={params.get('video') === '1'}
+              onListen={listenToExcerpt}
+              startOpen={params.get('video') === '1' || params.get('scene') === '1'}
+              startSceneOpen={params.get('scene') === '1'}
               photosEnabled={runtime?.features.photoVideoEnabled === true || runtime?.features.photoVideoPreview === true}
-              sceneMv={runtime?.features.sceneMv === true ? (visible) => (
+              sceneMv={runtime?.features.sceneMv === true ? (visible, clip, seconds, excerptControls) => (
                 <SceneMv key={song.trackId} trackId={song.trackId} title={song.title} duration={song.durationSeconds}
                   visible={visible}
-                  timings={song.lyricTimings ?? null}
-                  onListen={(start) => {
-                    if (active && player.duration > 0) {
-                      player.seek(start);
-                      if (player.status !== 'playing') player.toggle();
-                    } else { sceneSeek.current = start; play(); }
-                  }}
+                  clip={clip}
+                  seconds={seconds}
+                  excerptControls={excerptControls}
+                  onListen={listenToExcerpt}
+                  onCreditsChange={refreshEntitlements}
                   onVideoPlay={() => { if (player.status === 'playing') player.toggle(); }}
                 />
               ) : undefined}

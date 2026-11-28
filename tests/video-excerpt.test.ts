@@ -45,6 +45,13 @@ describe('moving it', () => {
   });
 });
 
+it('keeps a rounded eight-second excerpt inside a fractional song end', () => {
+  const excerpt = recommendExcerpt([], 8.06, 8, 20);
+  expect(excerpt.start).toBeCloseTo(0.06);
+  expect(excerpt.start + excerpt.duration).toBeLessThanOrEqual(8.06);
+  expect(nudgeExcerpt(excerpt, 5, 8.06)).toEqual({ ...excerpt, why: 'chosen' });
+});
+
 describe('changing the length', () => {
   it('a chosen-for-you excerpt is chosen again; one the person moved keeps its start', () => {
     const auto = recommendExcerpt(SONG, 120, 30);

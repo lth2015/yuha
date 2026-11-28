@@ -10,6 +10,8 @@ import type { TimedLine } from './share-art';
 
 /** The share preset: short enough for a post, long enough for a chorus. */
 export const SHARE_SECONDS = 30;
+export const SCENE_SECONDS = [8, 15] as const;
+export type SceneSeconds = (typeof SCENE_SECONDS)[number];
 /** Begin a breath before the chorus, so it is arrived at rather than cut into. */
 const LEAD_IN = 1.5;
 /** Where an instrumental's excerpt is centred: past the intro, before the close. */
@@ -28,7 +30,8 @@ export interface Excerpt {
 const round = (n: number) => Math.round(n * 10) / 10;
 
 function fit(start: number, duration: number, songSeconds: number): number {
-  return round(Math.min(Math.max(0, start), Math.max(0, songSeconds - duration)));
+  const latestStart = Math.max(0, songSeconds - duration);
+  return Math.min(latestStart, round(Math.min(Math.max(0, start), latestStart)));
 }
 
 /**
@@ -37,7 +40,7 @@ function fit(start: number, duration: number, songSeconds: number): number {
  * trusted ones — an unsure chorus is not one to aim at); else the middle.
  */
 export function recommendExcerpt(lines: TimedLine[], songSeconds: number, seconds: number, saved?: number | null): Excerpt {
-  const duration = round(Math.max(3, Math.min(seconds, songSeconds)));
+  const duration = Math.min(songSeconds, round(Math.max(3, Math.min(seconds, songSeconds))));
   if (typeof saved === 'number' && Number.isFinite(saved)) {
     return { start: fit(saved, duration, songSeconds), duration, why: 'saved' };
   }
@@ -57,7 +60,7 @@ export function nudgeExcerpt(excerpt: Excerpt, seconds: number, songSeconds: num
  */
 export function resizeExcerpt(excerpt: Excerpt, seconds: number, songSeconds: number, lines: TimedLine[]): Excerpt {
   if (excerpt.why === 'chorus' || excerpt.why === 'middle') return recommendExcerpt(lines, songSeconds, seconds);
-  const duration = round(Math.max(3, Math.min(seconds, songSeconds)));
+  const duration = Math.min(songSeconds, round(Math.max(3, Math.min(seconds, songSeconds))));
   return { ...excerpt, duration, start: fit(excerpt.start, duration, songSeconds) };
 }
 

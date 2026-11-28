@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { apiFetch, apiPostForBlob } from '../lib/api';
 import {
-  NUDGE_SECONDS, SHARE_SECONDS, excerptLabel, nudgeExcerpt, recommendExcerpt, resizeExcerpt, saveExcerptStart, savedExcerptStart, type Excerpt,
+  NUDGE_SECONDS, SCENE_SECONDS, SHARE_SECONDS, excerptLabel, nudgeExcerpt, recommendExcerpt, resizeExcerpt, saveExcerptStart, savedExcerptStart, type Excerpt, type SceneSeconds,
 } from '../lib/excerpt';
 import { useI18n } from '../lib/i18n';
 import { useSession } from '../lib/session';
@@ -39,7 +39,7 @@ interface Picked {
  * `timings` is what the video was made with (as JSON: a refetched song is a new
  * object with the same timing), so a later sync can say this file is out of date.
  */
-type Result = { state: 'idle' | 'making' } | { state: 'ready'; file: File; url: string; timings: string; kind: 'photo' | 'cover' };
+type Result = { state: 'idle' | 'making' } | { state: 'ready'; file: File; url: string; timings: string; excerpt: Excerpt; kind: 'photo' | 'cover' };
 
 export function PhotoVideo({
   song,
@@ -49,6 +49,7 @@ export function PhotoVideo({
   makeCoverVideo,
   photosEnabled,
   startOpen = false,
+  startSceneOpen = false,
   sceneMv,
   onListen,
 }: {
@@ -64,18 +65,21 @@ export function PhotoVideo({
   photosEnabled: boolean;
   /** Arrived from a "make a video" link (`?video=1`): open, and in view. */
   startOpen?: boolean;
+  startSceneOpen?: boolean;
   /** The separately gated, asynchronous scene MV; photo processing is unchanged. */
-  sceneMv?: (visible: boolean) => ReactNode;
+  sceneMv?: (visible: boolean, clip: Excerpt, seconds: SceneSeconds, excerptControls: ReactNode) => ReactNode;
 }) {
   const { t } = useI18n();
   const { runtime, me } = useSession();
   const preview = runtime?.features.photoVideoPreview === true;
   const [open, setOpen] = useState(startOpen);
-  const [sceneOpen, setSceneOpen] = useState(false);
-  const [sceneVisited, setSceneVisited] = useState(false);
+  const [sceneOpened, setSceneOpen] = useState(startSceneOpen);
+  const [sceneVisited, setSceneVisited] = useState(startSceneOpen);
+  const sceneOpen = Boolean(sceneMv) && sceneOpened;
+  const [sceneSeconds, setSceneSeconds] = useState<SceneSeconds>(15);
   const sectionRef = useRef<HTMLElement>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
-  useEffect(() => { if (!open) previewRef.current?.pause(); }, [open]);
+  useEffect(() => { if (!open || sceneOpen) previewRef.current?.pause(); }, [open, sceneOpen]);
   useEffect(() => {
     if (startOpen) sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [startOpen]);
@@ -91,31 +95,38 @@ export function PhotoVideo({
   const strict = Boolean(runtime?.features?.lyricStrictTimeline);
   // Only trusted lines are drawn under the shared rule (isTrustedLine); an
   // estimate makes a video without words, and is no chorus to aim an excerpt at.
-  const lines = useMemo(
-    () => (lyrics ? timedLinesFor(resolveLyricTimings(lyrics, song.durationSeconds, lyricTimings), strict) : []),
-    [lyrics, song.durationSeconds, lyricTimings, strict],
+  const timeline = useMemo(
+    () => lyrics ? resolveLyricTimings(lyrics, song.durationSeconds, lyricTimings) : null,
+    [lyrics, song.durationSeconds, lyricTimings],
   );
-  /*
-   * The excerpt (video plan 2026-11-28): one choice, auditioned here and used
-   * as is by the photo MV and the cover video, so the MP4 carries the seconds
-   * that were heard. A start the person confirmed on this device comes back.
-   */
-  const [excerpt, setExcerpt] = useState<Excerpt>(() =>
-    recommendExcerpt(lines, song.durationSeconds, Math.min(60, Math.floor(song.durationSeconds)), savedExcerptStart(song.trackId)));
-  // The trusted timeline can arrive after the panel opened (auto sync, a fetch):
-  // an excerpt chosen for the person is chosen again from it; a moved one stays.
-  useEffect(() => {
-    setExcerpt((ex) => (ex.why === 'chorus' || ex.why === 'middle' ? recommendExcerpt(lines, song.durationSeconds, ex.duration) : ex));
-  }, [lines, song.durationSeconds]);
+  const lines = useMemo(() => timeline ? timedLinesFor(timeline, strict) : [], [timeline, strict]);
+  const excerptLines = strict || !timeline ? lines : timedLinesFor(timeline, true);
+  // A single chosen start. Each output refits it to its actual duration; changing
+  // modes alone never overwrites the start the person picked.
+  const [selection, setSelection] = useState<Excerpt>(() =>
+    recommendExcerpt(excerptLines, song.durationSeconds, 8, savedExcerptStart(song.trackId)));
+  const quickExcerpt = resizeExcerpt(selection, length, song.durationSeconds, excerptLines);
+  const sceneExcerpt = {
+    ...resizeExcerpt(selection, sceneSeconds, song.durationSeconds, excerptLines),
+    duration: Math.min(sceneSeconds, song.durationSeconds),
+  };
+  const excerpt = sceneOpen ? sceneExcerpt : quickExcerpt;
+  const excerptLyrics = sceneOpen ? excerptLines.filter(
+    (line) => line.end > excerpt.start && line.start < excerpt.start + excerpt.duration,
+  ) : [];
+  const whole = excerpt.start <= 0 && excerpt.duration >= song.durationSeconds - 0.05;
   const chooseLength = (n: number) => {
     setLength(n);
-    setExcerpt((ex) => resizeExcerpt(ex, n, song.durationSeconds, lines));
+    setResult({ state: 'idle' });
   };
-  const whole = excerpt.duration >= Math.floor(song.durationSeconds);
+  const nudge = (seconds: number) => {
+    if (!sceneOpen) setResult({ state: 'idle' });
+    setSelection(nudgeExcerpt(excerpt, seconds, song.durationSeconds));
+  };
   /** Told only that a file left (download / share sheet), never what was in it. */
   const took = (kind: 'photo' | 'cover', how: 'download' | 'share_opened' | 'shared') =>
     void apiFetch(`/v1/tracks/${song.trackId}/video-taken`, { method: 'POST', body: { kind, how } }).catch(() => undefined);
-  const estimated = Boolean(lyrics) && resolveLyricTimings(lyrics ?? '', song.durationSeconds, lyricTimings).source === 'estimated';
+  const estimated = timeline?.source === 'estimated';
   const [error, setError] = useState<unknown>(null);
   const [coverOpen, setCoverOpen] = useState(false);
   // Counsel (docs/legal/COUNSEL_RESPONSE_2026-11.md, 2): the right to use the
@@ -193,8 +204,8 @@ export function PhotoVideo({
     setKept(null);
     setResult({ state: 'making' });
     try {
-      saveExcerptStart(song.trackId, excerpt.start);
-      const plan = planPhotoClip(lines, song.durationSeconds, photos.length, excerpt.duration, excerpt);
+      saveExcerptStart(song.trackId, quickExcerpt.start);
+      const plan = planPhotoClip(lines, song.durationSeconds, photos.length, quickExcerpt.duration, quickExcerpt);
       const frames = [];
       for (const f of plan.frames) {
         const canvas = await drawPhotoFrame(song, labels, photos[f.photo]!.canvas, f.line, f.ending === true);
@@ -209,7 +220,7 @@ export function PhotoVideo({
       });
       const name = `${song.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'yuha'}.mp4`;
       const file = new File([blob], name, { type: 'video/mp4' });
-      setResult({ state: 'ready', file, url: URL.createObjectURL(file), timings: JSON.stringify(lyricTimings ?? null), kind: 'photo' });
+      setResult({ state: 'ready', file, url: URL.createObjectURL(file), timings: JSON.stringify(lyricTimings ?? null), excerpt: quickExcerpt, kind: 'photo' });
       void keep(file, 'photo', plan.duration);
     } catch (err) {
       setError(err);
@@ -222,10 +233,10 @@ export function PhotoVideo({
     setKept(null);
     setResult({ state: 'making' });
     try {
-      saveExcerptStart(song.trackId, excerpt.start);
-      const file = await makeCoverVideo(excerpt);
-      setResult({ state: 'ready', file, url: URL.createObjectURL(file), timings: JSON.stringify(lyricTimings ?? null), kind: 'cover' });
-      void keep(file, 'cover', excerpt.duration);
+      saveExcerptStart(song.trackId, quickExcerpt.start);
+      const file = await makeCoverVideo(quickExcerpt);
+      setResult({ state: 'ready', file, url: URL.createObjectURL(file), timings: JSON.stringify(lyricTimings ?? null), excerpt: quickExcerpt, kind: 'cover' });
+      void keep(file, 'cover', quickExcerpt.duration);
     } catch (err) {
       setError(err);
       setResult({ state: 'idle' });
@@ -256,25 +267,19 @@ export function PhotoVideo({
       </section>
   );
 
-  return (
-    <>
-    {!open && closed}
-    {/* Keep in-tab storyboard edits on either fold; display:none also keeps
-        closed details descendants out of layout and accessibility geometry. */}
-    <div hidden={!open}>
-    <section className="photo-video" aria-labelledby="photo-video-title" ref={sectionRef}>
-      <div className="photo-video__head">
-        <h2 id="photo-video-title">{t('video.title')}</h2>
-        <button type="button" className="text-action" onClick={() => setOpen(false)}>
-          {t('photo.close')}
-        </button>
-      </div>
-
-      {sceneMv && <details className="scene-mv-entry" open={sceneOpen} onToggle={(e) => { setSceneOpen(e.currentTarget.open); if (e.currentTarget.open) setSceneVisited(true); }}>
-        <summary>{t('sceneMv.title')}</summary>
-        <div hidden={!sceneOpen}>{sceneVisited && sceneMv(open && sceneOpen)}</div>
-      </details>}
-
+  const excerptControls = (
+    <div className="photo-video__selection">
+      {sceneOpen ? (
+        <div className="photo-video__length" role="group" aria-label={t('sceneMv.length')}>
+          <span className="small muted">{t('sceneMv.length')}</span>
+          {SCENE_SECONDS.map((seconds) => (
+            <button key={seconds} type="button" className="chip chip--btn"
+              aria-pressed={sceneSeconds === seconds} onClick={() => setSceneSeconds(seconds)}>
+              {t(seconds === 8 ? 'sceneMv.length8' : 'sceneMv.length15', { n: Number(Math.min(seconds, song.durationSeconds).toFixed(2)) })}
+            </button>
+          ))}
+        </div>
+      ) : (
       <div className="photo-video__length" role="group" aria-label={t('video.length')}>
         <span className="small muted">{t('video.length')}</span>
         {lengths.map((n) => (
@@ -291,6 +296,7 @@ export function PhotoVideo({
           {t('video.whole', { time: `${Math.floor(song.durationSeconds / 60)}:${String(Math.floor(song.durationSeconds % 60)).padStart(2, '0')}` })}
         </button>
       </div>
+      )}
       <div className="photo-video__excerpt" role="group" aria-label={t('video.excerpt.label')}>
         <p className="small" aria-live="polite">
           {t('video.excerpt.range', { range: excerptLabel(excerpt) })}
@@ -307,19 +313,41 @@ export function PhotoVideo({
             <>
               <button type="button" className="btn btn--sm btn--ghost" disabled={excerpt.start <= 0}
                 aria-label={t('video.excerpt.earlierAria', { n: NUDGE_SECONDS })}
-                onClick={() => { setResult({ state: 'idle' }); setExcerpt((ex) => nudgeExcerpt(ex, -NUDGE_SECONDS, song.durationSeconds)); }}>
+                onClick={() => nudge(-NUDGE_SECONDS)}>
                 {t('video.excerpt.earlier', { n: NUDGE_SECONDS })}
               </button>
               <button type="button" className="btn btn--sm btn--ghost" disabled={excerpt.start + excerpt.duration >= song.durationSeconds - 0.05}
                 aria-label={t('video.excerpt.laterAria', { n: NUDGE_SECONDS })}
-                onClick={() => { setResult({ state: 'idle' }); setExcerpt((ex) => nudgeExcerpt(ex, NUDGE_SECONDS, song.durationSeconds)); }}>
+                onClick={() => nudge(NUDGE_SECONDS)}>
                 {t('video.excerpt.later', { n: NUDGE_SECONDS })}
               </button>
             </>
           )}
         </div>
       </div>
-      {estimated && (
+      {excerptLyrics.length > 0 && <div className="photo-video__excerpt-lyrics">
+        <p className="small muted">{t('sceneMv.excerptLyrics')}</p>
+        <ul>{excerptLyrics.map((line) => <li key={line.start}>{line.text}</li>)}</ul>
+      </div>}
+    </div>
+  );
+
+  return (
+    <>
+    {!open && closed}
+    {/* Keep in-tab storyboard edits on either fold; display:none also keeps
+        closed details descendants out of layout and accessibility geometry. */}
+    <div hidden={!open}>
+    <section className="photo-video" aria-labelledby="photo-video-title" ref={sectionRef}>
+      <div className="photo-video__head">
+        <h2 id="photo-video-title">{t('video.title')}</h2>
+        <button type="button" className="text-action" onClick={() => setOpen(false)}>
+          {t('photo.close')}
+        </button>
+      </div>
+
+      {!sceneOpen && excerptControls}
+      {!sceneOpen && estimated && (
         <p className="photo-video__notice" role="note">
           {t(strict ? 'video.lyricsUnavailable' : 'video.estimated')}
         </p>
@@ -327,6 +355,10 @@ export function PhotoVideo({
 
       {photosEnabled && (
       <div className="photo-video__way">
+      {sceneOpen ? (
+        <button className="text-action" type="button" onClick={() => setSceneOpen(false)}>{t('photo.title')}</button>
+      ) : <>
+
       <h3>{t('photo.title')}</h3>
       {preview && <p className="photo-video__preview-note">{t('photo.staffPreview')}</p>}
       <p className="photo-video__lead">{t('photo.lead')}</p>
@@ -388,7 +420,26 @@ export function PhotoVideo({
       </div>
 
       {!rights && <p className="small muted">{t('photo.rightsFirst')}</p>}
+      </>}
       </div>
+      )}
+
+      {sceneMv && (
+        <details className="scene-mv-entry" open={sceneOpen}
+          onToggle={(e) => {
+            setSceneOpen(e.currentTarget.open);
+            if (e.currentTarget.open) {
+              previewRef.current?.pause();
+              setSceneVisited(true);
+            }
+          }}>
+          <summary>
+            <span>{t('sceneMv.title')}<small>{t('sceneMv.entryDetails')}</small></span>
+          </summary>
+          <div hidden={!sceneOpen}>
+            {sceneVisited && sceneMv(open && sceneOpen, sceneExcerpt, sceneSeconds, sceneOpen ? excerptControls : null)}
+          </div>
+        </details>
       )}
 
       {/*
@@ -396,8 +447,13 @@ export function PhotoVideo({
         is the fallback for someone with no photos to hand, folded beneath it.
         While photos are off it is the only way, and shown as one.
       */}
-      {photosEnabled ? (
-        <details className="photo-video__alt" onToggle={(e) => setCoverOpen(e.currentTarget.open)}>
+      {sceneOpen ? (
+        <div className="photo-video__way">
+          <button className="text-action" type="button"
+            onClick={() => { setCoverOpen(true); setSceneOpen(false); }}>{t('video.cover.alt')}</button>
+        </div>
+      ) : photosEnabled ? (
+        <details className="photo-video__alt" open={coverOpen} onToggle={(e) => setCoverOpen(e.currentTarget.open)}>
           <summary>{t('video.cover.alt')}</summary>
           {/* Only while unfolded: a closed <details> keeps its contents' boxes for layout. */}
           {coverOpen && (
@@ -434,10 +490,11 @@ export function PhotoVideo({
           </div>
         </div>
       )}
-      {result.state === 'making' && <p className="small muted" aria-live="polite">{t('photo.making')}</p>}
+      {!sceneOpen && result.state === 'making' && <p className="small muted" aria-live="polite">{t('photo.making')}</p>}
       <ErrorNotice error={error} />
 
-      {result.state === 'ready' && (
+      {!sceneOpen && result.state === 'ready' && result.excerpt.start === quickExcerpt.start
+        && result.excerpt.duration === quickExcerpt.duration && (
         <div className="photo-video__result" ref={resultRef}>
           <video ref={previewRef} src={result.url} controls playsInline className="photo-video__preview" />
           <div className="photo-video__actions">
