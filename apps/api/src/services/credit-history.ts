@@ -84,6 +84,16 @@ export async function creditHistory(userId: string): Promise<CreditHistoryItem[]
   ]);
 
   const jobById = new Map(jobs.map((j) => [j.id, j]));
+  // A credit keyed by an AI scene MV, not a generation (docs/AI_VIDEO_LITE_PLAN.md): named after its song.
+  const unmatched = [...jobFirstSeen.keys()].filter((id) => !jobById.has(id));
+  const mvs = unmatched.length
+    ? await query<{ id: string; track_id: string; title: string | null; deleted_at: Date | null }>(
+        `SELECT m.id, m.track_id, t.title, t.deleted_at FROM scene_mvs m LEFT JOIN tracks t ON t.id = m.track_id
+          WHERE m.owner_id = ? AND m.id IN (${unmatched.map(() => '?').join(',')})`,
+        [userId, ...unmatched],
+      )
+    : [];
+  const mvById = new Map(mvs.map((m) => [m.id, m]));
   const songOf = (jobId: string | null) => {
     const job = jobId ? jobById.get(jobId) : undefined;
     if (!job) return { trackId: null, title: null };
@@ -95,11 +105,12 @@ export async function creditHistory(userId: string): Promise<CreditHistoryItem[]
 
   for (const [jobId, at] of jobFirstSeen) {
     const credit = outcomes.get(jobId) ?? 'none';
+    const mv = mvById.get(jobId);
     items.push({
       kind: 'generation',
       at: at.toISOString(),
       jobId,
-      ...songOf(jobId),
+      ...(mv ? { trackId: mv.deleted_at ? null : mv.track_id, title: mv.title, what: 'scene_mv' as const } : songOf(jobId)),
       credit,
       units: credit === 'spent' || credit === 'held' ? -1 : 0,
     });

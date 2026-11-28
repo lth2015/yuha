@@ -378,7 +378,7 @@ export interface GenerationDraft {
  * never carries the staff member's note.
  */
 export type CreditHistoryItem =
-  | { kind: 'generation'; at: string; jobId: string; trackId: string | null; title: string | null; credit: CreditOutcome; units: number }
+  | { kind: 'generation'; at: string; jobId: string; trackId: string | null; title: string | null; credit: CreditOutcome; units: number; /** What the credit paid for; absent means a song. */ what?: 'song' | 'scene_mv' }
   | { kind: 'grant'; at: string; source: string; productKey: string | null; units: number }
   | { kind: 'compensation'; at: string; units: number; jobId: string | null; trackId: string | null; title: string | null; reportNumber: string | null }
   | { kind: 'revoke'; at: string; units: number };
