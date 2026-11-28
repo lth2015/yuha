@@ -12,17 +12,18 @@ const job = {
   id: 'mv-1', trackId: 'song-1', status: 'generating', style: 'neon_rain',
   clipStart: 45, clipEnd: 75, shots: [{ idx: 0, status: 'succeeded' }, { idx: 1, status: 'submitted' },
     { idx: 2, status: 'pending' }, { idx: 3, status: 'pending' }],
-  drawn: 1, total: 4, othersInProgress: 2, failure: null, expiresAt: null, createdAt: '2026-11-26T00:00:00Z',
+  drawn: 1, total: 4, othersInProgress: 2, priceUnits: 1, failure: null, expiresAt: null, createdAt: '2026-11-26T00:00:00Z',
 };
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(async () => {
   await loadAllLangs();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   localStorage.clear();
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 async function mount(extra = {}) {
   await act(async () => root.render(createElement(I18nProvider, { initialLang: 'en' },
     createElement(SceneMv, { trackId: 'song-1', title: 'A synthetic song', duration: 120, timings: null, ...extra }))));
@@ -41,7 +42,8 @@ it('recovers a server-side task when the owner returns, without creating another
   });
   await mount();
   expect(host.textContent).toContain('1 / 4');
-  expect(host.textContent).toContain('Others are making videos too');
+  expect(host.textContent).not.toContain('Others are making videos too');
+  expect(host.querySelector('progress')).toBeNull();
   expect(requests).toEqual(['GET /v1/tracks/song-1/scene-mvs']);
   expect(host.querySelector('textarea')).toBeNull();
 });
@@ -82,6 +84,108 @@ it('reconciles a lost start response without replaying the write', async () => {
   expect(host.querySelector('[role="alert"]')).toBeNull();
 });
 
+it('blocks another start while both its response and reconciliation read are unavailable, then recovers by reading', async () => {
+  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+  let starts = 0;
+  let readable = false;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path.endsWith('/start')) { starts++; throw new TypeError('lost response'); }
+    if (init.method === 'PATCH') return Response.json(draft);
+    if (path.includes('/tracks/')) return Response.json({ items: [draft] });
+    if (!readable) return Response.json({ error: { code: 'INTERNAL_ERROR' } }, { status: 500 });
+    return Response.json({ ...job, status: 'queued' });
+  });
+  await mount();
+  await click('Confirm and generate');
+  expect(host.textContent).toContain('Checking whether generation started.');
+  expect([...host.querySelectorAll('button')].find(b => b.textContent === 'Confirm and generate')?.disabled).toBe(true);
+  readable = true;
+  await click('Refresh progress');
+  expect(host.textContent).toContain('Queued, waiting to begin');
+  expect(host.textContent).not.toContain('Checking whether generation started.');
+  expect(starts).toBe(1);
+});
+
+it('keeps an uncertain start locked even if a read still sees a draft, and lets the owner stop that attempt', async () => {
+  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+  const writes: string[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (init.method !== 'GET') writes.push(`${init.method} ${path}`);
+    if (path.endsWith('/start')) throw new TypeError('acceptance unknown');
+    if (path.endsWith('/cancel')) return Response.json({ ...draft, status: 'cancelled' });
+    return Response.json(path.includes('/tracks/') ? { items: [draft] } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  await click('Refresh progress');
+  expect(host.textContent).toContain('Checking whether generation started.');
+  expect([...host.querySelectorAll('button')].find(b => b.textContent === 'Confirm and generate')?.disabled).toBe(true);
+  await click('Stop this attempt');
+  expect(host.textContent).toContain('Generation cancelled.');
+  expect(writes).toEqual(['PATCH /v1/scene-mvs/mv-1', 'POST /v1/scene-mvs/mv-1/start', 'POST /v1/scene-mvs/mv-1/cancel']);
+});
+
+it('keeps a draft locked while cancellation is uncertain even when a refresh still returns draft', async () => {
+  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+  let cancelled = false;
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/start') || path.endsWith('/cancel')) throw new TypeError('lost write response');
+    return Response.json(path.includes('/tracks/') ? { items: [draft] } : cancelled ? { ...draft, status: 'cancelled' } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  await click('Stop this attempt');
+  expect([...host.querySelectorAll('button')].find(b => b.textContent === 'Confirm and generate')?.disabled).toBe(true);
+  await click('Refresh progress');
+  expect(host.textContent).toContain('Confirming cancellation…');
+  expect([...host.querySelectorAll('button')].find(b => b.textContent === 'Confirm and generate')?.disabled).toBe(true);
+  cancelled = true;
+  await click('Refresh progress');
+  expect(host.textContent).toContain('Generation cancelled.');
+});
+
+it('reads the actual task when cancellation conflicts with a start whose response was lost', async () => {
+  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+  let finished = false;
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/start')) throw new TypeError('start response lost');
+    if (path.endsWith('/cancel')) { finished = true; return Response.json({ error: { code: 'CONFLICT' } }, { status: 409 }); }
+    return Response.json(path.includes('/tracks/') ? { items: [draft] } : finished ? { ...job, status: 'ready', credit: 'spent' } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  await click('Stop this attempt');
+  expect(host.textContent).toContain('Your AI scene MV is ready');
+  expect(host.textContent).not.toContain('Confirm and generate');
+});
+
+it('shows cancellation as pending until the server confirms it, including after a lost response', async () => {
+  let finishCancel!: () => void;
+  let cancelled = false;
+  let cancels = 0;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path.endsWith('/cancel')) {
+      cancels++;
+      await new Promise<void>(resolve => { finishCancel = resolve; });
+      throw new TypeError('lost cancel response');
+    }
+    return Response.json(path.includes('/tracks/') ? { items: [job] }
+      : cancelled ? { ...job, status: 'cancelled', credit: 'returned' } : job);
+  });
+  await mount();
+  await act(async () => { host.querySelector<HTMLButtonElement>('.scene-mv__progress .btn')!.click(); });
+  expect(host.textContent).toContain('Confirming cancellation…');
+  expect(host.textContent).not.toContain('Generation cancelled.');
+  await act(async () => finishCancel());
+  expect(host.textContent).toContain('Confirming cancellation…');
+  expect(host.textContent).not.toContain('Generation cancelled.');
+  cancelled = true;
+  await click('Refresh progress');
+  expect(host.textContent).toContain('Generation cancelled. No song credits were spent.');
+  expect(host.textContent).not.toContain('Confirming cancellation…');
+  expect(cancels).toBe(1);
+});
+
 it('does not offer an expired video for download', async () => {
   vi.stubGlobal('fetch', async () => Response.json({ items: [{ ...job, status: 'ready', expiresAt: '2000-01-01T00:00:00Z' }] }));
   await mount();
@@ -102,8 +206,53 @@ it('lets the owner audition the selected start through the existing song player'
   const onListen = vi.fn();
   vi.stubGlobal('fetch', async () => Response.json({ items: [] }));
   await mount({ onListen });
-  await click('Listen from here');
-  expect(onListen).toHaveBeenCalledWith(52.5); // the middle of a 120 s song, for a 15 s clip
+  await click('Listen to this part');
+  expect(onListen).toHaveBeenCalledWith(46.5, 61.5); // shared 45%-of-song recommendation, bounded to 15 seconds
+});
+
+it('uses the saved shared excerpt, nudges it, and auditions exactly the seconds sent for AI video', async () => {
+  localStorage.setItem('yuha.excerpt.song-1', '20');
+  const heard: number[][] = [];
+  const writes: unknown[] = [];
+  vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+    if (init.method === 'GET') return Response.json({ items: [] });
+    writes.push(JSON.parse(init.body as string));
+    return Response.json({ ...job, status: 'draft', priceUnits: 1, seconds: 15,
+      shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }, { idx: 1, status: 'pending', prompt: 'Waves at dusk' }] });
+  });
+  await mount({ onListen: (start: number, end: number) => heard.push([start, end]) });
+  await click('5 s later');
+  await click('Listen to this part');
+  expect(heard).toEqual([[25, 40]]);
+  expect(host.querySelector('input[type="range"]')).toBeNull();
+  await click('Review the storyboard');
+  expect(writes).toEqual([{ start: 25, seconds: 15, style: 'neon_rain', description: '' }]);
+  expect(localStorage.getItem('yuha.excerpt.song-1')).toBe('25');
+});
+
+it('keeps an AI-selected excerpt when switching to the cover video and folds photo upload away', async () => {
+  const made: unknown[] = [];
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:cover'), revokeObjectURL: vi.fn() }));
+  vi.stubGlobal('fetch', async (path: string) => Response.json(path === '/v1/runtime' ? { features: {} } : { items: [] }));
+  await act(async () => root.render(createElement(I18nProvider, { initialLang: 'en' }, createElement(SessionProvider, null,
+    createElement(PhotoVideo, {
+      song: { trackId: 'song-1', title: 'A synthetic song', durationSeconds: 120, coverSeed: 1, styles: [], dedication: null },
+      labels: { site: 'YUHA' }, lyrics: null, lyricTimings: null, photosEnabled: true,
+      makeCoverVideo: async (excerpt) => { made.push(excerpt); return new File([], 'cover.mp4', { type: 'video/mp4' }); },
+      sceneMv: (visible: boolean, shared?: { excerpt: import('../apps/web/src/lib/excerpt.js').Excerpt; onChange: (value: import('../apps/web/src/lib/excerpt.js').Excerpt) => void }) =>
+        createElement(SceneMv, { trackId: 'song-1', title: 'A synthetic song', duration: 120, timings: null, visible,
+          excerpt: shared?.excerpt, onExcerptChange: shared?.onChange }),
+    })))));
+  await click('Make a video');
+  const details = host.querySelector<HTMLDetailsElement>('.scene-mv-entry')!;
+  await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')); });
+  const visiblePickers = [...host.querySelectorAll('.photo-video__excerpt')].filter(el => !el.closest('[hidden]'));
+  expect(visiblePickers).toHaveLength(1);
+  expect(host.querySelector('input[type="file"]')?.closest('details')?.open).toBe(false);
+  await click('5 s later');
+  await act(async () => { details.open = false; details.dispatchEvent(new Event('toggle')); });
+  await click('Make the video');
+  expect(made).toEqual([{ start: 51.5, duration: 60, why: 'chosen' }]);
 });
 
 it('does not let a delayed list refresh overwrite a successful cancellation', async () => {
@@ -162,10 +311,70 @@ it('shows a two-shot draft for 15 seconds, with its price, before it queues any 
   await mount();
   await click('Review the storyboard');
   expect(writes).toEqual([{ path: '/v1/tracks/song-1/scene-mvs',
-    body: { start: 52.5, seconds: 15, style: 'neon_rain', description: '' } }]);
+    body: { start: 46.5, seconds: 15, style: 'neon_rain', description: '' } }]);
   expect(host.querySelectorAll('textarea')).toHaveLength(2);
   expect(host.textContent).toContain('Uses 1 song credit');
   expect(host.textContent).toContain('Confirm and generate');
+});
+
+it('does not call an unavailable price a free staff test or permit confirmation', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ items: [{ ...job, status: 'draft', priceUnits: undefined,
+    shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] }] }));
+  await mount();
+  expect(host.textContent).not.toContain('Staff test · no credit used');
+  expect([...host.querySelectorAll('button')].find(b => b.textContent === 'Confirm and generate')?.disabled).toBe(true);
+});
+
+it('keeps storyboard edits when refreshing an unavailable price', async () => {
+  let quoted = false;
+  const draft = () => ({ ...job, status: 'draft', priceUnits: quoted ? 1 : undefined,
+    shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] });
+  vi.stubGlobal('fetch', async (path: string) => Response.json(path.includes('/tracks/') ? { items: [draft()] } : draft()));
+  await mount();
+  const field = host.querySelector<HTMLTextAreaElement>('textarea')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'My edited coastline');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  quoted = true;
+  await click('Refresh progress');
+  expect(host.querySelector('textarea')?.value).toBe('My edited coastline');
+  expect(host.textContent).toContain('Uses 1 song credit');
+});
+
+it('preserves the storyboard and offers a purchase return to this song when credits are insufficient', async () => {
+  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+  let starts = 0;
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/start')) { starts++; return Response.json({ error: { code: 'INSUFFICIENT_CREDITS' } }, { status: 402 }); }
+    return Response.json(path.includes('/tracks/') ? { items: [draft] } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  expect(starts).toBe(1);
+  expect(host.querySelector('textarea')?.value).toBe('A quiet sea');
+  const purchase = host.querySelector<HTMLAnchorElement>('a[href^="/pricing?"]');
+  expect(purchase?.textContent).toBe('Get song credits');
+  expect(new URL(purchase!.href).searchParams.get('from')).toBe('/song/song-1?video=1');
+});
+
+it.each([
+  ['budget', 'AI video generation is paused because the service budget is unavailable.'],
+  ['user_daily_limit', 'You have reached today’s AI video limit.'],
+  ['site_daily_limit', 'Today’s AI video capacity has been reached.'],
+])('explains %s without suggesting a purchase or retrying generation automatically', async (reason, message) => {
+  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+  let starts = 0;
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/start')) { starts++; return Response.json({ error: { code: 'RATE_LIMITED', details: { reason } } }, { status: 429 }); }
+    return Response.json(path.includes('/tracks/') ? { items: [draft] } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  expect(host.textContent).toContain(message);
+  expect(host.textContent).toContain('Your storyboard is kept. No credit was reserved for this attempt. Try again later.');
+  expect(host.querySelector('a[href^="/pricing?"]')).toBeNull();
+  expect(starts).toBe(1);
 });
 
 it('offers 8 seconds as one scene, and only the lengths that fit the song', async () => {
@@ -179,7 +388,7 @@ it('offers 8 seconds as one scene, and only the lengths that fit the song', asyn
   expect(host.textContent).not.toContain('15 seconds · two scenes');
   await click('8 seconds · one scene');
   await click('Review the storyboard');
-  expect(writes).toEqual([{ start: 2, seconds: 8, style: 'neon_rain', description: '' }]);
+  expect(writes).toEqual([{ start: 1.4, seconds: 8, style: 'neon_rain', description: '' }]);
   expect(host.textContent).toContain('Staff test · no credit used');
 });
 
@@ -196,6 +405,20 @@ it('saves the reviewed storyboard before starting and shows the server queue sta
   expect(writes).toEqual(['PATCH /v1/scene-mvs/mv-1', 'POST /v1/scene-mvs/mv-1/start']);
   expect(host.textContent).toContain('Queued, waiting to begin');
   expect(host.textContent).toContain('You can leave; work continues');
+});
+
+it('asks the account UI to refresh its balance after a reservation and its return', async () => {
+  const draft = { ...job, status: 'draft', credit: 'none', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+  let refreshes = 0;
+  vi.stubGlobal('fetch', async (path: string) => Response.json(path.includes('/tracks/') ? { items: [draft] }
+    : path.endsWith('/start') ? { ...job, status: 'queued', credit: 'held' }
+    : path.endsWith('/cancel') ? { ...job, status: 'cancelled', credit: 'returned' } : draft));
+  await mount({ onCreditChange: () => { refreshes++; } });
+  expect(refreshes).toBe(0);
+  await click('Confirm and generate');
+  expect(refreshes).toBe(1);
+  await click('Cancel generation');
+  expect(refreshes).toBe(2);
 });
 
 it('cancels an active task using its real server state, with an honest in-flight scene warning', async () => {

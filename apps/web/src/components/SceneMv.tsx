@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { canonicalSectionTag, type LyricTimings } from '@yuha/contracts';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { LyricTimings } from '@yuha/contracts';
 import { ApiError, apiFetch } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { ErrorNotice } from './common';
+import { ExcerptPicker } from './ExcerptPicker';
+import { recommendExcerpt, resizeExcerpt, savedExcerptStart, saveExcerptStart, type Excerpt } from '../lib/excerpt';
+import { timedLinesFor } from '../lib/lyrics';
 import './SceneMv.css';
 
 interface SceneMvView {
@@ -30,28 +33,47 @@ const STYLES = ['neon_rain', 'seaside_sunset', 'soft_watercolor'] as const;
 /** The two lengths the server sells: one eight-second shot, or two (docs/AI_VIDEO_LITE_PLAN.md). */
 const LENGTHS = [15, 8] as const;
 const ongoing = (mv: SceneMvView) => ['queued', 'generating', 'composing'].includes(mv.status);
+const ended = (mv: SceneMvView) => ['ready', 'failed', 'cancelled'].includes(mv.status);
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0').replace(/\.0$/, '')}`;
 
-export function SceneMv({ trackId, title, duration, timings, visible = true, onListen, onVideoPlay }: {
+function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && Math.floor(error.status / 100) === 4;
+}
+
+export function SceneMv({ trackId, title, duration, timings, visible = true, onListen, onVideoPlay, onCreditChange, excerpt, onExcerptChange }: {
   trackId: string; title: string; duration: number; timings: LyricTimings | null;
   visible?: boolean;
-  onListen?: (start: number) => void;
+  onListen?: (start: number, end: number) => void;
   onVideoPlay?: () => void;
+  onCreditChange?: () => void;
+  excerpt?: Excerpt;
+  onExcerptChange?: (excerpt: Excerpt) => void;
 }) {
   const { t, lang } = useI18n();
   const [mv, setMv] = useState<SceneMvView | null>(null);
+  useEffect(() => {
+    if (mv?.credit && mv.credit !== 'none') onCreditChange?.();
+  }, [mv?.id, mv?.credit, onCreditChange]);
   const [shots, setShots] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [checkingStart, setCheckingStart] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const lengths = LENGTHS.filter((n) => n <= duration + 0.5);
   const [length, setLength] = useState<number>(lengths[0] ?? 8);
-  const [start, setStart] = useState(() => {
-    const first = LENGTHS.find((n) => n <= duration + 0.5) ?? 8;
-    const chorus = timings?.lines.find((line) => canonicalSectionTag(line.section) === 'chorus');
-    return Math.max(0, Math.min(duration - first, chorus?.start ?? (duration - first) / 2));
-  });
+  const lines = useMemo(() => timings ? timedLinesFor(timings, true) : [], [timings]);
+  const [localExcerpt, setLocalExcerpt] = useState(() => recommendExcerpt(lines, duration, lengths[0] ?? 8, savedExcerptStart(trackId)));
+  const selection = excerpt ?? localExcerpt;
+  const start = selection.start;
+  const selectExcerpt = (next: Excerpt) => onExcerptChange ? onExcerptChange(next) : setLocalExcerpt(next);
+  useEffect(() => {
+    if (!excerpt) setLocalExcerpt(ex => resizeExcerpt(ex, ex.duration, duration, lines));
+  }, [lines, duration]);
+  useEffect(() => {
+    if (excerpt && lengths.includes(excerpt.duration as 8 | 15)) setLength(excerpt.duration);
+  }, [excerpt?.duration]);
   const [style, setStyle] = useState<(typeof STYLES)[number]>('neon_rain');
   const [description, setDescription] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -76,7 +98,7 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
   }, [trackId, reload]);
 
   useEffect(() => {
-    if (!mv || !ongoing(mv) || busy || !visible) return;
+    if (!mv || (!ongoing(mv) && !checkingStart && !cancelling) || busy || !visible) return;
     const id = mv.id;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -86,7 +108,12 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
       reading = true;
       try {
         const fresh = await apiFetch<SceneMvView>(`/v1/scene-mvs/${id}`, { signal: controller.signal });
-        if (!controller.signal.aborted) { receive(fresh); setError(null); }
+        if (!controller.signal.aborted) {
+          if (fresh.status === 'draft') setMv(fresh); else receive(fresh);
+          if (fresh.status !== 'draft') setCheckingStart(false);
+          setError(null);
+          if (ended(fresh)) setCancelling(false);
+        }
       } catch (err) { if (!controller.signal.aborted) setError(err); }
       finally {
         reading = false;
@@ -100,25 +127,58 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
     timer = setTimeout(() => void poll(), 12_000);
     document.addEventListener('visibilitychange', visibility);
     return () => { controller.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', visibility); };
-  }, [mv?.id, mv?.status, busy, visible]);
+  }, [mv?.id, mv?.status, busy, visible, checkingStart, cancelling]);
 
-  const cancel = async () => {
+  const refresh = async () => {
     if (!mv || busy) return;
     listing.current?.abort();
-    setBusy(true); setError(null);
-    try { receive(await apiFetch<SceneMvView>(`/v1/scene-mvs/${mv.id}/cancel`, { method: 'POST' })); }
-    catch (err) { setError(err); }
+    setBusy(true);
+    try {
+      const fresh = await apiFetch<SceneMvView>(`/v1/scene-mvs/${mv.id}`);
+      if (fresh.status === 'draft') setMv(fresh); else receive(fresh);
+      if (fresh.status !== 'draft') setCheckingStart(false);
+      setError(null);
+      if (ended(fresh)) setCancelling(false);
+    } catch (err) { setError(err); }
+    finally { setBusy(false); }
+  };
+
+  const cancel = async () => {
+    if (!mv || busy || cancelling) return;
+    listing.current?.abort();
+    const startWasUncertain = checkingStart;
+    setBusy(true); setError(null); setCancelling(true); setCheckingStart(false);
+    try {
+      const fresh = await apiFetch<SceneMvView>(`/v1/scene-mvs/${mv.id}/cancel`, { method: 'POST' });
+      receive(fresh); setCancelling(!ended(fresh));
+    } catch (err) {
+      setError(err);
+      // A conflict can mean it finished before cancellation. Read the actual
+      // task; a failed read must not unlock an older draft after a lost start.
+      if (isRefusal(err)) {
+        try {
+          const fresh = await apiFetch<SceneMvView>(`/v1/scene-mvs/${mv.id}`);
+          if (fresh.status === 'draft') setMv(fresh); else receive(fresh);
+          setCancelling(false);
+          setCheckingStart(startWasUncertain && fresh.status === 'draft');
+          if (ended(fresh)) setError(null);
+        } catch { /* retain the pending state until a read confirms the task */ }
+      }
+    }
     finally { setBusy(false); }
   };
 
   const confirm = async () => {
-    if (!mv || busy) return;
+    if (!mv || busy || checkingStart || cancelling || (mv.priceUnits !== 0 && mv.priceUnits !== 1)) return;
     listing.current?.abort();
     setBusy(true); setError(null); setActiveId(null);
     try {
       await apiFetch(`/v1/scene-mvs/${mv.id}`, { method: 'PATCH', body: { shots } });
+      setCheckingStart(true);
       receive(await apiFetch<SceneMvView>(`/v1/scene-mvs/${mv.id}/start`, { method: 'POST' }));
+      setCheckingStart(false);
     } catch (err) {
+      if (isRefusal(err)) setCheckingStart(false);
       const details = err instanceof ApiError ? err.details as { reason?: string; activeId?: string } | undefined : undefined;
       if (details?.reason === 'busy' && details.activeId) setActiveId(details.activeId);
       else {
@@ -127,6 +187,7 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
         // retaining the edited text if it is still a draft.
         try {
           const fresh = await apiFetch<SceneMvView>(`/v1/scene-mvs/${mv.id}`);
+          if (fresh.status !== 'draft') setCheckingStart(false);
           if (fresh.status !== 'draft') { receive(fresh); setError(null); }
         } catch { /* retain the last confirmed task and the visible error */ }
       }
@@ -148,6 +209,7 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
     listing.current?.abort();
     setBusy(true); setError(null);
     try {
+      saveExcerptStart(trackId, start);
       receive(await apiFetch<SceneMvView>(`/v1/tracks/${trackId}/scene-mvs`, {
         method: 'POST', body: { start, seconds: length, style, description },
       }));
@@ -170,10 +232,19 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
     finally { setBusy(false); }
   };
   const expired = mv?.expiresAt ? Date.parse(mv.expiresAt) <= Date.now() : false;
+  const quoted = mv?.priceUnits === 0 || mv?.priceUnits === 1;
+  const refusal = error instanceof ApiError && error.code === 'RATE_LIMITED'
+    ? (error.details as { reason?: string } | undefined)?.reason : undefined;
+  const limited = refusal && ['budget', 'user_daily_limit', 'site_daily_limit'].includes(refusal) ? refusal : null;
   return <section className="scene-mv" aria-labelledby="scene-mv-title">
     <div className="scene-mv__heading"><h3 id="scene-mv-title">{t('sceneMv.title')}</h3><span className="badge">{t('sceneMv.portrait')}</span></div>
     <p className="muted">{t('sceneMv.lead')}</p>
-    <ErrorNotice error={error} onRetry={!loaded ? () => setReload((n) => n + 1) : undefined} />
+    {checkingStart || cancelling ? <div className="alert" role="status"><p>{t(cancelling ? 'sceneMv.cancelling' : 'sceneMv.checkingStart')}</p><p>{t(cancelling ? 'sceneMv.cancellingNext' : 'sceneMv.checkingNext')}</p>
+      <button className="btn" type="button" disabled={busy} onClick={() => void refresh()}>{t('sceneMv.retryRead')}</button>
+      {checkingStart && <button className="btn" type="button" disabled={busy} onClick={() => void cancel()}>{t('sceneMv.stopAttempt')}</button>}</div>
+      : limited ? <div className="alert" role="alert"><p>{t(`sceneMv.limit.${limited}`)}</p><p>{t('sceneMv.limitNext')}</p></div>
+      : <ErrorNotice error={error} onRetry={!loaded ? () => setReload((n) => n + 1) : undefined} />}
+    {error instanceof ApiError && error.code === 'INSUFFICIENT_CREDITS' && <a className="btn" href={`/pricing?from=${encodeURIComponent(`/song/${encodeURIComponent(trackId)}?video=1`)}`}>{t('sceneMv.buyCredits')}</a>}
     {activeId && <div className="alert" role="status"><p>{t('sceneMv.busy')}</p>
       {activeTrackId ? <a className="btn" href={`/song/${encodeURIComponent(activeTrackId)}?video=1`}>{t('sceneMv.activeSong')}</a>
         : <button className="btn" disabled={busy} type="button" onClick={() => void viewActive()}>{t('sceneMv.viewActive')}</button>}
@@ -184,14 +255,13 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
       <fieldset disabled={busy}>
         <legend>{t('sceneMv.clip')}</legend>
         <p className="scene-mv__time"><strong>{clock(start)} — {clock(start + length)}</strong><span>{t('sceneMv.seconds', { n: length })}</span></p>
-        <label>{t('sceneMv.start')}<input type="range" min="0" max={Math.max(0, duration - length)} step="0.5" value={start} onChange={(e) => setStart(Number(e.target.value))} /></label>
         <div className="chips" role="group" aria-label={t('sceneMv.length')}>
           {lengths.map((n) => <button key={n} type="button" className="chip chip--btn" aria-pressed={length === n}
-            onClick={() => { setLength(n); setStart((s) => Math.max(0, Math.min(s, duration - n))); }}>
+            onClick={() => { setLength(n); selectExcerpt(resizeExcerpt(selection, n, duration, lines)); }}>
             {t(n === 8 ? 'sceneMv.length.8' : 'sceneMv.length.15')}
           </button>)}
         </div>
-        {onListen && <button className="btn btn--sm" type="button" onClick={() => onListen(start)}>{t('sceneMv.listen')}</button>}
+        <ExcerptPicker excerpt={selection} songSeconds={duration} onChange={selectExcerpt} onListen={onListen} disabled={busy} />
         {timings?.source === 'estimated' && <p className="small muted">{t('sceneMv.estimated')}</p>}
       </fieldset>
       <fieldset className="scene-mv__styles" disabled={busy}><legend>{t('sceneMv.style')}</legend>
@@ -210,26 +280,26 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
       <p>{t('sceneMv.review')}</p>
       <p className="small muted">{clock(mv.clipStart)} — {clock(mv.clipEnd)} · {t(`sceneMv.style.${mv.style}`)}</p>
       <ol className="scene-mv__shots">{shots.map((prompt, i) => <li key={i}><label>{t('sceneMv.shot', { n: i + 1 })}
-        <textarea value={prompt} rows={3} maxLength={300} aria-invalid={prompt.length > 300 || !prompt.trim()} disabled={busy} onChange={(e) => setShots((old) => old.map((s, j) => j === i ? e.target.value : s))} />
+        <textarea value={prompt} rows={3} maxLength={300} aria-invalid={prompt.length > 300 || !prompt.trim()} disabled={busy || checkingStart || cancelling} onChange={(e) => setShots((old) => old.map((s, j) => j === i ? e.target.value : s))} />
         <span className="small muted">{t('sceneMv.promptLimit', { n: prompt.length })}</span>
       </label></li>)}</ol>
       <p className="small muted">{t('sceneMv.wait')}</p>
-      <p className="scene-mv__price"><strong>{mv.priceUnits ? t('sceneMv.price', { n: mv.priceUnits }) : t('sceneMv.priceStaff')}</strong></p>
-      <button type="button" className="btn btn--primary" onClick={() => void confirm()} disabled={busy || shots.some((s) => !s.trim() || s.length > 300)}>{t(busy ? 'common.loading' : 'sceneMv.confirm')}</button>
-      <button className="text-action" type="button" disabled={busy} onClick={() => void remove()}>{t('sceneMv.discard')}</button>
+      <p className="small muted">{t('sceneMv.privacy')}</p>
+      <p className="scene-mv__price"><strong>{!quoted ? t('sceneMv.priceUnknown') : mv.priceUnits === 0 ? t('sceneMv.priceStaff') : t('sceneMv.price', { n: mv.priceUnits! })}</strong></p>
+      {!quoted && <button className="btn" type="button" disabled={busy} onClick={() => void refresh()}>{t('sceneMv.retryRead')}</button>}
+      <button type="button" className="btn btn--primary" onClick={() => void confirm()} disabled={busy || checkingStart || cancelling || !quoted || shots.some((s) => !s.trim() || s.length > 300)}>{t(busy ? 'common.loading' : 'sceneMv.confirm')}</button>
+      <button className="text-action" type="button" disabled={busy || checkingStart || cancelling} onClick={() => void remove()}>{t('sceneMv.discard')}</button>
     </div>}
     {mv && ongoing(mv) && <div className="scene-mv__progress" role="status">
       <strong>{t(`sceneMv.${mv.status}`, { n: Math.min(mv.drawn + 1, mv.total), total: mv.total })}</strong>
       <p>{t('sceneMv.drawn', { n: mv.drawn, total: mv.total })}</p>
-      <progress value={mv.drawn} max={mv.total} aria-label={t('sceneMv.drawn', { n: mv.drawn, total: mv.total })} />
-      {mv.othersInProgress > 0 && <p>{t('sceneMv.others')}</p>}
       <p className="small muted">{t('sceneMv.wait')}</p>
       <p>{t('sceneMv.return')}</p>
       {(mv.status === 'queued' || mv.status === 'generating') && <>
         <p className="small muted">{t('sceneMv.cancelNote')}</p>
-        <button className="btn" type="button" disabled={busy} onClick={() => void cancel()}>{t('sceneMv.cancel')}</button>
+        <button className="btn" type="button" disabled={busy || cancelling} onClick={() => void cancel()}>{t('sceneMv.cancel')}</button>
       </>}
-      <button className="text-action" type="button" disabled={busy} onClick={() => setReload((n) => n + 1)}>{t('sceneMv.retryRead')}</button>
+      {!cancelling && <button className="text-action" type="button" disabled={busy} onClick={() => setReload((n) => n + 1)}>{t('sceneMv.retryRead')}</button>}
     </div>}
     {mv?.status === 'cancelled' && <p role="status">{t('sceneMv.cancelled')}</p>}
     {mv?.status === 'failed' && <div role="status"><p>{t('sceneMv.failed')}</p>

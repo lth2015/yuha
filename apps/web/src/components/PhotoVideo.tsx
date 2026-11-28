@@ -1,24 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { apiFetch, apiPostForBlob } from '../lib/api';
 import {
-  NUDGE_SECONDS, SHARE_SECONDS, excerptLabel, nudgeExcerpt, recommendExcerpt, resizeExcerpt, saveExcerptStart, savedExcerptStart, type Excerpt,
+  SHARE_SECONDS, recommendExcerpt, resizeExcerpt, saveExcerptStart, savedExcerptStart, type Excerpt,
 } from '../lib/excerpt';
 import { useI18n } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { resolveLyricTimings, timedLinesFor } from '../lib/lyrics';
 import { drawPhotoFrame, frameJpeg, loadPhoto, planPhotoClip, type ShareLabels, type ShareSong } from '../lib/share-art';
 import { ErrorNotice } from './common';
+import { ExcerptPicker } from './ExcerptPicker';
 import { posterOf, saveLocalVideo, setLocalPoster, type SaveOutcome } from '../lib/local-videos';
 
 /**
  * The song as a video, in one place (product decision 2026-11-25: the share
  * menu's video and the photo MV were two features doing one job).
  *
- * Two ways to make it. First the photo MV (docs/PHOTO_MV_SPEC.md): the owner
- * picks 3–10 photos and gets this song over them as a portrait MP4. Then,
- * folded beneath it, straight from the cover (the share video,
- * docs/GIFT_AND_SHARE_SPEC.md). Same length choice, same result: preview,
- * share, save. Both take lyric timing from the song.
+ * AI scene video comes first when available (docs/AI_VIDEO_LITE_PLAN.md),
+ * followed by the cover video. The existing photo MV lives under Other ways.
+ * All three use the same excerpt and bounded audition. Only the separate
+ * photo path accepts photos; it never forwards them to the AI video service.
  *
  * The photos stay in this tab. They are decoded here, turned upright, scaled
  * down and drawn into whole frames; only the frames go to the server, which
@@ -65,7 +65,7 @@ export function PhotoVideo({
   /** Arrived from a "make a video" link (`?video=1`): open, and in view. */
   startOpen?: boolean;
   /** The separately gated, asynchronous scene MV; photo processing is unchanged. */
-  sceneMv?: (visible: boolean) => ReactNode;
+  sceneMv?: (visible: boolean, shared: { excerpt: Excerpt; onChange: (excerpt: Excerpt) => void }) => ReactNode;
 }) {
   const { t } = useI18n();
   const { runtime, me } = useSession();
@@ -111,13 +111,12 @@ export function PhotoVideo({
     setLength(n);
     setExcerpt((ex) => resizeExcerpt(ex, n, song.durationSeconds, lines));
   };
-  const whole = excerpt.duration >= Math.floor(song.durationSeconds);
   /** Told only that a file left (download / share sheet), never what was in it. */
   const took = (kind: 'photo' | 'cover', how: 'download' | 'share_opened' | 'shared') =>
     void apiFetch(`/v1/tracks/${song.trackId}/video-taken`, { method: 'POST', body: { kind, how } }).catch(() => undefined);
   const estimated = Boolean(lyrics) && resolveLyricTimings(lyrics ?? '', song.durationSeconds, lyricTimings).source === 'estimated';
   const [error, setError] = useState<unknown>(null);
-  const [coverOpen, setCoverOpen] = useState(false);
+  const [otherOpen, setOtherOpen] = useState(false);
   // Counsel (docs/legal/COUNSEL_RESPONSE_2026-11.md, 2): the right to use the
   // photos and the images of the people in them, confirmed before any is chosen.
   const [rights, setRights] = useState(false);
@@ -249,7 +248,7 @@ export function PhotoVideo({
   const closed = (
       <section className="photo-video photo-video--closed" aria-labelledby="photo-video-closed-title">
         <h2 id="photo-video-closed-title">{t('video.title')}</h2>
-        <p className="photo-video__lead">{t(photosEnabled ? 'video.lead' : 'video.leadCover')}</p>
+        <p className="photo-video__lead">{t(sceneMv ? 'video.leadAi' : photosEnabled ? 'video.lead' : 'video.leadCover')}</p>
         <button type="button" className="btn btn--primary btn--sm photo-video__open" onClick={() => setOpen(true)}>
           {t('video.open')}
         </button>
@@ -270,10 +269,21 @@ export function PhotoVideo({
         </button>
       </div>
 
-      {sceneMv && <details className="scene-mv-entry" open={sceneOpen} onToggle={(e) => { setSceneOpen(e.currentTarget.open); if (e.currentTarget.open) setSceneVisited(true); }}>
+      {sceneMv && <details className="scene-mv-entry" open={sceneOpen} onToggle={(e) => {
+        const next = e.currentTarget.open;
+        if (next === sceneOpen) return;
+        setSceneOpen(next);
+        if (next) setSceneVisited(true);
+        setExcerpt(ex => resizeExcerpt(ex, next ? (song.durationSeconds >= 15 ? 15 : 8) : length, song.durationSeconds, lines));
+      }}>
         <summary>{t('sceneMv.title')}</summary>
-        <div hidden={!sceneOpen}>{sceneVisited && sceneMv(open && sceneOpen)}</div>
+        <div hidden={!sceneOpen}>{sceneVisited && sceneMv(open && sceneOpen, {
+          excerpt,
+          onChange: (value) => { setResult({ state: 'idle' }); setExcerpt(value); },
+        })}</div>
       </details>}
+
+      <div hidden={sceneOpen}>
 
       <div className="photo-video__length" role="group" aria-label={t('video.length')}>
         <span className="small muted">{t('video.length')}</span>
@@ -291,41 +301,25 @@ export function PhotoVideo({
           {t('video.whole', { time: `${Math.floor(song.durationSeconds / 60)}:${String(Math.floor(song.durationSeconds % 60)).padStart(2, '0')}` })}
         </button>
       </div>
-      <div className="photo-video__excerpt" role="group" aria-label={t('video.excerpt.label')}>
-        <p className="small" aria-live="polite">
-          {t('video.excerpt.range', { range: excerptLabel(excerpt) })}
-          {' · '}
-          <span className="muted">{t(`video.excerpt.why.${excerpt.why}`)}</span>
-        </p>
-        <div className="photo-video__excerpt-actions">
-          {onListen && (
-            <button type="button" className="btn btn--sm" onClick={() => onListen(excerpt.start, excerpt.start + excerpt.duration)}>
-              {t('video.excerpt.listen')}
-            </button>
-          )}
-          {!whole && (
-            <>
-              <button type="button" className="btn btn--sm btn--ghost" disabled={excerpt.start <= 0}
-                aria-label={t('video.excerpt.earlierAria', { n: NUDGE_SECONDS })}
-                onClick={() => { setResult({ state: 'idle' }); setExcerpt((ex) => nudgeExcerpt(ex, -NUDGE_SECONDS, song.durationSeconds)); }}>
-                {t('video.excerpt.earlier', { n: NUDGE_SECONDS })}
-              </button>
-              <button type="button" className="btn btn--sm btn--ghost" disabled={excerpt.start + excerpt.duration >= song.durationSeconds - 0.05}
-                aria-label={t('video.excerpt.laterAria', { n: NUDGE_SECONDS })}
-                onClick={() => { setResult({ state: 'idle' }); setExcerpt((ex) => nudgeExcerpt(ex, NUDGE_SECONDS, song.durationSeconds)); }}>
-                {t('video.excerpt.later', { n: NUDGE_SECONDS })}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      <ExcerptPicker excerpt={excerpt} songSeconds={song.durationSeconds} onListen={onListen}
+        onChange={(value) => { setResult({ state: 'idle' }); setExcerpt(value); }} disabled={result.state === 'making'} />
       {estimated && (
         <p className="photo-video__notice" role="note">
           {t(strict ? 'video.lyricsUnavailable' : 'video.estimated')}
         </p>
       )}
 
-      {photosEnabled && (
+      <div className="photo-video__way">
+        <h3>{t('video.cover.title')}</h3>
+        <p className="photo-video__lead">{t('video.cover.lead')}</p>
+        <div className="photo-video__actions">
+          <button type="button" className="btn" disabled={result.state === 'making'}
+            aria-busy={result.state === 'making'} onClick={() => void makeFromCover()}>{t('video.cover.make')}</button>
+        </div>
+      </div>
+      {photosEnabled && <details className="photo-video__alt" open={otherOpen} onToggle={(e) => setOtherOpen(e.currentTarget.open)}>
+        <summary>{t('video.otherWays')}</summary>
+        <div hidden={!otherOpen}>
       <div className="photo-video__way">
       <h3>{t('photo.title')}</h3>
       {preview && <p className="photo-video__preview-note">{t('photo.staffPreview')}</p>}
@@ -389,51 +383,9 @@ export function PhotoVideo({
 
       {!rights && <p className="small muted">{t('photo.rightsFirst')}</p>}
       </div>
-      )}
-
-      {/*
-        The photo MV is the way in (product owner, 2026-11-25); the cover video
-        is the fallback for someone with no photos to hand, folded beneath it.
-        While photos are off it is the only way, and shown as one.
-      */}
-      {photosEnabled ? (
-        <details className="photo-video__alt" onToggle={(e) => setCoverOpen(e.currentTarget.open)}>
-          <summary>{t('video.cover.alt')}</summary>
-          {/* Only while unfolded: a closed <details> keeps its contents' boxes for layout. */}
-          {coverOpen && (
-            <>
-              <p className="photo-video__lead">{t('video.cover.lead')}</p>
-              <div className="photo-video__actions">
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={result.state === 'making'}
-                  aria-busy={result.state === 'making'}
-                  onClick={() => void makeFromCover()}
-                >
-                  {t('video.cover.make')}
-                </button>
-              </div>
-            </>
-          )}
-        </details>
-      ) : (
-        <div className="photo-video__way">
-          <h3>{t('video.cover.title')}</h3>
-          <p className="photo-video__lead">{t('video.cover.lead')}</p>
-          <div className="photo-video__actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={result.state === 'making'}
-            aria-busy={result.state === 'making'}
-            onClick={() => void makeFromCover()}
-          >
-            {t('video.cover.make')}
-          </button>
-          </div>
         </div>
-      )}
+      </details>}
+      </div>
       {result.state === 'making' && <p className="small muted" aria-live="polite">{t('photo.making')}</p>}
       <ErrorNotice error={error} />
 
