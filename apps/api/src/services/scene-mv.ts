@@ -54,19 +54,19 @@ const TAIL = 'cinematic, vertical composition, no text, no people in close-up';
  * Fixed here, not taken from the page: the length decides how many shots are
  * bought, so a request cannot choose a longer or more expensive plan.
  */
-export const SCENE_MV_LENGTHS = { 8: 1, 15: 2 } as const;
-export type SceneMvLength = keyof typeof SCENE_MV_LENGTHS;
+const SCENE_MV_LENGTHS = { 8: 1, 15: 2 } as const;
+type SceneMvLength = keyof typeof SCENE_MV_LENGTHS;
 /** What a finished MV costs its owner, in song credits; a staff test costs nothing (docs/AI_VIDEO_LITE_PLAN.md §1). */
-export const SCENE_MV_PRICE_UNITS = 1;
+const SCENE_MV_PRICE_UNITS = 1;
 const isStaff = (role: string | undefined) => role === 'admin' || role === 'support';
-export const sceneMvPriceFor = (role: string | undefined): number => (isStaff(role) ? 0 : SCENE_MV_PRICE_UNITS);
+const sceneMvPriceFor = (role: string | undefined): number => (isStaff(role) ? 0 : SCENE_MV_PRICE_UNITS);
 
 function buildStoryboard(style: SceneMvStyle, description: string | null, shots: number): string[] {
   return BEATS[style].slice(0, shots).map((beat) => [description?.trim(), beat, TAIL].filter(Boolean).join('. '));
 }
 
 /** The plan a request asks for: `{ start, seconds }`, or the older `{ clipStart, clipEnd }` when it spans one of the lengths. */
-export function sceneMvPlan(body: { start?: number; seconds?: number; clipStart?: number; clipEnd?: number }): { start: number; seconds: SceneMvLength } {
+function sceneMvPlan(body: { start?: number; seconds?: number; clipStart?: number; clipEnd?: number }): { start: number; seconds: SceneMvLength } {
   const start = body.start ?? body.clipStart;
   const asked = body.seconds ?? (body.clipEnd !== undefined && body.clipStart !== undefined ? body.clipEnd - body.clipStart : undefined);
   const seconds = (Object.keys(SCENE_MV_LENGTHS).map(Number) as SceneMvLength[]).find((n) => asked !== undefined && Math.abs(asked - n) < 0.05);
