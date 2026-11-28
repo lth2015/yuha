@@ -262,6 +262,21 @@ API 写入的前缀，也就是部署检查逐个测试的那几行：
 kubectl exec -n qa-music deployment/yuha-api -- node api/dist/check-storage.js manual
 ```
 
+### worker 角色：AI 场景视频的 `scene-mv/`（待第一次部署结果）
+
+AI 场景视频（docs/AI_VIDEO_LITE_PLAN.md）由 **worker** 写入同一个桶的
+`scene-mv/<用户id>/<视频id>/…`，用的是 worker 自己的角色，不是上面那个。歌曲成品也是
+worker 写的、一直正常，所以 worker 角色**很可能**已有整桶权限，但这个前缀从没被实测过。
+
+从这次起，"Deploy QA" 在 API 检查之后还有一步 **Check storage permissions (worker role)**，
+在 worker pod 里对 `scene-mv/` 写读删。它是绿的就什么都不用做；如果是红的，请对 worker 的
+角色做同样的授权（Put / Get / Delete，资源 `arn:aws:s3:::qa-music-media-delivery/*`）。
+手动跑：
+
+```bash
+kubectl exec -n qa-music deployment/yuha-worker -- node worker/dist/check-storage.js manual
+```
+
 ---
 
 ## 4. 本清单不覆盖的事

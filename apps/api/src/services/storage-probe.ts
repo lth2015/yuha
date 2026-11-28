@@ -21,6 +21,18 @@ export const API_STORAGE_WRITES: ReadonlyArray<{ prefix: string; feature: string
   { prefix: 'ffffffff-ffff-4fff-bfff-ffffffffffff/ffffffff-ffff-4fff-bfff-ffffffffffff/', feature: 'song export' },
 ];
 
+/**
+ * Where the worker pod writes in the delivery bucket, under its own role.
+ * Song masters are not listed: every delivered song writes one, so a refusal
+ * there is seen at once. The AI scene MV's folder is new and written by the
+ * worker alone (docs/AI_VIDEO_LITE_PLAN.md §3) — the same shape as the
+ * official-bgm/ outage if nobody checks it before the first paid video.
+ */
+export const WORKER_STORAGE_WRITES: ReadonlyArray<{ prefix: string; feature: string }> = [
+  // scene-mv/<owner id>/<mv id>/…: an all-f id is nobody's.
+  { prefix: 'scene-mv/ffffffff-ffff-4fff-bfff-ffffffffffff/ffffffff-ffff-4fff-bfff-ffffffffffff/', feature: 'AI scene MV (shots and the finished video)' },
+];
+
 export interface ProbeResult {
   prefix: string;
   feature: string;
@@ -41,9 +53,13 @@ function describe(error: unknown): string {
  * that was written is always deleted, even when the read fails; one that could
  * not be deleted is reported with its key, so the leftover is known.
  */
-export async function probeStorage(storage: StorageAdapter, tag: string): Promise<ProbeResult[]> {
+export async function probeStorage(
+  storage: StorageAdapter,
+  tag: string,
+  writes: ReadonlyArray<{ prefix: string; feature: string }> = API_STORAGE_WRITES,
+): Promise<ProbeResult[]> {
   const results: ProbeResult[] = [];
-  for (const { prefix, feature } of API_STORAGE_WRITES) {
+  for (const { prefix, feature } of writes) {
     const key = `${prefix}yuha-storage-probe-${tag}.txt`;
     const body = Buffer.from(`storage probe ${tag} ${prefix}\n`);
     const result: ProbeResult = { prefix, feature, key, ok: false };

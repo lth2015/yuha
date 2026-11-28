@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { StorageAdapter, StorageZone } from '@yuha/providers';
-import { API_STORAGE_WRITES, probeStorage } from '../apps/api/src/services/storage-probe.js';
+import { API_STORAGE_WRITES, WORKER_STORAGE_WRITES, probeStorage } from '../apps/api/src/services/storage-probe.js';
 
 /** An in-memory bucket whose policy denies the given action under the given prefixes. */
 function bucket(deny: Partial<Record<'put' | 'get' | 'remove', string[]>> = {}) {
@@ -55,6 +55,24 @@ describe('storage probe', () => {
     expect(folders.length).toBeGreaterThan(0);
     const probed = API_STORAGE_WRITES.map((w) => w.prefix);
     expect(folders.filter((f) => !probed.includes(f))).toEqual([]);
+  });
+
+  it('lists every fixed folder that worker code writing storage builds a key under, songs aside', () => {
+    // The AI scene MV writes scene-mv/ from the worker, under the worker's role.
+    const files = (readdirSync('apps/worker/src', { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.ts') && !f.includes('check-storage'))
+      .map((f) => readFileSync(join('apps/worker/src', f), 'utf8'))
+      .filter((src) => src.includes('storage.put'));
+    const folders = files.flatMap((src) => [...src.matchAll(/`([a-z][a-z0-9-]*\/)\$\{/g)].map((m) => m[1]!));
+    expect(folders).toContain('scene-mv/');
+    const probed = WORKER_STORAGE_WRITES.map((w) => w.prefix);
+    expect(folders.filter((f) => !probed.some((p) => p.startsWith(f)))).toEqual([]);
+  });
+
+  it('probes the list it is given', async () => {
+    const { storage } = bucket({ put: ['scene-mv/'] });
+    const results = await probeStorage(storage, 'run-w', WORKER_STORAGE_WRITES);
+    expect(results.map((r) => [r.prefix.split('/')[0], r.ok, r.step])).toEqual([['scene-mv', false, 'write']]);
   });
 
   it('passes and leaves nothing behind when every write, read and delete is allowed', async () => {

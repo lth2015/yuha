@@ -258,6 +258,7 @@ jobs:
             --paths '/*'
 
       - name: Verify the rollout
+        id: rollout
         run: |
           set -euo pipefail
           kubectl rollout status deployment -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE" --timeout=5m
@@ -299,6 +300,23 @@ jobs:
             > storage-check.txt 2>&1 || status=$?
           cat storage-check.txt
           { cat storage-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # After the API's check, which fails until SRE grants the API role
+      # s3:PutObject (DEPLOY_QA_CN.md §3a), so this one still runs and reports.
+      - name: Check storage permissions (worker role)
+        if: ${{ !cancelled() && steps.rollout.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### Storage permissions (worker role)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          kubectl exec -n "$NAMESPACE" "deployment/${RELEASE}-worker" -- node worker/dist/check-storage.js "gha-${GITHUB_RUN_ID}" \
+            > worker-storage-check.txt 2>&1 || status=$?
+          cat worker-storage-check.txt
+          { cat worker-storage-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
       - name: Report
