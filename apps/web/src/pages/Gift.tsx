@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { PublicGiftView } from '@yuha/contracts';
 import { CoverArt } from '../components/CoverArt';
-import { Loading } from '../components/common';
-import { apiFetch } from '../lib/api';
+import { ErrorNotice, Loading } from '../components/common';
+import { ApiError, apiFetch } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { formatTime } from '../lib/player';
 import { GIFT_ORIGIN_KEY, giftEvent } from '../lib/gift';
 import { activeLineIndex, activeTrustedLine, resolveLyricTimings, trustedFlags } from '../lib/lyrics';
+import { usePageTitle } from '../lib/title';
 import { useSession } from '../lib/session';
 
 /**
@@ -21,9 +22,17 @@ import { useSession } from '../lib/session';
  */
 export default function Gift() {
   const { token = '' } = useParams();
+  return <GiftPage key={token} token={token} />;
+}
+
+function GiftPage({ token }: { token: string }) {
   const { t } = useI18n();
   const [gift, setGift] = useState<PublicGiftView | null>(null);
   const [missing, setMissing] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [playError, setPlayError] = useState<unknown>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  usePageTitle(missing ? t('gift.missing.title') : gift?.song.title);
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -60,16 +69,25 @@ export default function Gift() {
         setGift(g);
         giftEvent(token, 'view');
       })
-      .catch(() => !gone && setMissing(true));
+      .catch((error) => {
+        if (gone) return;
+        if (error instanceof ApiError && error.status === 404) setMissing(true);
+        else setLoadError(error);
+      });
     return () => {
       gone = true;
       audio.current?.pause();
     };
-  }, [token]);
+  }, [token, loadAttempt]);
 
   const fetchSource = async () => {
     const res = await apiFetch<{ url: string }>(`/v1/gift/${token}/audio`);
     return res.url;
+  };
+
+  const mediaError = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) setMissing(true);
+    else setPlayError(error);
   };
 
   const toggle = async () => {
@@ -79,6 +97,7 @@ export default function Gift() {
       el.pause();
       return;
     }
+    setPlayError(null);
     try {
       if (!el.src) {
         setLoading(true);
@@ -89,8 +108,8 @@ export default function Gift() {
         started.current = true;
         giftEvent(token, 'play_start');
       }
-    } catch {
-      setMissing(true);
+    } catch (error) {
+      mediaError(error);
     } finally {
       setLoading(false);
     }
@@ -105,8 +124,11 @@ export default function Gift() {
       el.src = await fetchSource();
       el.currentTime = at;
       await el.play();
-    } catch {
+    } catch (error) {
+      el.removeAttribute('src');
+      resigned.current = false;
       setPlaying(false);
+      mediaError(error);
     }
   };
   const replay = () => {
@@ -124,6 +146,14 @@ export default function Gift() {
         <Link to="/create?gift=1&src=gift-invite" className="btn btn--primary">{t('gift.cta')}</Link>
       </main>
     );
+  }
+  if (loadError) {
+    return <main className="page gift" id="main">
+      <ErrorNotice error={loadError} onRetry={() => {
+        setLoadError(null);
+        setLoadAttempt((current) => current + 1);
+      }} />
+    </main>;
   }
   if (!gift) return <Loading />;
 
@@ -156,6 +186,7 @@ export default function Gift() {
         <button type="button" className="btn btn--primary gift__play" onClick={() => void toggle()} disabled={loading} aria-pressed={playing}>
           {loading ? t('gift.loading') : playing ? t('gift.pause') : t('gift.play')}
         </button>
+        <ErrorNotice error={playError} />
         <input
           type="range"
           className="gift__seek"
