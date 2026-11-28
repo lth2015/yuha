@@ -16,7 +16,7 @@ import { TokenStarsVeoProvider } from '@yuha/providers';
 const KEY = 'sk-test';
 const SHOT = { prompt: 'rain on a neon street, slow dolly', seconds: 8, orientation: 'portrait' as const };
 
-function fakeTokenStars(opts: { hang?: boolean; failWith?: string; status?: number } = {}) {
+function fakeTokenStars(opts: { hang?: boolean; failWith?: string; status?: number; models?: string[] } = {}) {
   const tasks = new Map<string, { polls: number }>();
   const seen: { method: string; url: string; auth?: string; body?: Record<string, unknown> }[] = [];
   let n = 0;
@@ -36,7 +36,7 @@ function fakeTokenStars(opts: { hang?: boolean; failWith?: string; status?: numb
     const entry: (typeof seen)[number] = { method: req.method!, url: req.url!, auth: req.headers.authorization };
     seen.push(entry);
     if (req.headers.authorization !== `Bearer ${KEY}`) return json(401, { error: { message: 'invalid key' } });
-    if (req.method === 'GET' && req.url === '/v1/models') return json(200, { data: [] });
+    if (req.method === 'GET' && req.url === '/v1/models') return json(200, { object: 'list', data: (opts.models ?? []).map((id) => ({ id, object: 'model' })) });
     if (req.method === 'POST' && req.url === '/v1/video/generations') {
       entry.body = await readBody(req);
       if (opts.hang) return; // never answers: the submit's fate is unknown
@@ -181,5 +181,21 @@ describe('Veo through TokenStars', () => {
     expect(await p.health()).toEqual({ ok: true, queued: null });
     expect(svc.seen.filter((x) => x.method === 'POST').length).toBe(before);
     expect(() => new TokenStarsVeoProvider({ baseUrl: 'http://www.tokenstars.ai', apiKey: KEY, model: 'veo-3.1-fast-generate-001' })).toThrow(/https/);
+  });
+});
+
+describe('whether the key may use the model, asked without generating anything', () => {
+  it('reads the model list: listed, not listed, or a key it does not accept', async () => {
+    const fake = fakeTokenStars({ models: ['gpt-x', 'veo-3.1-lite-generate-001'] });
+    const base = await fake.start();
+    try {
+      expect(await veo(base, { model: 'veo-3.1-lite-generate-001' }).modelAccess()).toBe('listed');
+      expect(await veo(base, { model: 'veo-3.1-fast-generate-001' }).modelAccess()).toBe('not_listed');
+      expect(await veo(base, { apiKey: 'sk-wrong' }).modelAccess()).toBe('unauthorized');
+      // Nothing was asked to generate.
+      expect(fake.seen.filter((r) => r.method === 'POST')).toEqual([]);
+    } finally {
+      fake.server.close();
+    }
   });
 });

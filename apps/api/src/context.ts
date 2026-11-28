@@ -198,7 +198,7 @@ function buildMusic(cfg: AppConfig): MusicProvider {
 function buildVideo(cfg: AppConfig): VideoProvider | null {
   if (cfg.video === 'demo') return new DemoVideoProvider();
   if (cfg.video === 'tokenstars') {
-    return new TokenStarsVeoProvider({ baseUrl: cfg.TOKENSTARS_BASE_URL!, apiKey: cfg.TOKENSTARS_API_KEY!, model: cfg.VEO_MODEL });
+    return new TokenStarsVeoProvider({ baseUrl: (cfg.TOKENSTARS_VIDEO_BASE_URL ?? cfg.TOKENSTARS_BASE_URL)!, apiKey: cfg.TOKENSTARS_API_KEY!, model: cfg.VEO_MODEL });
   }
   if (cfg.video === 'http') {
     return new HttpVideoProvider({

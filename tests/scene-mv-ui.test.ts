@@ -103,7 +103,7 @@ it('lets the owner audition the selected start through the existing song player'
   vi.stubGlobal('fetch', async () => Response.json({ items: [] }));
   await mount({ onListen });
   await click('Listen from here');
-  expect(onListen).toHaveBeenCalledWith(45);
+  expect(onListen).toHaveBeenCalledWith(52.5); // the middle of a 120 s song, for a 15 s clip
 });
 
 it('does not let a delayed list refresh overwrite a successful cancellation', async () => {
@@ -151,20 +151,36 @@ it('keeps unsubmitted storyboard edits across both video folds without reopening
   expect(host.querySelector<HTMLTextAreaElement>('.scene-mv textarea')!.value).toBe('My edited coastline');
 });
 
-it('shows a four-shot draft for confirmation before it queues any video work', async () => {
+it('shows a two-shot draft for 15 seconds, with its price, before it queues any video work', async () => {
   const writes: { path: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (init.method === 'GET') return Response.json({ items: [] });
     writes.push({ path, body: JSON.parse(init.body as string) });
-    return Response.json({ ...job, status: 'draft', drawn: 0,
-      shots: [0, 1, 2, 3].map((idx) => ({ idx, status: 'pending', prompt: `An original seaside scene ${idx + 1}` })) });
+    return Response.json({ ...job, status: 'draft', drawn: 0, seconds: 15, priceUnits: 1, credit: 'none',
+      shots: [0, 1].map((idx) => ({ idx, status: 'pending', prompt: `An original seaside scene ${idx + 1}` })) });
   });
   await mount();
-  await click('Plan four scenes');
+  await click('Review the storyboard');
   expect(writes).toEqual([{ path: '/v1/tracks/song-1/scene-mvs',
-    body: { clipStart: 45, clipEnd: 75, style: 'neon_rain', description: '' } }]);
-  expect(host.querySelectorAll('textarea')).toHaveLength(4);
+    body: { start: 52.5, seconds: 15, style: 'neon_rain', description: '' } }]);
+  expect(host.querySelectorAll('textarea')).toHaveLength(2);
+  expect(host.textContent).toContain('Uses 1 song credit');
   expect(host.textContent).toContain('Confirm and generate');
+});
+
+it('offers 8 seconds as one scene, and only the lengths that fit the song', async () => {
+  const writes: unknown[] = [];
+  vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+    if (init.method === 'GET') return Response.json({ items: [] });
+    writes.push(JSON.parse(init.body as string));
+    return Response.json({ ...job, status: 'draft', drawn: 0, seconds: 8, priceUnits: 0, shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] });
+  });
+  await mount({ duration: 12 });
+  expect(host.textContent).not.toContain('15 seconds · two scenes');
+  await click('8 seconds · one scene');
+  await click('Review the storyboard');
+  expect(writes).toEqual([{ start: 2, seconds: 8, style: 'neon_rain', description: '' }]);
+  expect(host.textContent).toContain('Staff test · no credit used');
 });
 
 it('saves the reviewed storyboard before starting and shows the server queue state', async () => {
@@ -190,7 +206,7 @@ it('cancels an active task using its real server state, with an honest in-flight
     return Response.json({ ...job, status: 'cancelled' });
   });
   await mount();
-  expect(host.textContent).toContain('A scene already running on the machine will still finish');
+  expect(host.textContent).toContain('A scene already sent may still finish');
   await click('Cancel generation');
   expect(writes).toEqual(['POST /v1/scene-mvs/mv-1/cancel']);
   expect(host.textContent).toContain('Generation cancelled. No song credits were spent.');

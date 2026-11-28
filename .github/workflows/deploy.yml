@@ -319,6 +319,17 @@ jobs:
           { cat worker-storage-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
+      - name: Check the video service (worker)
+        if: ${{ !cancelled() && steps.rollout.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          status=0
+          kubectl exec -n "$NAMESPACE" "deployment/${RELEASE}-worker" -- node worker/dist/check-video.js \
+            > video-check.txt 2>&1 || status=$?
+          cat video-check.txt
+          { echo "### Video service (worker)"; echo '```'; cat video-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
       - name: Report
         if: always()
         run: |

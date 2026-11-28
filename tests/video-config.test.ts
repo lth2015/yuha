@@ -49,10 +49,14 @@ describe('the video service in production', () => {
   });
 
   it('takes Veo through TokenStars with the TokenStars key, Lite unless told otherwise, and only the enabled models', () => {
-    expect(videoProblems({ VIDEO_ADAPTER: 'tokenstars' })[0]).toMatch(/TOKENSTARS_BASE_URL and TOKENSTARS_API_KEY/);
+    expect(videoProblems({ VIDEO_ADAPTER: 'tokenstars' })[0]).toMatch(/TOKENSTARS_VIDEO_BASE_URL \(or TOKENSTARS_BASE_URL\) and TOKENSTARS_API_KEY/);
     const ok = { VIDEO_ADAPTER: 'tokenstars', TOKENSTARS_BASE_URL: 'https://www.tokenstars.ai', TOKENSTARS_API_KEY: 'sk-x' };
     expect(videoProblems(ok)).toEqual([]);
     expect(videoProblems({ ...ok, TOKENSTARS_BASE_URL: 'http://www.tokenstars.ai' })[0]).toMatch(/https/);
     expect(videoProblems({ ...ok, VEO_MODEL: 'veo-3.1-generate-001' })[0]).toMatch(/VEO_MODEL/);
+    // Video's own base URL, so switching video on never moves the lyric writer's.
+    const own = { VIDEO_ADAPTER: 'tokenstars', TOKENSTARS_VIDEO_BASE_URL: 'https://www.tokenstars.ai', TOKENSTARS_API_KEY: 'sk-x' };
+    expect(videoProblems(own)).toEqual([]);
+    expect(videoProblems({ ...own, TOKENSTARS_VIDEO_BASE_URL: 'http://www.tokenstars.ai' })[0]).toMatch(/https/);
   });
 });

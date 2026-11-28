@@ -257,6 +257,12 @@ const envSchema = z.object({
   /** Yen per US dollar for the recorded cost estimate of each Claude call. */
   ANTHROPIC_JPY_PER_USD: int(155),
   TOKENSTARS_BASE_URL: z.string().optional(),
+  /**
+   * Where Veo is asked (docs/VEO_VIA_TOKENSTARS.md: https://www.tokenstars.ai).
+   * Its own setting so switching the video service on never touches the base
+   * URL the lyric writer already uses; unset, it falls back to that one.
+   */
+  TOKENSTARS_VIDEO_BASE_URL: z.string().optional(),
   TOKENSTARS_API_KEY: secret(),
   TOKENSTARS_MODEL_ID: z.string().optional(),
   TOKENSTARS_CHAT_PATH: z.string().optional(),
@@ -1241,8 +1247,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const video = e.VIDEO_ADAPTER ?? (mode === 'production' ? 'none' : 'demo');
   if (mode === 'production' && video === 'demo') problems.push('production mode cannot use the demo video adapter');
   if (video === 'tokenstars') {
-    if (!e.TOKENSTARS_BASE_URL || !e.TOKENSTARS_API_KEY) problems.push('TOKENSTARS_BASE_URL and TOKENSTARS_API_KEY are required for the tokenstars video adapter');
-    else if (!e.TOKENSTARS_BASE_URL.startsWith('https://') && mode === 'production') problems.push('TOKENSTARS_BASE_URL must use https for the tokenstars video adapter');
+    const base = e.TOKENSTARS_VIDEO_BASE_URL ?? e.TOKENSTARS_BASE_URL;
+    if (!base || !e.TOKENSTARS_API_KEY) problems.push('TOKENSTARS_VIDEO_BASE_URL (or TOKENSTARS_BASE_URL) and TOKENSTARS_API_KEY are required for the tokenstars video adapter');
+    else if (!base.startsWith('https://') && mode === 'production') problems.push('TOKENSTARS_VIDEO_BASE_URL must use https for the tokenstars video adapter');
   }
   if (video === 'http') {
     if (!e.LTX_API_BASE_URL || !e.LTX_API_KEY) problems.push('LTX_API_BASE_URL and LTX_API_KEY are required for the http video adapter');

@@ -164,6 +164,26 @@ export class TokenStarsVeoProvider implements VideoProvider {
   /** TokenStars documents no cancel or delete for video: a clip asked for is drawn, and kept there per its terms. */
   async discard(): Promise<void> {}
 
+  /**
+   * Whether this key may use this model, asked without generating anything:
+   * the model list. 'listed' / 'not_listed', or why it could not tell. Deploy
+   * QA runs it (apps/worker/src/check-video.ts) so a key without Veo is found
+   * at deploy time, not by the first paying customer.
+   */
+  async modelAccess(): Promise<'listed' | 'not_listed' | 'unauthorized' | 'unreachable'> {
+    const r = await this.call('GET', '/v1/models');
+    if ('error' in r) return 'unreachable';
+    if (r.code === 401 || r.code === 403) return 'unauthorized';
+    if (r.code !== 200) return 'unreachable';
+    const list = Array.isArray(r.json.data) ? r.json.data : [];
+    return list.some((m) => (m as Raw)?.id === this.cfg.model) ? 'listed' : 'not_listed';
+  }
+
+  /** The model this provider asks for. */
+  get model(): string {
+    return this.cfg.model;
+  }
+
   async health(): Promise<{ ok: boolean; queued: number | null }> {
     // Listing models costs nothing; generating anything would.
     const r = await this.call('GET', '/v1/models');
