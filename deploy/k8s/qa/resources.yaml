@@ -161,6 +161,20 @@ spec:
             # "off" goes back to the DGX's own default (Whisper on the vocal stem).
             - name: LYRIC_ALIGNER
               value: "all"
+            # AI scene video on Veo 3.1 Lite through TokenStars (docs/AI_VIDEO_LITE_PLAN.md).
+            # Staff only: FEATURE_SCENE_MV_ENABLED stays unset (false). The budget is
+            # the product owner's (2026-11-28): $10 in all, $5 a Japan day; without
+            # it a paid service starts nothing. "none" switches the video service off.
+            - name: VIDEO_ADAPTER
+              value: "tokenstars"
+            - name: TOKENSTARS_VIDEO_BASE_URL
+              value: "https://www.tokenstars.ai"
+            - name: VEO_MODEL
+              value: "veo-3.1-lite-generate-001"
+            - name: SCENE_MV_BUDGET_USD_TOTAL
+              value: "10"
+            - name: SCENE_MV_BUDGET_USD_DAILY
+              value: "5"
           envFrom:
             - configMapRef:
                 name: qa-music-api-config
@@ -291,6 +305,20 @@ spec:
             # Qwen fused with Whisper for every song's alignment (see the API's LYRIC_ALIGNER).
             - name: LYRIC_ALIGNER
               value: "all"
+            # AI scene video on Veo 3.1 Lite through TokenStars (docs/AI_VIDEO_LITE_PLAN.md).
+            # Staff only: FEATURE_SCENE_MV_ENABLED stays unset (false). The budget is
+            # the product owner's (2026-11-28): $10 in all, $5 a Japan day; without
+            # it a paid service starts nothing. "none" switches the video service off.
+            - name: VIDEO_ADAPTER
+              value: "tokenstars"
+            - name: TOKENSTARS_VIDEO_BASE_URL
+              value: "https://www.tokenstars.ai"
+            - name: VEO_MODEL
+              value: "veo-3.1-lite-generate-001"
+            - name: SCENE_MV_BUDGET_USD_TOTAL
+              value: "10"
+            - name: SCENE_MV_BUDGET_USD_DAILY
+              value: "5"
           envFrom:
             - configMapRef:
                 name: qa-music-worker-config
