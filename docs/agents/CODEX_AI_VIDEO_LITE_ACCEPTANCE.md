@@ -22,6 +22,7 @@ pnpm check:contrast
 pnpm check:ui -- --only song-scene-mv
 pnpm test tests/scene-mv-ui.test.ts tests/video-excerpt.test.ts tests/scene-mv-api.test.ts tests/scene-mv-budget.test.ts tests/scene-mv-store.test.ts tests/scene-mv-pipeline.test.ts tests/veo-provider.test.ts
 pnpm check:invariants --json
+pnpm test tests/scene-mv-api.test.ts tests/scene-mv-budget.test.ts tests/storage-probe.test.ts tests/scene-mv-ui.test.ts tests/video-excerpt.test.ts
 ```
 
 环境为本地 demo，使用本地数据库、文件存储、demo worker 和合成音视频。员工浏览器验收使用真实的本地 API。
@@ -31,7 +32,8 @@ pnpm check:invariants --json
 | 前端、共享选段、场景 MV 管线、供应商替身的回归 | 原基准 7 文件，78 项通过 |
 | #206 和本界面的本地联调 | 5 文件，62 项通过，包括计费正例、重复启动、额度不足、取消、失败、删除、每日和平台预算、worker 存储探针单测 |
 | 并发及结果不明独立复核 | 同任务并发 start 返回 202/409，只预留一次。模拟供应商提交结果不明后只有一次供应商请求，返回 `credit: returned`，可用和预留余额恢复 |
-| 本地员工浏览器 | 8 秒分镜报价 0，开始后离开并回来，下载实际 720×1280 MP4。ffprobe 的音视频时长均为 8.000 秒，账本状态仍为 `none` |
+| 本地员工浏览器 | 分别完成 8 秒、15 秒两档，报价均为 0，开始后离开并回来，下载实际 720×1280 MP4。ffprobe 的音视频时长分别为 8.000、15.000 秒，账本状态均为 `none` |
+| C3 本地 worker 探针 | 在本地文件适配器的 `scene-mv/` 路径成功写入、读取及删除 |
 | 数据库一致性 | 本地 `check:invariants` 共 16 条，0 异常 |
 | 补充检查 | `check:limits` 在未改动的后台和 Marketplace 文件里有 6 个既有报错 |
 
