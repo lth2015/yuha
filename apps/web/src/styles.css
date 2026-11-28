@@ -2600,9 +2600,21 @@ textarea.is-full { border-color: var(--danger); }
 .admin-filters > select,
 .admin-filters > input:not([type="checkbox"]) { width: auto; flex: 1 1 180px; max-width: 280px; }
 
-.dash__controls { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: space-between; }
-.dash__range { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-.dash__actions { display: flex; gap: var(--s2); }
+.dash__filters { display: grid; gap: var(--s3); padding: var(--s4); }
+.dash__controls, .dash__range-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.dash__group, .dash__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.dash__group .seg { max-width: 100%; }
+.dash__group .seg__btn { padding-inline: var(--s3); }
+.dash__range-row { border-top: 1px solid var(--line); padding-top: var(--s3); }
+.dash__range-row p { margin: 0; }
+.dash__range { display: grid; grid-template-columns: repeat(2, minmax(0, 10rem)) max-content; gap: var(--s2); align-items: end; }
+.dash__range label { display: grid; gap: var(--s1); margin: 0; min-width: 0; }
+.dash__range input { min-width: 0; }
+@media (max-width: 540px) {
+  .dash__controls { flex-direction: column; align-items: flex-start; }
+  .dash__range { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash__range > .btn { justify-self: start; }
+}
 /* Eight tiles: four by two on a desk, two by four on a phone — never six and
    a lonely two. */
 .dash__tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }

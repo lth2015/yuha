@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { LOCALES, formatMoney } from '../../lib/money';
-import { ErrorNotice, Loading } from '../common';
+import { ErrorNotice } from '../common';
 import { BarChart, compact } from './BarChart';
 import { rollup, type FunnelRow } from '../../lib/funnel';
 
@@ -82,41 +82,40 @@ function shortLabel(key: string, g: Granularity): string {
   return key;
 }
 
+interface StatsQuery {
+  granularity: Granularity;
+  from?: string;
+  to?: string;
+}
+
+type StatsResult = { query: StatsQuery } & ({ report: Report; error?: never } | { report?: never; error: unknown });
+
 export function Dashboard() {
   const { t, lang } = useI18n();
   const locale = LOCALES[lang] ?? 'ja-JP';
-  const [granularity, setGranularity] = useState<Granularity>('day');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [report, setReport] = useState<Report | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState<StatsQuery>({ granularity: 'day' });
+  const [result, setResult] = useState<StatsResult | null>(null);
+  const dateToggle = useRef<HTMLButtonElement>(null);
+  const [dates, setDates] = useState<{ from: string; to: string } | null>(null);
   const [view, setView] = useState<'charts' | 'table'>('charts');
+  const current = result?.query === query ? result : null;
+  const report = current?.report ?? null;
+  const loading = current === null;
 
-  const load = useCallback(
-    async (g: Granularity, f: string, tt: string) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const qs = new URLSearchParams({ granularity: g });
-        if (f) qs.set('from', f);
-        if (tt) qs.set('to', tt);
-        setReport(await apiFetch<Report>(`/v1/admin/stats?${qs.toString()}`));
-      } catch (err) {
-        setError(err);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
-
-  // A new granularity starts from its default range; dates are an override.
   useEffect(() => {
-    setFrom('');
-    setTo('');
-    void load(granularity, '', '');
-  }, [granularity, load]);
+    const controller = new AbortController();
+    const params = new URLSearchParams({ granularity: query.granularity });
+    if (query.from) params.set('from', query.from);
+    if (query.to) params.set('to', query.to);
+    void apiFetch<Report>(`/v1/admin/stats?${params}`, { signal: controller.signal })
+      .then((report) => {
+        if (!controller.signal.aborted) setResult({ query, report });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setResult({ query, error });
+      });
+    return () => controller.abort();
+  }, [query]);
 
   const num = useCallback((n: number) => new Intl.NumberFormat(locale).format(n), [locale]);
   const yen = useCallback((n: number) => formatMoney(n, 'jpy', locale), [locale]);
@@ -179,52 +178,80 @@ export function Dashboard() {
 
   return (
     <section className="stack dash">
-      <div className="dash__controls">
-        <div className="seg" role="group" aria-label={t('admin.dash.granularity')}>
-          {GRANULARITIES.map((g) => (
-            <button
-              key={g}
-              type="button"
-              className={`seg__btn${granularity === g ? ' is-active' : ''}`}
-              aria-pressed={granularity === g}
-              onClick={() => setGranularity(g)}
-            >
-              {t(G_LABEL[g])}
+      <div className="panel dash__filters">
+        <div className="dash__controls">
+          <div className="dash__group">
+            <span className="small muted" id="dash-granularity">{t('admin.dash.granularity')}</span>
+            <div className="seg" role="group" aria-labelledby="dash-granularity">
+              {GRANULARITIES.map((granularity) => (
+                <button
+                  key={granularity}
+                  type="button"
+                  className={`seg__btn${query.granularity === granularity ? ' is-active' : ''}`}
+                  aria-pressed={query.granularity === granularity}
+                  onClick={() => {
+                    setDates(null);
+                    if (query.granularity !== granularity || query.from || query.to) setQuery({ granularity });
+                  }}
+                >
+                  {t(G_LABEL[granularity])}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="dash__actions">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setView(view === 'charts' ? 'table' : 'charts')}>
+              {view === 'charts' ? t('admin.dash.showTable') : t('admin.dash.showCharts')}
             </button>
-          ))}
+            <button type="button" className="btn btn--ghost btn--sm" onClick={exportCsv} disabled={!report}>
+              {t('admin.dash.csv')}
+            </button>
+          </div>
         </div>
-        <form
-          className="dash__range"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void load(granularity, from, to);
-          }}
-        >
-          <input type="date" value={from || report?.from || ''} onChange={(e) => setFrom(e.target.value)} aria-label={t('admin.dash.from')} />
-          <span aria-hidden="true">–</span>
-          <input type="date" value={to || report?.to || ''} onChange={(e) => setTo(e.target.value)} aria-label={t('admin.dash.to')} />
-          <button type="submit" className="btn btn--ghost btn--sm" disabled={loading}>
-            {t('admin.dash.apply')}
-          </button>
-        </form>
-        <div className="dash__actions">
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setView(view === 'charts' ? 'table' : 'charts')}>
-            {view === 'charts' ? t('admin.dash.showTable') : t('admin.dash.showCharts')}
-          </button>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={exportCsv} disabled={!report}>
-            {t('admin.dash.csv')}
+        <div className="dash__range-row">
+          <p className="small muted" role="status">
+            {loading ? t('admin.loading') : report ? t('admin.dash.range', { from: report.from, to: report.to }) : null}
+          </p>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            ref={dateToggle}
+            aria-expanded={dates !== null}
+            aria-controls={dates ? 'dash-range-form' : undefined}
+            aria-disabled={loading}
+            onClick={() => {
+              if (!loading) setDates(dates ? null : { from: query.from ?? report?.from ?? '', to: query.to ?? report?.to ?? '' });
+            }}
+          >
+            {t('admin.dash.customDates')}
           </button>
         </div>
+        {dates && (
+          <form id="dash-range-form" className="dash__range"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setQuery({ granularity: query.granularity, ...dates });
+              setDates(null);
+              dateToggle.current?.focus();
+            }}
+          >
+            <label>{t('admin.dash.from')}
+              <input type="date" required max={dates.to || undefined} value={dates.from}
+                onChange={(e) => setDates({ ...dates, from: e.target.value })} />
+            </label>
+            <label>{t('admin.dash.to')}
+              <input type="date" required min={dates.from || undefined} value={dates.to}
+                onChange={(e) => setDates({ ...dates, to: e.target.value })} />
+            </label>
+            <button type="submit" className="btn btn--sm">{t('admin.dash.apply')}</button>
+          </form>
+        )}
       </div>
 
-      <ErrorNotice error={error} onRetry={() => void load(granularity, from, to)} />
-      {loading && !report && <Loading />}
+      <ErrorNotice error={current?.error} onRetry={() => setQuery({ ...query })} />
 
       {report && (
         <>
-          <p className="small muted" style={{ margin: 0 }}>
-            {t('admin.dash.range', { from: report.from, to: report.to })}
-          </p>
           <div className="dash__tiles">
             {tiles.map((tile) => (
               <div key={tile.label} className="dash__tile">
