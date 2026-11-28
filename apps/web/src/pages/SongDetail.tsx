@@ -58,12 +58,12 @@ export default function SongDetail() {
   const { me, runtime, refreshEntitlements } = useSession();
   const strictTimeline = Boolean(runtime?.features?.lyricStrictTimeline);
   const player = usePlayer();
-  const sceneSeek = useRef<number | null>(null);
-  useEffect(() => { sceneSeek.current = null; }, [id]);
+  const excerptSeek = useRef<number | null>(null);
+  useEffect(() => { excerptSeek.current = null; }, [id]);
   useEffect(() => {
-    if (player.activeId === id && player.duration > 0 && sceneSeek.current !== null) {
-      player.seek(sceneSeek.current);
-      sceneSeek.current = null;
+    if (player.activeId === id && player.duration > 0 && excerptSeek.current !== null) {
+      player.seek(excerptSeek.current);
+      excerptSeek.current = null;
     }
   }, [id, player.activeId, player.duration, player.seek]);
   /*
@@ -450,22 +450,22 @@ export default function SongDetail() {
     };
   };
 
-  /*
-   * The share video (docs/GIFT_AND_SHARE_SPEC.md): twenty seconds from the
-   * chorus, each sung line on its own frame, drawn here and put on the song's
-   * audio by the API. Returned as a file for the phone's share sheet.
-   */
   const listenToExcerpt = (start: number, end: number) => {
     stopAuditionAt(start, end);
     if (active && player.duration > 0) {
       player.seek(start);
       if (player.status !== 'playing') player.toggle();
     } else {
-      sceneSeek.current = start;
+      excerptSeek.current = start;
       play();
     }
   };
 
+  /*
+   * The share video (docs/GIFT_AND_SHARE_SPEC.md): twenty seconds from the
+   * chorus, each sung line on its own frame, drawn here and put on the song's
+   * audio by the API. Returned as a file for the phone's share sheet.
+   */
   const makeVideo = async (excerpt: Excerpt): Promise<File> => {
     // Only trusted lines are drawn under the shared rule (isTrustedLine); an estimate makes a video without words.
     const lines = sung ? timedLinesFor(resolveLyricTimings(sung, song.durationSeconds, song.lyricTimings), strictTimeline) : [];

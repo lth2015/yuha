@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { CreditOutcome } from '@yuha/contracts';
 import { ApiError, apiFetch } from '../lib/api';
 import { clampToCodePoints, codePointLength } from '../lib/codepoints';
 import { saveExcerptStart, type Excerpt, type SceneSeconds } from '../lib/excerpt';
@@ -18,6 +19,7 @@ interface SceneMvView {
   drawn: number;
   total: number;
   priceUnits?: number;
+  credit?: CreditOutcome;
   charged?: boolean;
   failure: string | null;
   expiresAt: string | null;
@@ -36,12 +38,20 @@ type Check = { action: 'start' | 'cancel'; id: string }
   | { action: 'plan'; before: string[]; style: string; start: number; end: number };
 type Denial = 'credits' | 'budget' | 'daily';
 
+function creditOutcome(mv: SceneMvView): CreditOutcome | undefined {
+  // The initial handoff used a boolean. C1 returns the explicit ledger state.
+  if (mv.credit !== undefined) return mv.credit;
+  if (mv.charged === true) return 'spent';
+  if (mv.charged === false) return mv.status === 'failed' || mv.status === 'cancelled' ? 'returned' : 'none';
+  return undefined;
+}
+
 function quoteValid(mv: SceneMvView, duration: number): boolean {
   const seconds = mv.clipEnd - mv.clipStart;
   const validLength = mv.total === 1
     ? Math.abs(seconds - 8) < 0.001
     : mv.total === 2 && Math.abs(seconds - Math.min(15, duration)) < 0.011;
-  return (mv.priceUnits === 0 || mv.priceUnits === 1) && mv.charged === false
+  return (mv.priceUnits === 0 || mv.priceUnits === 1) && creditOutcome(mv) === 'none'
     && Number.isFinite(mv.clipStart) && mv.clipStart >= 0 && duration + 0.011 >= mv.clipEnd
     && duration >= 8 && validLength && mv.shots.length === mv.total;
 }
@@ -288,6 +298,7 @@ export function SceneMv({ trackId, title, duration, clip, seconds, excerptContro
   }, [mv?.id, creditStage, onCreditsChange]);
   const denial = denialFor(error);
   const validQuote = mv?.status === 'draft' && quoteValid(mv, duration);
+  const credit = mv ? creditOutcome(mv) : undefined;
   const clipDuration = mv ? Math.round((mv.clipEnd - mv.clipStart) * 100) / 100 : 0;
   const progress = action === 'cancel' ? 'cancelling' : checking ? 'reconciling' : mv?.status;
   const knownFailure = ['shot_failed', 'compose_failed', 'song_gone', 'timeout', 'uncertain', 'budget'].find((reason) => reason === mv?.failure);
@@ -367,18 +378,18 @@ export function SceneMv({ trackId, title, duration, clip, seconds, excerptContro
         onClick={() => checking?.action === 'plan' ? setReload((n) => n + 1) : setRefreshTask((n) => n + 1)}>{t('sceneMv.retryRead')}</button>
     </div>}
     {mv?.status === 'cancelled' && <div role="status">
-      <p>{t('sceneMv.cancelled')}</p>{mv.charged === false && <p>{t('sceneMv.notCharged')}</p>}
+      <p>{t('sceneMv.cancelled')}</p>{(credit === 'returned' || (credit === 'none' && mv.priceUnits === 0)) && <p>{t('sceneMv.notCharged')}</p>}
     </div>}
     {mv?.status === 'failed' && <div role="status">
       <p>{t('sceneMv.failed')}</p>
       {knownFailure && <p>{t(`sceneMv.failure.${knownFailure}`)}</p>}
-      {mv.charged === false && <p>{t('sceneMv.notCharged')}</p>}
+      {(credit === 'returned' || (credit === 'none' && mv.priceUnits === 0)) && <p>{t('sceneMv.notCharged')}</p>}
     </div>}
     {mv?.status === 'ready' && !checking && <div className="scene-mv__result">
       <strong>{t('sceneMv.ready')}</strong>
       <p>{t('sceneMv.seconds', { n: clipDuration })}{' · '}{t('sceneMv.portrait')}</p>
-      {mv.charged === true && mv.priceUnits === 1 && <p>{t('sceneMv.charged')}</p>}
-      {mv.charged === false && mv.priceUnits === 0 && <p>{t('sceneMv.notCharged')}</p>}
+      {credit === 'spent' && <p>{t('sceneMv.charged')}</p>}
+      {credit === 'none' && mv.priceUnits === 0 && <p>{t('sceneMv.notCharged')}</p>}
       <p>{expired ? t('sceneMv.expired') : mv.expiresAt && Number.isFinite(Date.parse(mv.expiresAt))
         ? t('sceneMv.expiry', { date: new Date(mv.expiresAt).toLocaleString(lang === 'zh' ? 'zh-CN' : lang) }) : t('sceneMv.expiryUnknown')}</p>
       {!expired && <SceneMvResult key={mv.id} id={mv.id} title={title} visible={visible} onPlay={onVideoPlay} />}

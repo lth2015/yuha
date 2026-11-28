@@ -398,7 +398,7 @@ async function openSceneMv(page, state) {
   const fixture = {
     id: `ui-scene-${state}`, trackId, status: draft ? 'draft' : state,
     style: 'seaside_sunset', clipStart: 15, clipEnd: 30, drawn: state === 'ready' || state === 'composing' ? 2 : 1, total: 2,
-    priceUnits: 1, charged: state === 'ready', failure: state === 'failed' ? 'shot_failed' : null,
+    priceUnits: 1, credit: state === 'ready' ? 'spent' : state === 'failed' ? 'returned' : draft ? 'none' : 'held', failure: state === 'failed' ? 'shot_failed' : null,
     expiresAt: state === 'ready' ? '2099-12-03T09:00:00Z' : null, createdAt: '2026-11-26T09:00:00Z',
     shots: [0, 1].map((idx) => ({ idx, status: idx === 0 ? 'succeeded' : 'pending',
       ...(draft ? { prompt: 'A quiet beach at sunset. Gentle waves and warm light, a slow pan along the shore. Vertical composition, no text, no people in close-up.' } : {}),

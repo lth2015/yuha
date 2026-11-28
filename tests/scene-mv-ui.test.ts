@@ -210,6 +210,24 @@ it.each([8, 15] as const)('uses the shared start and %i-second contract before a
   expect(host.querySelector('input[type="range"]')).toBeNull();
 });
 
+it('uses the C1 credit outcome to switch from quoted to held to spent or returned', async () => {
+  let task = { ...draft, charged: undefined, credit: 'none' };
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/start')) task = { ...task, status: 'queued', credit: 'held' };
+    if (path.includes('/tracks/')) return Response.json({ items: [task] });
+    return Response.json(task);
+  });
+  const refresh = vi.fn(async () => {});
+  await mount({ onCreditsChange: refresh });
+  await click('Confirm and generate');
+  expect(host.textContent).toContain('Queued, waiting to begin');
+  expect(refresh).toHaveBeenCalledTimes(1);
+  task = { ...task, status: 'ready', credit: 'spent' };
+  await click('Refresh progress');
+  expect(host.textContent).toContain('1 song credit');
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
 it('keeps legacy or unquoted video starts locked', async () => {
   vi.stubGlobal('fetch', async () => Response.json({ items: [{ ...draft, priceUnits: undefined }] }));
   await mount();

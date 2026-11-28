@@ -111,9 +111,9 @@ export function PhotoVideo({
     duration: Math.min(sceneSeconds, song.durationSeconds),
   };
   const excerpt = sceneOpen ? sceneExcerpt : quickExcerpt;
-  const excerptLyrics = sceneOpen ? excerptLines.filter(
-    (line) => line.end > excerpt.start && line.start < excerpt.start + excerpt.duration,
-  ) : [];
+  const excerptLyrics = sceneOpen ? excerptLines.filter((line) => {
+    return line.start < excerpt.start + excerpt.duration && excerpt.start < line.end;
+  }) : [];
   const whole = excerpt.start <= 0 && excerpt.duration >= song.durationSeconds - 0.05;
   const chooseLength = (n: number) => {
     setLength(n);
