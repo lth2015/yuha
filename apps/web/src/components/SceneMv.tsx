@@ -16,12 +16,19 @@ interface SceneMvView {
   drawn: number;
   total: number;
   othersInProgress: number;
+  /** 8 or 15 (docs/AI_VIDEO_LITE_PLAN.md). */
+  seconds?: number;
+  /** Song credits this costs when it is ready; 0 for a staff test. */
+  priceUnits?: number;
+  credit?: 'none' | 'held' | 'spent' | 'returned' | 'compensated';
   failure: string | null;
   expiresAt: string | null;
   createdAt: string;
 }
 
 const STYLES = ['neon_rain', 'seaside_sunset', 'soft_watercolor'] as const;
+/** The two lengths the server sells: one eight-second shot, or two (docs/AI_VIDEO_LITE_PLAN.md). */
+const LENGTHS = [15, 8] as const;
 const ongoing = (mv: SceneMvView) => ['queued', 'generating', 'composing'].includes(mv.status);
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0').replace(/\.0$/, '')}`;
 
@@ -38,10 +45,12 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
   const [reload, setReload] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [length, setLength] = useState(Math.min(30, duration));
+  const lengths = LENGTHS.filter((n) => n <= duration + 0.5);
+  const [length, setLength] = useState<number>(lengths[0] ?? 8);
   const [start, setStart] = useState(() => {
+    const first = LENGTHS.find((n) => n <= duration + 0.5) ?? 8;
     const chorus = timings?.lines.find((line) => canonicalSectionTag(line.section) === 'chorus');
-    return Math.max(0, Math.min(duration - Math.min(30, duration), chorus?.start ?? (duration - Math.min(30, duration)) / 2));
+    return Math.max(0, Math.min(duration - first, chorus?.start ?? (duration - first) / 2));
   });
   const [style, setStyle] = useState<(typeof STYLES)[number]>('neon_rain');
   const [description, setDescription] = useState('');
@@ -140,7 +149,7 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
     setBusy(true); setError(null);
     try {
       receive(await apiFetch<SceneMvView>(`/v1/tracks/${trackId}/scene-mvs`, {
-        method: 'POST', body: { clipStart: start, clipEnd: start + length, style, description },
+        method: 'POST', body: { start, seconds: length, style, description },
       }));
     } catch (err) {
       setError(err);
@@ -170,12 +179,18 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
         : <button className="btn" disabled={busy} type="button" onClick={() => void viewActive()}>{t('sceneMv.viewActive')}</button>}
     </div>}
     {!loaded && !error && <p role="status">{t('common.loading')}</p>}
-    {loaded && !mv && <form className="scene-mv__form" onSubmit={(e) => { e.preventDefault(); void plan(); }}>
+    {loaded && !mv && lengths.length === 0 && <p className="small muted">{t('sceneMv.tooShort')}</p>}
+    {loaded && !mv && lengths.length > 0 && <form className="scene-mv__form" onSubmit={(e) => { e.preventDefault(); void plan(); }}>
       <fieldset disabled={busy}>
         <legend>{t('sceneMv.clip')}</legend>
         <p className="scene-mv__time"><strong>{clock(start)} — {clock(start + length)}</strong><span>{t('sceneMv.seconds', { n: length })}</span></p>
         <label>{t('sceneMv.start')}<input type="range" min="0" max={Math.max(0, duration - length)} step="0.5" value={start} onChange={(e) => setStart(Number(e.target.value))} /></label>
-        <label>{t('sceneMv.length')}<input type="range" min={Math.min(1, duration)} max={Math.min(32, duration)} step="0.5" value={length} onChange={(e) => { const n = Number(e.target.value); setLength(n); setStart((s) => Math.min(s, duration - n)); }} /></label>
+        <div className="chips" role="group" aria-label={t('sceneMv.length')}>
+          {lengths.map((n) => <button key={n} type="button" className="chip chip--btn" aria-pressed={length === n}
+            onClick={() => { setLength(n); setStart((s) => Math.max(0, Math.min(s, duration - n))); }}>
+            {t(n === 8 ? 'sceneMv.length.8' : 'sceneMv.length.15')}
+          </button>)}
+        </div>
         {onListen && <button className="btn btn--sm" type="button" onClick={() => onListen(start)}>{t('sceneMv.listen')}</button>}
         {timings?.source === 'estimated' && <p className="small muted">{t('sceneMv.estimated')}</p>}
       </fieldset>
@@ -199,7 +214,7 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
         <span className="small muted">{t('sceneMv.promptLimit', { n: prompt.length })}</span>
       </label></li>)}</ol>
       <p className="small muted">{t('sceneMv.wait')}</p>
-      <p className="small muted">{t('sceneMv.planNote')}</p>
+      <p className="scene-mv__price"><strong>{mv.priceUnits ? t('sceneMv.price', { n: mv.priceUnits }) : t('sceneMv.priceStaff')}</strong></p>
       <button type="button" className="btn btn--primary" onClick={() => void confirm()} disabled={busy || shots.some((s) => !s.trim() || s.length > 300)}>{t(busy ? 'common.loading' : 'sceneMv.confirm')}</button>
       <button className="text-action" type="button" disabled={busy} onClick={() => void remove()}>{t('sceneMv.discard')}</button>
     </div>}
