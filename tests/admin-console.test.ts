@@ -98,6 +98,16 @@ const visit = (visitorId: string, path = '/', user?: TestUser) =>
 // ------------------------------------------------------------------ dashboard
 
 describe('the dashboard', () => {
+  it('selects a different default Japan-time interval for each grouping', async () => {
+    for (const [grouping, span] of Object.entries({ day: 30, week: 84, month: 365, year: 1825 })) {
+      const res = await get(admin, `/v1/admin/stats?granularity=${grouping}`);
+      expect(res.statusCode, res.body).toBe(200);
+      const { from, to, granularity } = res.json();
+      expect(granularity).toBe(grouping);
+      expect((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1).toBe(span);
+    }
+  });
+
   it('buckets by the Japan-time day — 00:30 in Tokyo belongs to that day, not the UTC one', async () => {
     const u = await h.createUser({ email: 'buyer@example.test' });
     // 2026-10-19T15:30Z is 2026-10-20 00:30 in Tokyo.

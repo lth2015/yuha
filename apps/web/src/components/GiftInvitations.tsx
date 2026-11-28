@@ -17,6 +17,70 @@ interface Invitation {
   createdAt: string;
 }
 
+type CreatedInvitation = Invitation & { url: string; token: string };
+
+function GiftCardActions({ invitation, title, coverSeed, styles }: {
+  invitation: CreatedInvitation;
+  title: string;
+  coverSeed: number;
+  styles?: string[];
+}) {
+  const { t, lang } = useI18n();
+  const [result, setResult] = useState<
+    | { status: 'making' }
+    | { status: 'ready'; file: File; href: string }
+    | { status: 'failed'; error: unknown }
+  >({ status: 'making' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setResult({ status: 'making' });
+    let cancelled = false;
+    let href: string | undefined;
+    void greetingCardFile({ title, coverSeed, styles: styles ?? [] }, invitation.url, {
+      to: t('giftCard.to', { name: invitation.recipientName }),
+      from: invitation.senderName ? t('giftCard.from', { name: invitation.senderName }) : '',
+      message: invitation.message,
+      scan: t('giftCard.scan'),
+      site: 'yuha.studio',
+      lang,
+    }).then((file) => {
+      if (cancelled) return;
+      href = URL.createObjectURL(file);
+      setResult({ status: 'ready', file, href });
+    }).catch((error) => {
+      if (!cancelled) setResult({ status: 'failed', error });
+    });
+    return () => {
+      cancelled = true;
+      if (href) URL.revokeObjectURL(href);
+    };
+  }, [invitation, title, coverSeed, styles, lang, t, attempt]);
+
+  if (result.status === 'failed') {
+    return <ErrorNotice error={result.error} onRetry={() => setAttempt((current) => current + 1)} />;
+  }
+  if (result.status === 'making') {
+    return <button type="button" className="btn" disabled aria-busy="true">{t('giftCard.making')}</button>;
+  }
+
+  const { file, href } = result;
+  const canShare = typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] });
+  return (
+    <>
+      <a className="btn" href={href} download={file.name}>{t('giftCard.download')}</a>
+      {canShare && (
+        <button type="button" className="btn" onClick={() => {
+          giftEvent(invitation.token, 'share');
+          void navigator.share({ files: [file], title }).catch(() => undefined);
+        }}>
+          {t('giftCard.share')}
+        </button>
+      )}
+    </>
+  );
+}
+
 /**
  * "Make a music invitation" on the owner's song page (docs/GIFT_INVITATION_PLAN.md).
  *
@@ -25,12 +89,11 @@ interface Invitation {
  * sheet. Below, the song's invitations, each revocable on its own. The card
  * says plainly that anyone holding the link can open it.
  */
-export function GiftInvitations({ trackId, title, coverSeed, styles }: { trackId: string; title: string; coverSeed: number; styles: string[] }) {
+export function GiftInvitations({ trackId, title, coverSeed, styles }: { trackId: string; title: string; coverSeed: number; styles?: string[] }) {
   const { t, lang } = useI18n();
-  const [carding, setCarding] = useState(false);
   const [items, setItems] = useState<Invitation[]>([]);
   const [form, setForm] = useState({ recipientName: '', senderName: '', message: '', theme: 'warm' as Invitation['theme'] });
-  const [made, setMade] = useState<{ url: string; token: string } | null>(null);
+  const [made, setMade] = useState<CreatedInvitation | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -46,7 +109,7 @@ export function GiftInvitations({ trackId, title, coverSeed, styles }: { trackId
     setError(null);
     try {
       const res = await apiFetch<Invitation & { url: string }>(`/v1/tracks/${trackId}/gifts`, { method: 'POST', body: form });
-      setMade({ url: res.url, token: res.url.split('/gift/')[1] ?? '' });
+      setMade({ ...res, token: res.url.split('/gift/')[1] ?? '' });
       setCopied(false);
       void load();
     } catch (err) {
@@ -57,49 +120,20 @@ export function GiftInvitations({ trackId, title, coverSeed, styles }: { trackId
   };
   const revoke = async (id: string) => {
     if (!window.confirm(t('giftInvite.revoke.confirm'))) return;
-    await apiFetch(`/v1/gifts/${id}/revoke`, { method: 'POST' }).catch(setError);
-    void load();
-  };
-  /**
-   * The greeting card (user feedback, 2026-11-27): the invitation as an image
-   * with a QR code to its link, to print or post. Handed to the share sheet
-   * where files can be shared, else saved. Only while the link is on screen:
-   * the link is shown once and never stored, so neither is the card.
-   */
-  const saveCard = async () => {
-    if (!made) return;
-    setCarding(true);
+    setError(null);
     try {
-      const file = await greetingCardFile({ title, coverSeed, styles }, made.url, {
-        to: t('giftCard.to', { name: form.recipientName.trim() }),
-        from: form.senderName.trim() ? t('giftCard.from', { name: form.senderName.trim() }) : '',
-        message: form.message.trim(),
-        scan: t('giftCard.scan'),
-        site: 'yuha.studio',
-        lang,
-      });
-      giftEvent(made.token, 'share');
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title }).catch(() => undefined);
-      } else {
-        const href = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = href;
-        a.download = file.name;
-        a.click();
-        URL.revokeObjectURL(href);
-      }
+      await apiFetch(`/v1/gifts/${id}/revoke`, { method: 'POST' });
+      setMade((current) => current?.id === id ? null : current);
+      void load();
     } catch (err) {
       setError(err);
-    } finally {
-      setCarding(false);
     }
   };
   const share = async () => {
     if (!made) return;
     giftEvent(made.token, 'share');
     if (navigator.share) {
-      await navigator.share({ title, text: t('giftInvite.shareText', { name: form.recipientName }), url: made.url }).catch(() => undefined);
+      await navigator.share({ title, text: t('giftInvite.shareText', { name: made.recipientName }), url: made.url }).catch(() => undefined);
     } else {
       setCopied(await copyText(made.url));
     }
@@ -146,17 +180,15 @@ export function GiftInvitations({ trackId, title, coverSeed, styles }: { trackId
       {error ? <ErrorNotice error={error} /> : null}
 
       {made && (
-        <div className="gift-made" role="status">
-          <p className="small">{t('giftInvite.made')}</p>
+        <div className="gift-made">
+          <p className="small" role="status">{t('giftInvite.made')}</p>
           <input type="text" readOnly value={made.url} aria-label={t('giftInvite.link')} onFocus={(e) => e.currentTarget.select()} />
           <div className="gift-made__actions">
             <button type="button" className="btn btn--primary" onClick={() => void share()}>{t('giftInvite.share')}</button>
             <button type="button" className="btn" onClick={async () => { giftEvent(made.token, 'share'); setCopied(await copyText(made.url)); }}>
               {copied ? t('giftInvite.copied') : t('giftInvite.copy')}
             </button>
-            <button type="button" className="btn" disabled={carding} onClick={() => void saveCard()}>
-              {carding ? t('giftCard.making') : t('giftCard.save')}
-            </button>
+            <GiftCardActions key={`${made.id}:${lang}`} invitation={made} title={title} coverSeed={coverSeed} styles={styles} />
           </div>
           <p className="small muted">{t('giftCard.hint')}</p>
           <p className="small muted">{t('giftInvite.once')}</p>
