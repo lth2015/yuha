@@ -443,17 +443,16 @@ const PHOTO_CLIP_SECONDS = 30;
 const PHOTO_MAX_FRAMES = 200;
 /** Longer than this on one photo and a long video becomes a slideshow of three stills. */
 const PHOTO_MAX_HOLD = 8;
-const ENDING_SECONDS = 2;
 
 export interface PhotoClipPlan {
   start: number;
   duration: number;
   /**
    * From each moment: which photo (by the order chosen) and which line, if one
-   * is being sung. The last frame of a clip long enough has `ending`: the
-   * closing two seconds (Codex's end frame, PR #96).
+   * is being sung. The end card is not part of the excerpt: the server appends
+   * it for 1.5 s after it (docs/VIDEO_BRAND_FRAME.md §4), drawn over the last photo.
    */
-  frames: Array<{ at: number; photo: number; line: string | null; ending?: true }>;
+  frames: Array<{ at: number; photo: number; line: string | null }>;
 }
 
 /** The caption on screen at `at`: from its start, up to but not including its end. */
@@ -477,8 +476,7 @@ export function planPhotoClip(
   const round = (n: number) => Number(n.toFixed(2));
   const clipStart = round(start);
   const clipDuration = round(duration);
-  const hasEnding = duration >= 8;
-  const captionEnd = hasEnding ? round(duration - ENDING_SECONDS) : clipDuration;
+  const captionEnd = clipDuration;
   const count = Math.max(1, photos);
   // Each photo once in a short clip; in a long one they take turns, so none
   // holds the screen for long (a minute of three photos was twenty seconds each).
@@ -490,7 +488,7 @@ export function planPhotoClip(
     if (cut < captionEnd) cuts.add(cut);
   }
   const captions: Array<{ from: number; until: number; text: string }> = [];
-  const frameBudget = PHOTO_MAX_FRAMES - Number(hasEnding);
+  const frameBudget = PHOTO_MAX_FRAMES;
   for (const line of lines) {
     // These cuts are what the encoder receives. Round starts up and ends down
     // so a rounded cut never keeps a caption on into the next instrumental beat.
@@ -509,8 +507,6 @@ export function planPhotoClip(
     const sung = captionAt(captions, at);
     return { at, photo: Math.min(slots - 1, Math.floor((at + 0.001) / slot)) % count, line: sung?.text ?? null };
   });
-  // The closing two seconds: the last photo, the end frame and the logo, nothing sung.
-  if (hasEnding) frames.push({ at: captionEnd, photo: (slots - 1) % count, line: null, ending: true });
   return { start: clipStart, duration: clipDuration, frames };
 }
 
@@ -520,7 +516,7 @@ export async function drawVideoFrame(
   labels: ShareLabels,
   line: string | null,
   head: number,
-  /** Closing artwork for the future encoder contract; does not append time. */
+  /** The end card (VIDEO_BRAND_FRAME.md §2), sent apart; the server appends its 1.5 s. */
   ending = false,
 ): Promise<HTMLCanvasElement> {
   await fontsReady(`${song.title}${labels.to ?? ''}${line ?? ''}`, labels.lang);
@@ -584,10 +580,9 @@ export async function drawVideoFrame(
 }
 
 /**
- * Closing artwork only: the last picture in, a full-size card
- * out. Duration, audio continuation and the 0.3s fade belong to the encoder.
- * The legacy photo export still holds this inside its existing two-second
- * ending until the versioned server contract appends it after the excerpt.
+ * Closing artwork only: the last picture in, a full-size card out. Its 1.5 s,
+ * the 0.3 s fade and the song running on underneath belong to the encoder
+ * (apps/api/src/services/share-video.ts), which appends it after the excerpt.
  */
 async function drawVideoEnding(source: HTMLCanvasElement, labels: ShareLabels): Promise<HTMLCanvasElement> {
   await fontsReady('yuha.studio', labels.lang);

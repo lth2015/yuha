@@ -116,6 +116,11 @@ export function PhotoVideo({
   useEffect(() => {
     setExcerpt((ex) => (ex.why === 'chorus' || ex.why === 'middle' ? recommendExcerpt(lines, song.durationSeconds, ex.duration) : ex));
   }, [lines, song.durationSeconds]);
+  // A finished video is of the excerpt it was made from: once the excerpt
+  // moves (a new length, a re-pick from a late timeline), it is not offered.
+  useEffect(() => {
+    setResult((r) => (r.state === 'ready' ? { state: 'idle' } : r));
+  }, [excerpt.start, excerpt.duration]);
   const chooseLength = (n: number) => {
     setLength(n);
     setExcerpt((ex) => resizeExcerpt(ex, n, song.durationSeconds, lines));
@@ -206,20 +211,24 @@ export function PhotoVideo({
       const plan = planPhotoClip(lines, song.durationSeconds, photos.length, excerpt.duration, excerpt);
       const frames = [];
       for (const f of plan.frames) {
-        const canvas = await drawPhotoFrame(song, labels, photos[f.photo]!.canvas, f.line, f.ending === true);
+        const canvas = await drawPhotoFrame(song, labels, photos[f.photo]!.canvas, f.line);
         // Smaller frames for a long video, so the upload stays a phone's size.
         frames.push({ at: f.at, jpeg: await frameJpeg(canvas, plan.frames.length > 60 ? 0.7 : 0.8) });
       }
+      // The end card over the last photo; the server appends its 1.5 s (docs/VIDEO_BRAND_FRAME.md §4).
+      const last = photos[plan.frames.at(-1)!.photo]!.canvas;
+      const ending = await frameJpeg(await drawPhotoFrame(song, labels, last, null, true), 0.8);
       const blob = await apiPostForBlob(`/v1/tracks/${song.trackId}/photo-video`, {
         start: plan.start,
         duration: plan.duration,
         frames,
+        ending,
         rightsConfirmed: true,
       });
       const name = `${song.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'yuha'}.mp4`;
       const file = new File([blob], name, { type: 'video/mp4' });
       setResult({ state: 'ready', file, url: URL.createObjectURL(file), timings: JSON.stringify(lyricTimings ?? null), kind: 'photo' });
-      void keep(file, 'photo', plan.duration);
+      void keep(file, 'photo', plan.duration + 1.5); // the excerpt and the end card
     } catch (err) {
       setError(err);
       setResult({ state: 'idle' });
@@ -234,7 +243,7 @@ export function PhotoVideo({
       saveExcerptStart(song.trackId, excerpt.start);
       const file = await makeCoverVideo(excerpt);
       setResult({ state: 'ready', file, url: URL.createObjectURL(file), timings: JSON.stringify(lyricTimings ?? null), kind: 'cover' });
-      void keep(file, 'cover', excerpt.duration);
+      void keep(file, 'cover', excerpt.duration + 1.5); // the excerpt and the end card
     } catch (err) {
       setError(err);
       setResult({ state: 'idle' });

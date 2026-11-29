@@ -257,13 +257,13 @@ describe('the plan of a photo video', () => {
     expect(plan.frames.find((f) => f.at === 9.5)).toMatchObject({ line: null });
   });
 
-  it('ends on two seconds of the last photo, with the closing frame and nothing sung', () => {
+  it('fills the whole excerpt; the end card is appended after it by the server, not taken from it', () => {
     const plan = planPhotoClip(lines, 90, 3);
-    const last = plan.frames.at(-1)!;
-    expect(last).toEqual({ at: 28, photo: 2, line: null, ending: true });
-    expect(plan.frames.filter((f) => f.ending)).toHaveLength(1);
-    // Nothing after the ending begins.
-    expect(plan.frames.every((f) => f.at <= 28)).toBe(true);
+    expect(plan.duration).toBe(30);
+    expect(plan.frames.some((f) => 'ending' in f)).toBe(false);
+    expect(plan.frames.every((f) => f.at < plan.duration)).toBe(true);
+    // The last photo is still on screen at the end of the excerpt.
+    expect(plan.frames.at(-1)!.photo).toBe(2);
   });
 
   it('runs a minute or the whole song when asked, the photos taking turns rather than one holding for forty seconds', () => {
@@ -279,7 +279,6 @@ describe('the plan of a photo video', () => {
       expect(run).toBeLessThanOrEqual(10.01);
     }
     expect(new Set(whole.frames.map((f) => f.photo))).toEqual(new Set([0, 1, 2]));
-    expect(whole.frames.at(-1)).toMatchObject({ at: 118, ending: true });
   });
 
   it('works for a short instrumental and keeps every frame inside the clip', () => {

@@ -24,6 +24,9 @@ export const VIDEO_HEIGHT = 1280;
 /** Where the frames leave room for the waveform (share-art.ts draws around it). */
 const WAVE = { x: 80, y: 1072, w: 560, h: 96 };
 const TIMEOUT_MS = 50_000;
+/** docs/VIDEO_BRAND_FRAME.md §2: the card after the excerpt, and its fade in over the last picture. */
+const END_CARD_SECONDS = 1.5;
+const END_CARD_FADE = 0.3;
 // The JPEG concat input uses a 25 fps clock before the resample to 24 fps.
 const FRAME_CLOCK = 25;
 
@@ -57,6 +60,13 @@ export async function renderShareVideo(params: {
   /** Clip length, seconds. */
   duration: number;
   frames: VideoFrame[];
+  /**
+   * The end card the browser drew (VIDEO_BRAND_FRAME.md §4). When present the
+   * video runs 1.5 s past the excerpt: the card fades in over the last
+   * picture and the song carries on underneath it, fading out, padded with
+   * silence if the song itself has ended.
+   */
+  ending?: Buffer;
 }): Promise<Buffer> {
   if (busy) throw new VideoBusyError('another video is being made');
   busy = true;
@@ -91,23 +101,37 @@ export async function renderShareVideo(params: {
     await writeFile(join(dir, 'frames.txt'), lines.join('\n'));
 
     const out = join(dir, 'out.mp4');
-    const fadeOut = Math.max(0, params.duration - 1.2).toFixed(2);
+    const d = params.duration;
+    const ending = params.ending ? join(dir, 'ending.jpg') : null;
+    if (ending) await writeFile(ending, params.ending!);
+    const total = ending ? d + END_CARD_SECONDS : d;
+    const wave =
+      `[0:v]scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT},fps=24,format=yuv420p[bg];` +
+      `[1:a]apad,atrim=duration=${total.toFixed(3)},asplit[a1][a2];` +
+      `[a2]atrim=duration=${d.toFixed(3)},showwaves=s=${WAVE.w}x${WAVE.h}:mode=cline:rate=24:colors=white@0.9,format=rgba[w];` +
+      `[bg][w]overlay=${WAVE.x}:${WAVE.y}:shortest=1,trim=duration=${d.toFixed(3)},setpts=PTS-STARTPTS`;
+    // The card: the excerpt's last picture held for the fade, crossfaded
+    // into the card the browser drew, which then holds to the end.
+    const video = ending
+      ? `${wave},tpad=stop_mode=clone:stop_duration=${END_CARD_FADE}[clip];` +
+        `[2:v]scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT},fps=24,format=yuv420p,trim=duration=${END_CARD_SECONDS},setpts=PTS-STARTPTS[card];` +
+        `[clip][card]xfade=transition=fade:duration=${END_CARD_FADE}:offset=${d.toFixed(3)}[v];`
+      : `${wave}[v];`;
+    const audio = ending
+      ? `[a1]afade=t=in:d=0.4,afade=t=out:st=${d.toFixed(2)}:d=${END_CARD_SECONDS}[a]`
+      : `[a1]afade=t=in:d=0.4,afade=t=out:st=${Math.max(0, d - 1.2).toFixed(2)}:d=1.2[a]`;
     const res = await run(
       [
         '-v', 'error', '-y',
         '-f', 'concat', '-safe', '0', '-i', join(dir, 'frames.txt'),
-        '-ss', params.start.toFixed(2), '-t', params.duration.toFixed(2), '-i', audioPath,
-        '-filter_complex',
-        `[0:v]scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT},fps=24,format=yuv420p[bg];` +
-          `[1:a]asplit[a1][a2];` +
-          `[a2]showwaves=s=${WAVE.w}x${WAVE.h}:mode=cline:rate=24:colors=white@0.9,format=rgba[w];` +
-          `[bg][w]overlay=${WAVE.x}:${WAVE.y}:shortest=1[v];` +
-          `[a1]afade=t=in:d=0.4,afade=t=out:st=${fadeOut}:d=1.2[a]`,
+        '-ss', params.start.toFixed(2), '-t', total.toFixed(2), '-i', audioPath,
+        ...(ending ? ['-loop', '1', '-framerate', '24', '-t', END_CARD_SECONDS.toFixed(2), '-i', ending] : []),
+        '-filter_complex', video + audio,
         '-map', '[v]', '-map', '[a]',
         '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'stillimage', '-crf', '24', '-pix_fmt', 'yuv420p',
         '-c:a', 'aac', '-b:a', '128k',
         '-movflags', '+faststart',
-        '-t', params.duration.toFixed(2),
+        '-t', total.toFixed(2),
         '-threads', '2',
         out,
       ],
