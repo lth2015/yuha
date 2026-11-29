@@ -50,8 +50,8 @@ async function song(user: TestUser, body: Record<string, unknown> = {}): Promise
 }
 
 /** A queued MV over [start, end] of a song, with its shots drawn: ready to compose. */
-async function drawn(user: TestUser, track: string, start: number, end: number, shots = 4): Promise<string> {
-  const id = await createSceneMvDraft({ ownerId: user.id, trackId: track, style: 'neon_rain', description: null, clipStart: start, clipEnd: end, timingsSha: null, shots: Array.from({ length: shots }, (_, i) => `shot ${i}`) });
+async function drawn(user: TestUser, track: string, start: number, end: number, shots = 4, endCard = true): Promise<string> {
+  const id = await createSceneMvDraft({ ownerId: user.id, trackId: track, style: 'neon_rain', description: null, clipStart: start, clipEnd: end, timingsSha: null, shots: Array.from({ length: shots }, (_, i) => `shot ${i}`), endCard });
   await queueSceneMv(id, user.id);
   const video = new DemoVideoProvider({ delayMs: 5 });
   for (let i = 0; i < 200; i += 1) {
@@ -92,7 +92,7 @@ describe('composing a scene MV', () => {
     const p = await probe(await h.ctx.storage.get('delivery', mv!.output_key!));
     expect(p.streams).toEqual(['audio', 'video']);
     expect([p.video?.width, p.video?.height]).toEqual([720, 1280]);
-    expect(Math.abs(p.seconds - 12)).toBeLessThan(0.3);
+    expect(Math.abs(p.seconds - 13.5)).toBeLessThan(0.3); // 12 s of the span, then the 1.5 s closing card
     // Kept privately for a week (the proposed default), and the drawn shots are no longer needed.
     const days = (new Date(mv!.expires_at!).getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(6.9);
@@ -131,6 +131,51 @@ describe('composing a scene MV', () => {
     await composeNextSceneMv(composeDeps());
     expect((await getSceneMv(id))?.status).toBe('failed');
   }, 120_000);
+});
+
+/** Mean luma of a region of the frame at `t` seconds, 0–255. */
+async function luma(bytes: Buffer, t: number, crop: string): Promise<number> {
+  const dir = await mkdtemp(join(tmpdir(), 'yuha-mv-'));
+  try {
+    await writeFile(join(dir, 'mv.mp4'), bytes);
+    const out = spawnSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', join(dir, 'mv.mp4'), '-frames:v', '1', '-vf', `crop=${crop},format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 });
+    const px = out.stdout as Buffer;
+    return px.reduce((a, b) => a + b, 0) / px.length;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+describe('the brand frame (docs/VIDEO_BRAND_FRAME.md)', () => {
+  it('closes on 1.5 s of the mark over the dimmed last frame, the song still playing', async () => {
+    const user = await h.createUser({ credits: 10 });
+    const track = await song(user);
+    const id = await drawn(user, track, 0, 8, 1);
+    await composeNextSceneMv(composeDeps());
+    const bytes = await h.ctx.storage.get('delivery', (await getSceneMv(id))!.output_key!);
+    const p = await probe(bytes);
+    expect(Math.abs(p.seconds - 9.5)).toBeLessThan(0.3);
+    // Dimmed overall, and the white mark in the middle on top of it.
+    expect(await luma(bytes, 9.2, '720:1280:0:0')).toBeLessThan(await luma(bytes, 7.5, '720:1280:0:0'));
+    expect(await luma(bytes, 9.2, '200:60:260:570')).toBeGreaterThan(await luma(bytes, 9.2, '200:60:260:250') + 20);
+  }, 120_000);
+
+  it('leaves the closing card off when the owner turned it off, and keeps the mark', async () => {
+    const user = await h.createUser({ credits: 10 });
+    const track = await song(user);
+    const id = await drawn(user, track, 0, 8, 1, false);
+    await composeNextSceneMv(composeDeps());
+    const p = await probe(await h.ctx.storage.get('delivery', (await getSceneMv(id))!.output_key!));
+    expect(Math.abs(p.seconds - 8)).toBeLessThan(0.3);
+  }, 120_000);
+
+  it('names the song for the first two seconds and the site on the card, as text that cannot steer the renderer', () => {
+    const ass = buildAss([], 10, 25, { title: 'Late {train}\\home', endCardAt: 15 });
+    const events = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
+    expect(events.find((e) => e.includes(',Title,'))).toMatch(/0:00:00\.00,0:00:02\.00,Title,.*Late ｛train｝＼home$/);
+    expect(events.find((e) => e.includes(',Site,'))).toMatch(/0:00:15\.20,0:00:16\.50,Site,.*yuha\.studio$/);
+    expect(buildAss([], 10, 25)).not.toContain('Dialogue:');
+  });
 });
 
 describe('subtitles', () => {
