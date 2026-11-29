@@ -28,10 +28,13 @@ import { isIP } from 'node:net';
  */
 export class UnsafeUrlError extends Error {
   readonly reason: string;
-  constructor(reason: string, message: string) {
+  /** The upstream HTTP status, when the refusal is one. */
+  readonly status?: number;
+  constructor(reason: string, message: string, status?: number) {
     super(message);
     this.name = 'UnsafeUrlError';
     this.reason = reason;
+    if (status !== undefined) this.status = status;
   }
 }
 
@@ -81,6 +84,19 @@ export interface FetchAudioOptions {
   allowPrivateAddresses?: boolean;
   /** Sent with the request: a provider whose download needs its key (the dgxv video service). */
   headers?: Record<string, string>;
+  /**
+   * Any public https host, not just `allowedHosts` (private addresses are
+   * still refused). For a download link the provider's own API handed back,
+   * which may point at its storage or CDN.
+   */
+  anyPublicHost?: boolean;
+  /**
+   * Follow up to this many redirects (default none: a redirect is an error).
+   * Each hop is checked like the first; `headers` go only to `headersHost`,
+   * never to a host a redirect leads to.
+   */
+  maxRedirects?: number;
+  headersHost?: string;
 }
 
 export async function assertSafeUrl(rawUrl: string, opts: FetchAudioOptions): Promise<URL> {
@@ -100,7 +116,7 @@ export async function assertSafeUrl(rawUrl: string, opts: FetchAudioOptions): Pr
     );
   }
   const host = url.hostname.toLowerCase();
-  const allowed = opts.allowedHosts.some((h) => {
+  const allowed = opts.anyPublicHost === true || opts.allowedHosts.some((h) => {
     const pattern = h.toLowerCase();
     return pattern.startsWith('.') ? host.endsWith(pattern) : host === pattern;
   });
@@ -123,17 +139,27 @@ export async function assertSafeUrl(rawUrl: string, opts: FetchAudioOptions): Pr
 }
 
 export async function fetchAudio(rawUrl: string, opts: FetchAudioOptions): Promise<Buffer> {
-  const url = await assertSafeUrl(rawUrl, opts);
+  let url = await assertSafeUrl(rawUrl, opts);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      redirect: 'error',
-      headers: { accept: opts.allowedContentTypes?.some((t) => t.startsWith('video/')) ? 'video/*' : 'audio/*', ...(opts.headers ?? {}) },
-    });
+    const accept = opts.allowedContentTypes?.some((t) => t.startsWith('video/')) ? 'video/*' : 'audio/*';
+    const credentialed = (u: URL) => !opts.headersHost || u.hostname.toLowerCase() === opts.headersHost.toLowerCase();
+    let res: Response;
+    for (let hop = 0; ; hop += 1) {
+      res = await fetch(url, {
+        signal: controller.signal,
+        redirect: opts.maxRedirects ? 'manual' : 'error',
+        headers: { accept, ...(credentialed(url) ? (opts.headers ?? {}) : {}) },
+      });
+      const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+      if (!location) break;
+      if (hop >= (opts.maxRedirects ?? 0)) throw new UnsafeUrlError('too_many_redirects', 'too many redirects', res.status);
+      await res.body?.cancel().catch(() => undefined);
+      url = await assertSafeUrl(new URL(location, url).toString(), opts);
+    }
     if (!res.ok) {
-      throw new UnsafeUrlError('upstream_status', `audio fetch returned ${res.status}`);
+      throw new UnsafeUrlError('upstream_status', `audio fetch returned ${res.status}`, res.status);
     }
 
     const contentType = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();

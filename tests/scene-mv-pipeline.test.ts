@@ -12,7 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { cancelSceneMv, claimNextShot, startQueuedSceneMvs, claimOutboxBatch, createSceneMvDraft, getSceneMv, queryOne, queueSceneMv, withTx } from '@yuha/db';
-import { DemoVideoProvider, type VideoProvider } from '@yuha/providers';
+import { DemoVideoProvider, type VideoProvider, UnsafeUrlError } from '@yuha/providers';
 import { runJobStep } from '@yuha/worker/pipeline';
 import { sceneMvTick, shotSeconds, type TickOutcome } from '@yuha/worker/scene-mv';
 import { createHarness, resetData, teardown, type Harness, type TestUser } from './helpers/harness.js';
@@ -183,7 +183,23 @@ describe('drawing a scene MV', () => {
     expect(mv?.shots.every((s) => s.status === 'cancelled' && !s.clip_key)).toBe(true);
   }, 60_000);
 
-  it('refuses a clip that carries sound, and one that has stopped answering', async () => {
+  it('records which step refused a clip it could not collect, as a code', async () => {
+    const user = await h.createUser({ credits: 10 });
+    const refusing: VideoProvider = {
+      kind: 'refusing',
+      submit: async () => ({ status: 'accepted', id: 'r1' }),
+      status: async () => ({ status: 'succeeded' }),
+      fetchClip: async () => { throw new UnsafeUrlError('upstream_status', 'audio fetch returned 403', 403); },
+      discard: async () => undefined,
+      health: async () => ({ ok: true, queued: 0 }),
+    };
+    const id = await queued(user, ['only']);
+    await sceneMvTick(deps(refusing));
+    await sceneMvTick(deps(refusing));
+    expect((await getSceneMv(id))?.shots[0]).toMatchObject({ status: 'failed', failure: 'fetch_upstream_status_403' });
+  }, 60_000);
+
+  it('keeps a clip that carries sound (composition uses only the song), and refuses one that has stopped answering', async () => {
     const user = await h.createUser({ credits: 10 });
     const withSound = spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=288x512:rate=24', '-f', 'lavfi', '-i', 'sine', '-t', '1', '-pix_fmt', 'yuv420p', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1']).stdout;
     const noisy: VideoProvider = {
@@ -194,11 +210,15 @@ describe('drawing a scene MV', () => {
       discard: async () => undefined,
       health: async () => ({ ok: true, queued: 0 }),
     };
-    const id = await queued(user, ['only']);
-    await sceneMvTick(deps(noisy));
-    await sceneMvTick(deps(noisy));
-    expect((await getSceneMv(id))?.shots[0]).toMatchObject({ status: 'failed', failure: 'clip_has_audio', clip_key: null });
+    const kept = await queued(user, ['only']);
+    const logged: string[] = [];
+    await sceneMvTick({ ...deps(noisy), log: (_l: string, msg: string) => void logged.push(msg) });
+    await sceneMvTick({ ...deps(noisy), log: (_l: string, msg: string) => void logged.push(msg) });
+    expect((await getSceneMv(kept))?.shots[0]).toMatchObject({ status: 'succeeded' });
+    expect(logged).toContain('scene mv clip came with audio; it is not used');
+    await cancelSceneMv(kept, user.id);
 
+    const id = await queued(user, ['only']);
     const silent: VideoProvider = { kind: 'silent', submit: async () => ({ status: 'accepted', id: 's1' }), status: async () => ({ status: 'running', queuePosition: null }), fetchClip: async () => Buffer.alloc(0), discard: async () => undefined, health: async () => ({ ok: true, queued: 0 }) };
     await sceneMvTick({ ...deps(silent), shotTimeoutMs: -1 }); // submit the retry
     expect(await sceneMvTick({ ...deps(silent), shotTimeoutMs: -1 })).toBe('failed');

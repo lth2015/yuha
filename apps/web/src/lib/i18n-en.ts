@@ -174,6 +174,7 @@ const en: Dict = {
   "sceneMv.priceStaff": "Staff test · no credit used",
   "sceneMv.endCard": "End with 1.5 seconds of the YUHA mark (optional; the small mark in the top-left corner always stays)",
   "video.otherWays": "Or make one from your photos or the cover",
+  "sceneMv.failureCode": "Reason code: {code}",
   "sceneMv.length": "Video length",
   "sceneMv.estimated": "This video will have no lyric subtitles until the song has a reliable lyric sync.",
   "sceneMv.style": "2. Choose a visual style",

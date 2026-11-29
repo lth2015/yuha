@@ -146,8 +146,10 @@ export async function sceneMvTick(d: SceneMvDeps): Promise<TickOutcome> {
   try {
     const bytes = await d.video.fetchClip(shot.provider_clip_id);
     const kinds = await streamKinds(bytes, d.ffprobePath);
-    if (kinds.includes('audio')) failure = 'clip_has_audio';
-    else if (!kinds.includes('video')) failure = 'clip_has_no_video';
+    // A clip that carries a sound track is used all the same: composition maps only the song's
+    // own sound. It is logged, because it may mean audio was generated (and billed) after all.
+    if (kinds.includes('audio')) d.log('warn', 'scene mv clip came with audio; it is not used', { shotId: shot.id });
+    if (!kinds.includes('video')) failure = 'clip_has_no_video';
     else {
       const key = `scene-mv/${shot.owner_id}/${shot.scene_mv_id}/shot-${shot.idx}.mp4`;
       await d.storage.put({ zone: 'delivery', key, body: bytes, contentType: 'video/mp4' });
@@ -158,7 +160,9 @@ export async function sceneMvTick(d: SceneMvDeps): Promise<TickOutcome> {
       return 'stored';
     }
   } catch (err) {
-    failure = 'fetch_failed';
+    // A code, not the message: which step refused, and the status when there was one.
+    const e = err as { reason?: unknown; status?: unknown };
+    failure = typeof e.reason === 'string' ? `fetch_${e.reason}${typeof e.status === 'number' ? `_${e.status}` : ''}`.slice(0, 64) : 'fetch_failed';
     d.log('warn', 'scene mv clip could not be collected', { shotId: shot.id, err: (err as Error).message.slice(0, 120) });
   }
   await d.video.discard(shot.provider_clip_id).catch(() => undefined);
