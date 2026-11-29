@@ -490,6 +490,15 @@ async function keepDeviceVideos(page) {
   });
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('.local-videos__item', { timeout: 10_000 });
+  // LocalVideos.css is its own chunk: measured the moment the list appears, the
+  // buttons can still be unstyled (CI failed once on 44px, then passed on re-run).
+  // Give the layout up to five seconds to settle; a real regression still fails below.
+  await page
+    .waitForFunction(() => [...document.querySelectorAll('.local-videos__actions button')].every((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44;
+    }), null, { timeout: 5_000 })
+    .catch(() => undefined);
   const problems = await page.evaluate(() => {
     const problems = [];
     for (const item of document.querySelectorAll('.local-videos__item')) {
