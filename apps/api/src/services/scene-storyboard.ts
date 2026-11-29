@@ -26,7 +26,7 @@ const SHOT_MAX = 300;
 const TEMPLATE: Record<SceneMvLook, StoryboardPlan> = {
   neon_rain: {
     subject: 'a lone figure under a clear umbrella, seen from behind',
-    setting: 'a narrow rain-soaked street at night lined with glowing signs',
+    setting: 'a narrow rain-soaked street at night washed in blurred neon light',
     palette: 'magenta, cyan and deep blue glow',
     mood: 'lonely, tender',
     shots: [
@@ -58,21 +58,38 @@ const TEMPLATE: Record<SceneMvLook, StoryboardPlan> = {
 
 const sentence = (s: string) => s.trim().replace(/[.\s]+$/, '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/**
+ * The model writes every field like a sentence ("A quiet room"); after the
+ * subject's comma it reads "a quiet room". An all-caps word ("NYC") is left
+ * alone. A setting that opens with a place name would be lowered too — rare,
+ * since the planner writes settings as "a …", and harmless to the video model.
+ */
+const lowerLead = (s: string) => (/^[A-Z](?![A-Z])/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+const len = (s: string) => [...s].length;
 
 /**
  * One shot as the owner will read it: the subject and setting (or, when the
  * owner described what to see, their words), what moves, the camera, light
- * and mood — the last two dropped before anything else when it runs long.
+ * and mood — within 300 characters. When it runs long, light and mood go
+ * first, then words from the end of what moves; the camera is never cut,
+ * because a camera move cut mid-phrase ("Slow push toward the table from.")
+ * is worse than one without detail.
  */
 export function shotText(plan: StoryboardPlan, idx: number, description: string | null = null): string {
   const shot = plan.shots[idx] ?? plan.shots[plan.shots.length - 1]!;
-  const scene = description ? sentence(description) : `${cap(sentence(plan.subject))}, ${sentence(plan.setting)}`;
-  const head = [scene, cap(sentence(shot.action)), `Camera: ${sentence(shot.camera)}`];
+  const scene = description ? sentence(description) : `${cap(sentence(plan.subject))}, ${lowerLead(sentence(plan.setting))}`;
+  const camera = `Camera: ${sentence(shot.camera)}`;
+  let action = cap(sentence(shot.action));
+  const build = (tail: string[]) => [scene, action, camera, ...tail].filter(Boolean).join('. ') + '.';
   for (const tail of [[`${cap(sentence(plan.palette))}; ${sentence(plan.mood)}`], [cap(sentence(plan.palette))], []]) {
-    const text = [...head, ...tail].join('. ') + '.';
-    if ([...text].length <= SHOT_MAX) return text;
+    if (len(build(tail)) <= SHOT_MAX) return build(tail);
   }
-  return [...head.join('. ')].slice(0, SHOT_MAX - 1).join('').replace(/\s+\S*$/, '') + '.';
+  // Still long: shorten what moves, a word at a time, down to nothing.
+  while (action && len(build([])) > SHOT_MAX) action = action.replace(/[\s,;]*\S+$/, '');
+  if (len(build([])) <= SHOT_MAX) return build([]);
+  // Only the scene itself is too long (an owner's description at the limit): it gives way, never the camera.
+  const room = SHOT_MAX - len(`. ${camera}.`);
+  return `${[...scene].slice(0, room).join('').replace(/\s+\S*$/, '')}. ${camera}.`;
 }
 
 /** The lines sung inside the excerpt, when the timeline can be trusted; none otherwise. */

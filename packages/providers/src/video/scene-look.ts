@@ -9,10 +9,12 @@
  * the constraints last.
  */
 export const SCENE_LOOKS = {
+  // Neon is asked for as coloured light, never as signs: the first production
+  // comparison (2026-11-29) drew a shop sign of made-up letters behind the cake.
   neon_rain: {
-    lead: 'Cinematic live-action night footage in the rain, lit by neon',
-    finish: 'Anamorphic lens, shallow depth of field, wet reflections, soft film grain',
-    words: 'cinematic live-action night footage in the rain, neon light, wet reflections',
+    lead: 'Cinematic live-action night footage in the rain, lit by soft blurred neon colour with no signs or lettering',
+    finish: 'Anamorphic lens, shallow depth of field, out-of-focus neon bokeh and wet reflections, soft film grain',
+    words: 'cinematic live-action night footage in the rain; neon only as blurred coloured light and reflections, never signs or lettering',
   },
   seaside_sunset: {
     lead: 'Cinematic live-action footage by the sea at golden hour',
@@ -27,7 +29,7 @@ export const SCENE_LOOKS = {
 } as const;
 export type SceneLook = keyof typeof SCENE_LOOKS;
 
-const CONSTRAINTS = 'Vertical 9:16 frame, one continuous shot. No text, letters, subtitles, logos or watermarks; no recognisable faces.';
+const CONSTRAINTS = 'Vertical 9:16 frame, one continuous shot. No text, letters, signs, subtitles, logos or watermarks; no recognisable faces.';
 
 const trimEnd = (s: string) => s.trim().replace(/[.\s]+$/, '');
 

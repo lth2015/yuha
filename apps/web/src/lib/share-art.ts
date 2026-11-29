@@ -328,6 +328,11 @@ async function drawVideoWatermark(ctx: CanvasRenderingContext2D): Promise<void> 
   if (!logo) return;
   ctx.save();
   ctx.globalAlpha = 0.55;
+  // The same faint shadow as the AI video's mark, so it reads on a bright sky too.
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetX = 1;
+  ctx.shadowOffsetY = 1;
   ctx.drawImage(logo, 32, 44, 96, 96 * logo.naturalHeight / logo.naturalWidth);
   ctx.restore();
 }
