@@ -140,7 +140,7 @@ it('keeps unsubmitted storyboard edits across both video folds without reopening
   // Where it is offered, the AI scene MV leads and is already open: no photo needed to make a video.
   expect(details.open).toBe(true);
   expect(host.querySelector('.scene-mv')).toBeTruthy();
-  expect(host.textContent).toContain('Cover / photo video');
+  expect(host.textContent).toContain('From the cover');
   await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')); });
   const textarea = host.querySelector<HTMLTextAreaElement>('.scene-mv textarea')!;
   await act(async () => {
