@@ -205,7 +205,11 @@ const BUDGET_MESSAGES = {
 export async function startSceneMv(ctx: AppContext, id: string, ownerId: string, role?: string): Promise<SceneMvView> {
   const mv = await ownMv(id, ownerId);
   const seconds = shotSecondsFor(mv.clip_end - mv.clip_start, mv.shots.length, ctx.video?.durations);
-  const r = await queueSceneMv(id, ownerId, sceneMvBudget(ctx, seconds), sceneMvPriceFor(role));
+  const budget = sceneMvBudget(ctx, seconds);
+  // Two a day guards customers' credits; staff pay none and test more than twice
+  // on a day of tuning. The site's daily count and the money still hold them.
+  if (budget && isStaff(role)) budget.perUserDaily = Number.MAX_SAFE_INTEGER;
+  const r = await queueSceneMv(id, ownerId, budget, sceneMvPriceFor(role));
   if (!r.ok) {
     if (r.reason === 'insufficient_credits') throw new AppError('INSUFFICIENT_CREDITS', 'an AI scene MV needs one song credit', { reason: 'insufficient_credits' });
     if (r.reason === 'budget' || r.reason === 'user_daily_limit' || r.reason === 'site_daily_limit') {

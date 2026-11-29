@@ -117,6 +117,21 @@ describe('the scene MV budget', () => {
     expect([third.statusCode, third.json().error.details.reason]).toEqual([429, 'user_daily_limit']);
   }, 120_000);
 
+  it('does not count staff tests against the two a day', async () => {
+    const staff = await h.createUser({ credits: 10, role: 'support' });
+    // One-shot drafts, $0.24 each, so the $1.00 budget is not what stops the third.
+    const oneShot = async () => {
+      const d = await call(h, staff, 'POST', `/v1/tracks/${await song(h, staff)}/scene-mvs`, { start: 0, seconds: 8, style: 'neon_rain' });
+      return d.json().id as string;
+    };
+    for (let i = 0; i < 3; i += 1) {
+      const id = await oneShot();
+      expect((await start(h, staff, id)).statusCode).toBe(202);
+      await call(h, staff, 'POST', `/v1/scene-mvs/${id}/cancel`);
+    }
+    // A customer is still held to two (the test above), and staff by the site count and the money.
+  }, 120_000);
+
   it('starts nothing on a paid service with no budget configured', async () => {
     const user = await unfunded.createUser({ credits: 10 });
     const r = await start(unfunded, user, await twoShotDraft(unfunded, user));
