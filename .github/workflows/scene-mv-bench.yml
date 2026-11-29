@@ -16,6 +16,9 @@ on:
 
 permissions:
   contents: read
+  # The cluster answers only the deploy role (Deploy QA does the same); the
+  # runner's own node identity is refused.
+  id-token: write
 
 env:
   AWS_REGION: ap-northeast-1
@@ -50,6 +53,12 @@ jobs:
 
       - name: Install kubectl
         uses: azure/setup-kubectl@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: gha-scene-mv-bench-${{ github.run_id }}
 
       - name: Point kubectl at QA EKS
         run: aws eks update-kubeconfig --name "$EKS_CLUSTER" --region "$AWS_REGION"
