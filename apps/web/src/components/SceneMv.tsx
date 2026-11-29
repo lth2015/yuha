@@ -12,7 +12,7 @@ interface SceneMvView {
   style: string;
   clipStart: number;
   clipEnd: number;
-  shots: { idx: number; status: string; prompt?: string }[];
+  shots: { idx: number; status: string; prompt?: string; failure?: string }[];
   drawn: number;
   total: number;
   othersInProgress: number;
@@ -240,6 +240,8 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
     {mv?.status === 'cancelled' && <p role="status">{t('sceneMv.cancelled')}</p>}
     {mv?.status === 'failed' && <div role="status"><p>{t('sceneMv.failed')}</p>
       {['shot_failed', 'compose_failed', 'song_gone', 'timeout'].includes(mv.failure ?? '') && <p>{t(`sceneMv.failure.${mv.failure}`)}</p>}
+      {/* The shot's own code, for support and for us: what refused, never what was asked. */}
+      {mv.shots.find((s) => s.failure)?.failure && <p className="small muted">{t('sceneMv.failureCode', { code: mv.shots.find((s) => s.failure)!.failure! })}</p>}
     </div>}
     {mv?.status === 'ready' && <div className="scene-mv__result">
       <strong>{t('sceneMv.ready')}</strong>

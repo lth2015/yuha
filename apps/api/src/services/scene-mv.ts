@@ -84,7 +84,8 @@ export interface SceneMvView {
   clipStart: number;
   clipEnd: number;
   /** Prompts only while a draft: they are the owner's to confirm or change. */
-  shots: { idx: number; status: SceneMvShotRow['status']; prompt?: string }[];
+  /** A failed shot carries its failure code (never words): what refused, e.g. fetch_http_403, refused_by_model. */
+  shots: { idx: number; status: SceneMvShotRow['status']; prompt?: string; failure?: string }[];
   drawn: number;
   total: number;
   /** Other people's MVs being made at the same time, sharing the machine. */
@@ -164,7 +165,12 @@ export async function viewSceneMv(id: string, ownerId: string, role?: string): P
     style: mv.style,
     clipStart: mv.clip_start,
     clipEnd: mv.clip_end,
-    shots: mv.shots.map((s) => ({ idx: s.idx, status: s.status, ...(mv.status === 'draft' ? { prompt: s.prompt } : {}) })),
+    shots: mv.shots.map((s) => ({
+      idx: s.idx,
+      status: s.status,
+      ...(mv.status === 'draft' ? { prompt: s.prompt } : {}),
+      ...(s.failure ? { failure: s.failure } : {}),
+    })),
     drawn: mv.shots.filter((s) => s.status === 'succeeded').length,
     total: mv.shots.length,
     othersInProgress: Number(others[0]?.n ?? 0),
