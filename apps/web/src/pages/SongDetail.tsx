@@ -56,7 +56,11 @@ export default function SongDetail() {
   const { t, lang } = useI18n();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { me, runtime } = useSession();
+  const { me, runtime, refreshMe, refreshEntitlements } = useSession();
+  const refreshSceneCredits = useCallback(() => {
+    void refreshMe();
+    void refreshEntitlements();
+  }, [refreshMe, refreshEntitlements]);
   const strictTimeline = Boolean(runtime?.features?.lyricStrictTimeline);
   const player = usePlayer();
   const sceneSeek = useRef<number | null>(null);
@@ -1048,11 +1052,15 @@ export default function SongDetail() {
               }}
               startOpen={params.get('video') === '1'}
               photosEnabled={runtime?.features.photoVideoEnabled === true || runtime?.features.photoVideoPreview === true}
-              sceneMv={runtime?.features.sceneMv === true ? (visible) => (
+              sceneMv={runtime?.features.sceneMv === true ? (visible, shared) => (
                 <SceneMv key={song.trackId} trackId={song.trackId} title={song.title} duration={song.durationSeconds}
                   visible={visible}
+                  excerpt={shared.excerpt}
+                  onExcerptChange={shared.onChange}
+                  onCreditChange={refreshSceneCredits}
                   timings={song.lyricTimings ?? null}
-                  onListen={(start) => {
+                  onListen={(start, end) => {
+                    stopAuditionAt(start, end);
                     if (active && player.duration > 0) {
                       player.seek(start);
                       if (player.status !== 'playing') player.toggle();
