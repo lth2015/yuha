@@ -467,7 +467,9 @@ export default function SongDetail() {
       const canvas = await drawVideoFrame(song, labels, f.line, (plan.start + f.at) / song.durationSeconds);
       frames.push({ at: f.at, jpeg: await frameJpeg(canvas) });
     }
-    const blob = await apiPostForBlob(`/v1/tracks/${song.trackId}/share-video`, { start: plan.start, duration: plan.duration, frames });
+    // The end card over the excerpt's last moment; the server appends its 1.5 s (docs/VIDEO_BRAND_FRAME.md §4).
+    const ending = await frameJpeg(await drawVideoFrame(song, labels, null, (plan.start + plan.duration) / song.durationSeconds, true));
+    const blob = await apiPostForBlob(`/v1/tracks/${song.trackId}/share-video`, { start: plan.start, duration: plan.duration, frames, ending });
     const name = `${song.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'yuha'}.mp4`;
     return new File([blob], name, { type: 'video/mp4' });
   };

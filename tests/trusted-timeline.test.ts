@@ -125,7 +125,8 @@ describe('the videos and the .lrc', () => {
     );
     const capped = planPhotoClip(lines, 82, 3, 82);
     expect(capped.frames.length).toBeLessThanOrEqual(200);
-    expect(capped.frames.at(-1)).toMatchObject({ ending: true, line: null });
+    // The last caption kept is cleared: no lyric hangs over the rest of the excerpt.
+    expect(capped.frames.at(-1)).toMatchObject({ line: null });
     capped.frames.forEach((frame, i) => {
       if (frame.line === null) return;
       expect(capped.frames[i + 1]!.at).toBeLessThanOrEqual(lines[Number(frame.line)]!.end);

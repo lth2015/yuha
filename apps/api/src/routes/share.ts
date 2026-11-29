@@ -128,7 +128,7 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
     reply: FastifyReply,
     id: string,
     userId: string,
-    body: { start: number; duration: number; frames: Array<{ at: number; jpeg: string }> },
+    body: { start: number; duration: number; frames: Array<{ at: number; jpeg: string }>; ending?: string },
     kind: 'cover' | 'photo',
   ) {
     try {
@@ -151,7 +151,7 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
     reply: FastifyReply,
     id: string,
     userId: string,
-    body: { start: number; duration: number; frames: Array<{ at: number; jpeg: string }> },
+    body: { start: number; duration: number; frames: Array<{ at: number; jpeg: string }>; ending?: string },
     kind: 'cover' | 'photo',
   ) {
     const track = await getTrack(id);
@@ -162,6 +162,9 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
     }
     const frames = body.frames.map((f) => ({ at: Math.min(f.at, body.duration), jpeg: Buffer.from(f.jpeg, 'base64') }));
     if (frames.some((f) => !isJpeg(f.jpeg))) throw new AppError('VALIDATION_FAILED', 'frames must be JPEG');
+    // The end card (docs/VIDEO_BRAND_FRAME.md §4): drawn by the browser, appended here after the excerpt.
+    const ending = body.ending === undefined ? undefined : Buffer.from(body.ending, 'base64');
+    if (ending && !isJpeg(ending)) throw new AppError('VALIDATION_FAILED', 'the end card must be JPEG');
     // The first frame is on screen from the first moment, whatever it claimed.
     frames.sort((a, b) => a.at - b.at)[0]!.at = 0;
 
@@ -169,7 +172,7 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
     if (!master) throw new AppError('TRACK_NOT_DELIVERABLE', 'the song has no audio');
     const audio = await ctx.storage.get('delivery', master.storage_key);
     try {
-      const mp4 = await renderShareVideo({ audio, start: body.start, duration: body.duration, frames });
+      const mp4 = await renderShareVideo({ audio, start: body.start, duration: body.duration, frames, ending });
       // Counted for the dashboard: which way, and nothing of what was in it.
       await trackEvent({ name: 'video_made', userRef: userId, props: { kind }, runMode: ctx.config.mode, isInternal: ctx.config.isDemo }).catch(
         () => undefined,
@@ -223,6 +226,7 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
             .array(z.object({ at: z.number().min(0), jpeg: z.string().min(4).max(950_000) }))
             .min(1)
             .max(200),
+          ending: z.string().min(4).max(950_000).optional(),
         })
         .parse(req.body);
       return encodeForOwner(reply, id, req.user!.id, body, 'cover');
@@ -255,6 +259,7 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
             .array(z.object({ at: z.number().min(0), jpeg: z.string().min(4).max(600_000) }))
             .min(1)
             .max(200),
+          ending: z.string().min(4).max(600_000).optional(),
           // The owner confirmed the right to use the photos and the people in
           // them (docs/legal/COUNSEL_RESPONSE_2026-11.md, 2). Required here, not
           // only on the page, so no client can skip it.
