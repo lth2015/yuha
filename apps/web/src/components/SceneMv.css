@@ -23,7 +23,10 @@
 .scene-mv__shots { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
 .scene-mv__shots li { min-width: 0; }
 .scene-mv__progress progress { width: 100%; height: 10px; accent-color: var(--link); }
-.scene-mv__preview { display: block; width: min(100%, 300px); aspect-ratio: 9 / 16; max-height: 60vh; object-fit: contain; background: #000; border-radius: var(--r-control); }
+/* The box is always 9:16 like the video: capping the height alone left the
+   width at 300 px on a short screen, and the player filled the difference
+   with black bars (product owner, 2026-11-29). */
+.scene-mv__preview { display: block; width: min(100%, 300px, calc(60vh * 9 / 16)); height: auto; aspect-ratio: 9 / 16; object-fit: contain; background: #000; border-radius: var(--r-control); }
 .scene-mv .btn { justify-self: start; max-width: 100%; white-space: normal; text-align: center; }
 .scene-mv .text-action { justify-self: start; min-height: 44px; text-align: start; }
 @media (max-width: 480px) {
