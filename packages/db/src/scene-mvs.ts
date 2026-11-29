@@ -402,9 +402,9 @@ export async function claimNextShot(
 }
 
 /** The running shot, if any (there is at most one), with the job it belongs to. */
-export async function runningShot(): Promise<(SceneMvShotRow & { owner_id: string; job_status: SceneMvStatus; clip_start: number; clip_end: number; shot_count: number }) | null> {
-  const row = await queryOne<SceneMvShotRow & { owner_id: string; job_status: SceneMvStatus; clip_start: number; clip_end: number; shot_count: number }>(
-    `SELECT s.*, m.owner_id, m.status AS job_status, m.clip_start, m.clip_end,
+export async function runningShot(): Promise<(SceneMvShotRow & { owner_id: string; job_status: SceneMvStatus; clip_start: number; clip_end: number; shot_count: number; style: string }) | null> {
+  const row = await queryOne<SceneMvShotRow & { owner_id: string; job_status: SceneMvStatus; clip_start: number; clip_end: number; shot_count: number; style: string }>(
+    `SELECT s.*, m.owner_id, m.status AS job_status, m.clip_start, m.clip_end, m.style,
             (SELECT COUNT(*) FROM scene_mv_shots c WHERE c.scene_mv_id = m.id) AS shot_count
        FROM scene_mv_shots s JOIN scene_mvs m ON m.id = s.scene_mv_id
       WHERE s.status = 'running' ORDER BY s.started_at LIMIT 1`,

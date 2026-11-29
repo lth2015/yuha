@@ -1,0 +1,64 @@
+name: Scene MV storyboard comparison
+
+# Run by hand (docs/AI_VIDEO_STORYBOARD.md §4). Makes up to three staff AI
+# scene MVs in production with the new storyboard, through the product's own
+# path, and prints one sealed report: the shots and links are about someone's
+# song and this repository's logs are public, so only ciphertext for the key
+# given here is printed. Spends from the AI video budget (about $0.24 a shot).
+
+on:
+  workflow_dispatch:
+    inputs:
+      public_key:
+        description: Base64 of the PEM public key (RSA) the report is sealed to
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ap-northeast-1
+  NAMESPACE: qa-music
+  RELEASE: yuha
+  EKS_CLUSTER: qa-web3-netx-tokyo-eks
+
+concurrency:
+  group: scene-mv-bench
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: qa-music-gha-runner
+    timeout-minutes: 90
+    environment: qa
+    steps:
+      - name: Install deployment tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/aws-cli"
+          curl --fail --silent --show-error --location \
+            "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" \
+            --output "$RUNNER_TEMP/aws-cli.zip"
+          unzip -q -o "$RUNNER_TEMP/aws-cli.zip" -d "$RUNNER_TEMP/aws-cli"
+          "$RUNNER_TEMP/aws-cli/aws/install" \
+            --install-dir "$RUNNER_TEMP/aws-cli/current" \
+            --bin-dir "$RUNNER_TEMP/bin" \
+            --update
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Point kubectl at QA EKS
+        run: aws eks update-kubeconfig --name "$EKS_CLUSTER" --region "$AWS_REGION"
+
+      - name: Make the comparison
+        env:
+          PUBLIC_KEY: ${{ inputs.public_key }}
+        run: |
+          set -euo pipefail
+          case "$PUBLIC_KEY" in *[!A-Za-z0-9+/=]*) echo "public_key must be base64"; exit 2;; esac
+          kubectl exec -n "$NAMESPACE" "deployment/${RELEASE}-worker" -- \
+            timeout 4800 node worker/dist/bench-storyboard.js "$PUBLIC_KEY"

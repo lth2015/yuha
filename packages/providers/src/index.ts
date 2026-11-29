@@ -19,6 +19,8 @@ export { HttpVideoProvider, failureCode, type HttpVideoConfig } from './video/ht
 export { TokenStarsVeoProvider, VEO_MODELS, type TokenStarsVeoConfig, type VeoModel } from './video/tokenstars-veo.js';
 
 export * from './text/types.js';
+export { SCENE_LOOKS, scenePrompt, type SceneLook } from './video/scene-look.js';
+export { parseStoryboard, type StoryboardPlan, type StoryboardRequest, type StoryboardResult } from './text/storyboard.js';
 export { TokenStarsTextProvider, type TokenStarsConfig } from './text/tokenstars.js';
 export { LocalTextProvider } from './text/local.js';
 export { AnthropicTextProvider, type AnthropicTextConfig } from './text/anthropic.js';
