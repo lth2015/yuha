@@ -162,7 +162,7 @@ it('shows a two-shot draft for 15 seconds, with its price, before it queues any 
   await mount();
   await click('Review the storyboard');
   expect(writes).toEqual([{ path: '/v1/tracks/song-1/scene-mvs',
-    body: { start: 52.5, seconds: 15, style: 'neon_rain', description: '' } }]);
+    body: { start: 52.5, seconds: 15, style: 'neon_rain', description: '', endCard: true } }]);
   expect(host.querySelectorAll('textarea')).toHaveLength(2);
   expect(host.textContent).toContain('Uses 1 song credit');
   expect(host.textContent).toContain('Confirm and generate');
@@ -178,8 +178,12 @@ it('offers 8 seconds as one scene, and only the lengths that fit the song', asyn
   await mount({ duration: 12 });
   expect(host.textContent).not.toContain('15 seconds · two scenes');
   await click('8 seconds · one scene');
+  // The closing card is on unless the owner turns it off.
+  const endCard = [...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find((i) => i.closest('label')?.textContent?.includes('End with 1.5 seconds'))!;
+  expect(endCard.checked).toBe(true);
+  await act(async () => endCard.click());
   await click('Review the storyboard');
-  expect(writes).toEqual([{ start: 2, seconds: 8, style: 'neon_rain', description: '' }]);
+  expect(writes).toEqual([{ start: 2, seconds: 8, style: 'neon_rain', description: '', endCard: false }]);
   expect(host.textContent).toContain('Staff test · no credit used');
 });
 

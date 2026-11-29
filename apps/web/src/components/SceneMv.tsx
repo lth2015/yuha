@@ -54,6 +54,8 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
   });
   const [style, setStyle] = useState<(typeof STYLES)[number]>('neon_rain');
   const [description, setDescription] = useState('');
+  /** The 1.5 s YUHA closing card (docs/VIDEO_BRAND_FRAME.md): on by default; the paid video lets its owner turn it off. */
+  const [endCard, setEndCard] = useState(true);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const listing = useRef<AbortController | null>(null);
@@ -149,7 +151,7 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
     setBusy(true); setError(null);
     try {
       receive(await apiFetch<SceneMvView>(`/v1/tracks/${trackId}/scene-mvs`, {
-        method: 'POST', body: { start, seconds: length, style, description },
+        method: 'POST', body: { start, seconds: length, style, description, endCard },
       }));
     } catch (err) {
       setError(err);
@@ -202,6 +204,10 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
       </fieldset>
       <p className="small muted">{t('sceneMv.sample')}</p>
       <label>{t('sceneMv.description')}<textarea value={description} maxLength={300} rows={2} disabled={busy} onChange={(e) => setDescription(e.target.value)} /></label>
+      <label className="checkbox-row scene-mv__end-card">
+        <input type="checkbox" checked={endCard} disabled={busy} onChange={(e) => setEndCard(e.target.checked)} />
+        <span>{t('sceneMv.endCard')}</span>
+      </label>
       <p className="small muted">{t('sceneMv.privacy')}</p>
       <p className="small muted">{t('sceneMv.planNote')}</p>
       <button className="btn btn--primary" type="submit" disabled={busy}>{t(busy ? 'common.loading' : 'sceneMv.plan')}</button>

@@ -119,7 +119,9 @@ describe('making one', () => {
     expect((await draft(on, user, track, { start: 0, seconds: 16 })).statusCode).toBe(400);
     expect((await draft(on, user, track, { start: 50 })).statusCode).toBe(400); // 50 + 15 runs past the song's end
     const eight = await draft(on, user, track, { start: 3, seconds: 8 });
-    expect([eight.statusCode, eight.json().shots.length, eight.json().seconds]).toEqual([201, 1, 8]);
+    expect([eight.statusCode, eight.json().shots.length, eight.json().seconds, eight.json().endCard]).toEqual([201, 1, 8, true]);
+    // The closing card is the owner's to turn off (docs/VIDEO_BRAND_FRAME.md).
+    expect((await draft(on, user, track, { start: 3, seconds: 8, endCard: false })).json().endCard).toBe(false);
     // The older shape is read when it spans one of the lengths.
     const legacy = await call(on, user, 'POST', `/v1/tracks/${track}/scene-mvs`, { clipStart: 20, clipEnd: 28, style: 'neon_rain' });
     expect([legacy.statusCode, legacy.json().shots.length]).toEqual([201, 1]);
