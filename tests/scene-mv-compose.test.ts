@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimOutboxBatch, createSceneMvDraft, execute, getSceneMv, query, queryOne, queueSceneMv, withTx } from '@yuha/db';
@@ -146,6 +146,18 @@ async function luma(bytes: Buffer, t: number, crop: string): Promise<number> {
   }
 }
 
+/** The darkest pixel's luma in a region of the frame at `t` seconds. */
+async function darkest(bytes: Buffer, t: number, crop: string): Promise<number> {
+  const dir = await mkdtemp(join(tmpdir(), 'yuha-mv-'));
+  try {
+    await writeFile(join(dir, 'mv.mp4'), bytes);
+    const out = spawnSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', join(dir, 'mv.mp4'), '-frames:v', '1', '-vf', `crop=${crop},format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 });
+    return Math.min(...(out.stdout as Buffer));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 describe('the brand frame (docs/VIDEO_BRAND_FRAME.md)', () => {
   it('closes on 1.5 s of the mark over the dimmed last frame, the song still playing', async () => {
     const user = await h.createUser({ credits: 10 });
@@ -158,6 +170,27 @@ describe('the brand frame (docs/VIDEO_BRAND_FRAME.md)', () => {
     // Dimmed overall, and the white mark in the middle on top of it.
     expect(await luma(bytes, 9.2, '720:1280:0:0')).toBeLessThan(await luma(bytes, 7.5, '720:1280:0:0'));
     expect(await luma(bytes, 9.2, '200:60:260:570')).toBeGreaterThan(await luma(bytes, 9.2, '200:60:260:250') + 20);
+  }, 120_000);
+
+  it('keeps the mark readable on a bright picture: a faint shadow under it, so it is not white on white', async () => {
+    // The seaside comparison (2026-11-29): a sunlit sky swallowed the 55% white mark.
+    const user = await h.createUser({ credits: 10 });
+    const track = await song(user);
+    const id = await drawn(user, track, 0, 8, 1, false);
+    const dir = await mkdtemp(join(tmpdir(), 'yuha-white-'));
+    try {
+      spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=white:s=720x1280:r=24:d=8', '-pix_fmt', 'yuv420p', join(dir, 'w.mp4')]);
+      const white = await readFile(join(dir, 'w.mp4'));
+      for (const shot of (await getSceneMv(id))!.shots) await h.ctx.storage.put({ zone: 'delivery', key: shot.clip_key!, body: white, contentType: 'video/mp4' });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+    await composeNextSceneMv(composeDeps());
+    const bytes = await h.ctx.storage.get('delivery', (await getSceneMv(id))!.output_key!);
+    // Around the mark (96 px at 32, 44): darker edges than the white around them.
+    expect(await darkest(bytes, 3, '120:56:20:32')).toBeLessThan(215);
+    // And quiet: away from the mark the picture is untouched.
+    expect(await darkest(bytes, 3, '120:56:400:32')).toBeGreaterThan(245);
   }, 120_000);
 
   it('leaves the closing card off when the owner turned it off, and keeps the mark', async () => {

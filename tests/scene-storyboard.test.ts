@@ -72,6 +72,25 @@ describe('a shot', () => {
     expect([...shotText(long, 0)].length).toBeLessThanOrEqual(300);
   });
 
+  it('never cuts the camera move mid-phrase: a long plan loses words from what moves, then light and mood, not the camera', () => {
+    // The shape of a real production plan (2026-11-29) that was cut to "Camera: Slow push toward the table from."
+    const long = {
+      subject: 'Two adults seen from behind, seated close together at a small table',
+      setting: 'A quiet room beside a rain-streaked window, with a teacup and coat by the chair',
+      palette: 'Soft grey, warm amber, pale blue', mood: 'Tender, quiet',
+      shots: [{ action: 'Rain trails down the window as one adult slides a steaming teacup closer; their shoulders draw together', camera: 'Slow push toward the table from the side' }],
+    };
+    const t = shotText(long, 0);
+    expect([...t].length).toBeLessThanOrEqual(300);
+    expect(t).toContain('Camera: Slow push toward the table from the side.');
+    expect(t).toContain('Two adults seen from behind');
+  });
+
+  it('lower-cases a model’s sentence-case setting after the comma, but not an acronym', () => {
+    expect(shotText({ ...PLAN, setting: 'A quiet room' }, 0)).toMatch(/^A paper boat, a quiet room\. /);
+    expect(shotText({ ...PLAN, setting: 'NYC rooftops at dusk' }, 0)).toMatch(/^A paper boat, NYC rooftops at dusk\. /);
+  });
+
   it('leads with the owner’s own description when there is no planner', () => {
     expect(shotText(PLAN, 0, 'a lighthouse on a cliff')).toMatch(/^a lighthouse on a cliff\. The boat bobs/);
   });

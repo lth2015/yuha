@@ -50,6 +50,8 @@ const FONT = 'Noto Sans CJK SC';
 const END_CARD_SECONDS = 1.5;
 const TITLE_SECONDS = 2;
 const MARK_OPACITY = 0.55;
+/** The shadow under the mark: enough to separate white from a white sky, not a box. */
+const MARK_SHADOW = 0.45;
 const MARK_AT = { x: 32, y: 44 };
 const asset = (name: string) => fileURLToPath(new URL(`../assets/brand/${name}`, import.meta.url));
 
@@ -121,8 +123,14 @@ async function composeOne(d: ComposeDeps, id: string): Promise<void> {
     filters.push(endCard
       ? `[vc]tpad=stop_mode=clone:stop_duration=${END_CARD_SECONDS},boxblur=24:2:enable='gte(t,${at})',eq=brightness=-0.3:enable='gte(t,${at})'[vb]`
       : `[vc]null[vb]`);
-    filters.push(`[${markIn}:v]format=rgba,colorchannelmixer=aa=${MARK_OPACITY}[mark]`);
-    filters.push(`[vb][mark]overlay=${MARK_AT.x}:${MARK_AT.y}:shortest=1:enable='lt(t,${at})'[vm]`);
+    // A faint soft shadow from the mark's own shape, so it still reads on a
+    // bright sky (the seaside comparison, 2026-11-29) and stays quiet on dark.
+    const pad = 6;
+    filters.push(`[${markIn}:v]format=rgba,pad=iw+${pad * 2}:ih+${pad * 2}:${pad}:${pad}:color=black@0,split[ma][mb]`);
+    filters.push(`[ma]colorchannelmixer=rr=0:gg=0:bb=0:aa=${MARK_SHADOW},boxblur=3:1[shadow]`);
+    filters.push(`[mb]colorchannelmixer=aa=${MARK_OPACITY}[mark]`);
+    filters.push(`[vb][shadow]overlay=${MARK_AT.x - pad + 1}:${MARK_AT.y - pad + 1}:shortest=1:enable='lt(t,${at})'[vs]`);
+    filters.push(`[vs][mark]overlay=${MARK_AT.x - pad}:${MARK_AT.y - pad}:shortest=1:enable='lt(t,${at})'[vm]`);
     if (endCard) {
       filters.push(`[${endIn}:v]format=rgba,fade=t=in:st=${at}:d=0.3:alpha=1[logo]`);
       filters.push(`[vm][logo]overlay=(W-w)/2:(H-h)/2-40:shortest=1:enable='gte(t,${at})'[vl]`);
