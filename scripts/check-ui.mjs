@@ -144,7 +144,7 @@ const PAGES = [
    */
   { name: 'home-trial-ask', path: '/', as: null, needs: 'guestTrialEnabled', prepare: openTrialAsk },
   { name: 'song-guest-owner', path: '/song/:guestTrack', as: 'guest', needs: 'guestTrialEnabled' },
-  { name: 'song-photo-video', path: '/song/:track', as: 'creator', needs: 'photoVideoEnabled', prepare: openPhotoVideo },
+  { name: 'song-photo-video', path: '/song/:track', as: 'creator', needs: 'photoVideoEnabled', prepare: openLocalVideo, allLanguages: true },
   // Synthetic HTTP fixtures measure every scene-MV state even while its production switch is off.
   // They never submit GPU work; actual demo lifecycle acceptance is recorded separately.
   ...['setup', 'draft', 'progress', 'ready', 'failed'].map((state) => ({
@@ -167,9 +167,9 @@ const PAGES = [
   // AI re-create: the song's lyrics in the editor, with the lyric tools.
   { name: 'create-edit', path: '/create?edit=:track', as: 'creator', prepare: openEditLyrics },
   { name: 'library-trial-claim', path: '/library', as: 'creator', prepare: offerTrialSong },
-  { name: 'library-device-videos', path: '/library', as: 'creator', prepare: keepDeviceVideos },
-  { name: 'song', path: '/song/:track', as: 'creator' },
-  { name: 'song-public-view', path: '/song/:track', as: null },
+  { name: 'library-device-videos', path: '/library', as: 'creator', prepare: keepDeviceVideos, allLanguages: true },
+  { name: 'song', path: '/song/:track', as: 'creator', prepare: checkSongHierarchy, allLanguages: true },
+  { name: 'song-public-view', path: '/song/:track', as: null, allLanguages: true },
   // The holidays (docs/HOLIDAY_SPEC.md): seen early through the staff preview, and the gift a recipient opens.
   { name: 'home-xmas', path: '/?preview-season=xmas', as: 'admin' },
   { name: 'home-newyear', path: '/?preview-season=newyear', as: 'admin' },
@@ -211,6 +211,37 @@ async function openTrialAsk(page) {
 async function openPhotoVideo(page) {
   await page.click('.photo-video__open');
   await page.waitForSelector('.photo-video', { timeout: 10_000 });
+}
+
+async function openLocalVideo(page) {
+  await openPhotoVideo(page);
+  const local = page.locator('.photo-video__local');
+  if (!(await local.evaluate((el) => el.open))) await local.locator(':scope > summary').click();
+  await page.waitForSelector('.photo-video__local-body:not([hidden])');
+}
+
+async function checkSongHierarchy(page) {
+  await page.waitForSelector('.song-tools');
+  const problems = await page.evaluate(() => {
+    const problems = [];
+    if (document.querySelector('.song-spread .gift-make, .song-spread .photo-video:not(.photo-video--closed)')) {
+      problems.push('Authoring forms must not stretch the listening hero.');
+    }
+    if (!document.querySelector('.song-spread__stagewrap .song-spread__player')) {
+      problems.push('Playback transport must stay with the sleeve.');
+    }
+    const gift = document.querySelector('.song-tools__gift');
+    if (!gift || gift.open || document.querySelector('.song-settings')?.open) {
+      problems.push('Gift authoring and song management must start folded.');
+    }
+    const lyrics = document.querySelector('.song-page__lyrics');
+    const tools = document.querySelector('.song-tools');
+    if (lyrics && !(lyrics.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      problems.push('Lyrics must precede the optional authoring tools.');
+    }
+    return problems;
+  });
+  if (problems.length) throw new Error(problems.join('\n'));
 }
 
 async function openBgm(page, state) {
@@ -374,6 +405,7 @@ async function openLyricState(page, state) {
 }
 
 async function openGiftMake(page) {
+  await page.locator('.song-tools__gift > summary').click();
   await page.waitForSelector('.gift-make');
   await page.fill('#gift-to', '亲爱的你');
   await page.fill('#gift-message', '有些话说不出口，就写成一首歌送给你。');
@@ -457,6 +489,24 @@ async function keepDeviceVideos(page) {
   });
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('.local-videos__item', { timeout: 10_000 });
+  const problems = await page.evaluate(() => {
+    const problems = [];
+    for (const item of document.querySelectorAll('.local-videos__item')) {
+      const actions = [...item.querySelectorAll('.local-videos__actions button')].map((el) => el.getBoundingClientRect());
+      if (actions.length !== 2 || Math.abs(actions[0].top - actions[1].top) > 2) {
+        problems.push('Video save and delete must share one action row.');
+      }
+      if (actions.some((r) => r.width < 44 || r.height < 44)) {
+        problems.push('Video actions must provide 44px touch targets.');
+      }
+    }
+    const songs = document.querySelector('section.library-songs[aria-labelledby]');
+    if (!songs?.querySelector('.library-controls') || !document.getElementById(songs.getAttribute('aria-labelledby'))?.textContent.trim()) {
+      problems.push('Song filters must belong to a separately labelled songs section.');
+    }
+    return problems;
+  });
+  if (problems.length) throw new Error(problems.join('\n'));
 }
 
 /*

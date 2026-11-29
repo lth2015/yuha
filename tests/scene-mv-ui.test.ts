@@ -151,6 +151,32 @@ it('keeps unsubmitted storyboard edits across both video folds without reopening
   expect(host.querySelector<HTMLTextAreaElement>('.scene-mv textarea')!.value).toBe('My edited coastline');
 });
 
+it('lets the owner choose local video without losing its duration when switching to AI scenes', async () => {
+  const makeCoverVideo = vi.fn(async () => new File([], 'unused.mp4'));
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.stubGlobal('fetch', async (path: string) => Response.json(path === '/v1/runtime' ? { features: {} } : { items: [] }));
+  await act(async () => root.render(createElement(I18nProvider, { initialLang: 'en' }, createElement(SessionProvider, null,
+    createElement(PhotoVideo, {
+      song: { trackId: 'song-1', title: 'A synthetic song', durationSeconds: 120, coverSeed: 1, styles: [], dedication: null },
+      labels: { site: 'YUHA' }, lyrics: null, lyricTimings: null, photosEnabled: false, makeCoverVideo,
+      sceneMv: () => createElement('p', null, 'AI scene settings'),
+    })))));
+  await act(async () => host.querySelector<HTMLButtonElement>('.photo-video__open')!.click());
+  const local = host.querySelector<HTMLDetailsElement>('.photo-video__local');
+  expect(local, 'choose a video method before showing its form').not.toBeNull();
+  expect(local!.open).toBe(false);
+  expect(host.querySelector<HTMLDivElement>('.photo-video__local-body')!.hidden).toBe(true);
+  await act(async () => { local!.open = true; local!.dispatchEvent(new Event('toggle')); });
+  await click('30 s · for sharing');
+  await act(async () => { local!.open = false; local!.dispatchEvent(new Event('toggle')); });
+  const scenes = host.querySelector<HTMLDetailsElement>('.scene-mv-entry')!;
+  await act(async () => { scenes.open = true; scenes.dispatchEvent(new Event('toggle')); });
+  expect(host.textContent).toContain('AI scene settings');
+  await act(async () => { local!.open = true; local!.dispatchEvent(new Event('toggle')); });
+  expect([...host.querySelectorAll<HTMLButtonElement>('.photo-video__length button')].find((b) => b.textContent === '30 s · for sharing')?.getAttribute('aria-pressed')).toBe('true');
+  expect(makeCoverVideo).not.toHaveBeenCalled();
+});
+
 it('shows a two-shot draft for 15 seconds, with its price, before it queues any video work', async () => {
   const writes: { path: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {

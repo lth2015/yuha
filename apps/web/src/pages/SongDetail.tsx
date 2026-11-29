@@ -32,6 +32,7 @@ import { GiftInvitations } from '../components/GiftInvitations';
 import { scoreFromSeed } from '../lib/score';
 import { usePageTitle } from '../lib/title';
 import { shareCreateHref } from '../lib/create-link';
+import './SongDetail.css';
 
 interface SongDetailResponse extends TrackView {
   lyrics: string | null;
@@ -598,6 +599,26 @@ export default function SongDetail() {
             {playing ? t('song.pause') : t('song.play')}
           </button>
           </div>
+          <div className="song-spread__player">
+            <span className="song-spread__time num">
+              {formatTime(active ? player.currentTime : 0)} / {formatTime(song.durationSeconds)}
+            </span>
+            <Score
+              score={songScore ?? undefined}
+              head={active && player.duration ? player.currentTime / player.duration : 0}
+              onSeek={
+                song.previewUrl
+                  ? (f) => {
+                      if (!active) void play();
+                      player.seek(f * (player.duration || song.durationSeconds));
+                    }
+                  : undefined
+              }
+              className="song-spread__score"
+              height={104}
+              label={t('song.transport', { title: song.title })}
+            />
+          </div>
         </div>
 
         <div className="song-spread__info">
@@ -745,27 +766,6 @@ export default function SongDetail() {
             )}
             {isOwner && (
               <>
-                {/*
-                  A named action rather than a pencil that appears on hover:
-                  this page is read on phones, where there is no hover at all,
-                  and the row beside it already speaks in plain verbs.
-                */}
-                {manages && !renaming && (
-                  <button
-                    type="button"
-                    ref={renameButton}
-                    className="text-action"
-                    onClick={openRename}
-                    disabled={busy}
-                  >
-                    {t('song.rename')}
-                  </button>
-                )}
-                {manages && (
-                  <Link className="text-action" to={`/create?edit=${song.trackId}`}>
-                    {t('song.edit')}
-                  </Link>
-                )}
                 {manages && (
                 <button
                   type="button"
@@ -858,6 +858,13 @@ export default function SongDetail() {
             </div>
           </div>
 
+          {manages && song.state === 'deliverable' && (
+            <a className="quiet-link song-tools-jump" href="#song-tools">
+              <span className="icon icon--create" aria-hidden="true" />
+              {t('song.tools.jump')}
+            </a>
+          )}
+
           {/* A song someone was given: recommend the licence, saying what it gives
               (product decision 2026-11-25). Only what is true of every licence:
               the MP3 can be downloaded, and the licence is recorded in your name. */}
@@ -880,43 +887,6 @@ export default function SongDetail() {
             </div>
           )}
 
-          {/* A music gift invitation (docs/GIFT_INVITATION_PLAN.md): a link of its
-              own, revocable, and no need to make the song public. */}
-          {manages && song.state === 'deliverable' && <GiftInvitations key={song.trackId} trackId={song.trackId} title={song.title} coverSeed={song.coverSeed} styles={song.styles} />}
-
-          {/* The photo MV (docs/PHOTO_MV_SPEC.md): the owner's, once the song plays,
-              and only where the switch is on. */}
-          {manages && song.state === 'deliverable' && (
-            <PhotoVideo
-              song={song}
-              labels={shareLabels()}
-              lyrics={sung}
-              lyricTimings={song.lyricTimings}
-              makeCoverVideo={makeVideo}
-              onListen={(start, end) => {
-                stopAuditionAt(start, end);
-                if (active && player.duration > 0) {
-                  player.seek(start);
-                  if (player.status !== 'playing') player.toggle();
-                } else { sceneSeek.current = start; play(); }
-              }}
-              startOpen={params.get('video') === '1'}
-              photosEnabled={runtime?.features.photoVideoEnabled === true || runtime?.features.photoVideoPreview === true}
-              sceneMv={runtime?.features.sceneMv === true ? (visible) => (
-                <SceneMv key={song.trackId} trackId={song.trackId} title={song.title} duration={song.durationSeconds}
-                  visible={visible}
-                  timings={song.lyricTimings ?? null}
-                  onListen={(start) => {
-                    if (active && player.duration > 0) {
-                      player.seek(start);
-                      if (player.status !== 'playing') player.toggle();
-                    } else { sceneSeek.current = start; play(); }
-                  }}
-                  onVideoPlay={() => { if (player.status === 'playing') player.toggle(); }}
-                />
-              ) : undefined}
-            />
-          )}
           {/* A trial's song cannot be made into a video yet; say that it can, once kept. */}
           {isOwner && !manages && song.state === 'deliverable' && (
             <section className="photo-video photo-video--closed" aria-labelledby="photo-video-title">
@@ -953,7 +923,31 @@ export default function SongDetail() {
             in red, and nowhere near the things people come to do.
           */}
           {manages && (
-            <div className="song-spread__manage">
+            <details className="song-settings">
+              <summary>{t('song.manage')}</summary>
+              <div className="song-spread__manage">
+                {/*
+                  A named action rather than a pencil that appears on hover:
+                  this page is read on phones, where there is no hover at all,
+                  and the row beside it already speaks in plain verbs.
+                */}
+                {manages && !renaming && (
+                  <button
+                    type="button"
+                    ref={renameButton}
+                    className="text-action"
+                    onClick={openRename}
+                    disabled={busy}
+                  >
+                    {t('song.rename')}
+                  </button>
+                )}
+                {manages && (
+                  <Link className="text-action" to={`/create?edit=${song.trackId}`}>
+                    {t('song.edit')}
+                  </Link>
+                )}
+
               {!reporting && song.state === 'deliverable' && (
                 <button type="button" className="text-action song-spread__report" onClick={() => setReporting({})}>
                   {t('issue.open')}
@@ -962,7 +956,8 @@ export default function SongDetail() {
               <button type="button" className="text-action is-danger" disabled={busy} onClick={() => void remove()}>
                 {t('song.delete')}
               </button>
-            </div>
+              </div>
+            </details>
           )}
 
           {/* The owner's to know, nobody else's: shown to a visitor it was a public
@@ -982,26 +977,6 @@ export default function SongDetail() {
             </p>
           )}
 
-          <div className="song-spread__player">
-            <span className="song-spread__time num">
-              {formatTime(active ? player.currentTime : 0)} / {formatTime(song.durationSeconds)}
-            </span>
-            <Score
-              score={songScore ?? undefined}
-              head={active && player.duration ? player.currentTime / player.duration : 0}
-              onSeek={
-                song.previewUrl
-                  ? (f) => {
-                      if (!active) void play();
-                      player.seek(f * (player.duration || song.durationSeconds));
-                    }
-                  : undefined
-              }
-              className="song-spread__score"
-              height={104}
-              label={t('song.transport', { title: song.title })}
-            />
-          </div>
         </div>
       </div>
 
@@ -1034,6 +1009,59 @@ export default function SongDetail() {
             onSeek={active ? player.seek : undefined}
             canDownload={manages}
           />
+        </section>
+      )}
+
+      {manages && song.state === 'deliverable' && (
+        <section className="song-tools" id="song-tools" aria-labelledby="song-tools-heading">
+          <header className="song-tools__head">
+            <h2 id="song-tools-heading">{t('song.tools.title')}</h2>
+            <p>{t('song.tools.lead')}</p>
+          </header>
+          <div className="song-tools__grid">
+          {/* A music gift invitation (docs/GIFT_INVITATION_PLAN.md): a link of its
+              own, revocable, and no need to make the song public. */}
+          <details className="song-tools__gift panel" key={song.trackId}>
+            <summary><span className="song-tools__icon icon icon--heart" aria-hidden="true" /><strong>{t('giftInvite.title')}</strong><span className="small muted">{t('song.tools.giftLead')}</span></summary>
+            <div className="song-tools__gift-body">
+              <GiftInvitations key={song.trackId} trackId={song.trackId} title={song.title} coverSeed={song.coverSeed} styles={song.styles} />
+            </div>
+          </details>
+
+          {/* The photo MV (docs/PHOTO_MV_SPEC.md): the owner's, once the song plays,
+              and only where the switch is on. */}
+          {manages && song.state === 'deliverable' && (
+            <PhotoVideo
+              song={song}
+              labels={shareLabels()}
+              lyrics={sung}
+              lyricTimings={song.lyricTimings}
+              makeCoverVideo={makeVideo}
+              onListen={(start, end) => {
+                stopAuditionAt(start, end);
+                if (active && player.duration > 0) {
+                  player.seek(start);
+                  if (player.status !== 'playing') player.toggle();
+                } else { sceneSeek.current = start; play(); }
+              }}
+              startOpen={params.get('video') === '1'}
+              photosEnabled={runtime?.features.photoVideoEnabled === true || runtime?.features.photoVideoPreview === true}
+              sceneMv={runtime?.features.sceneMv === true ? (visible) => (
+                <SceneMv key={song.trackId} trackId={song.trackId} title={song.title} duration={song.durationSeconds}
+                  visible={visible}
+                  timings={song.lyricTimings ?? null}
+                  onListen={(start) => {
+                    if (active && player.duration > 0) {
+                      player.seek(start);
+                      if (player.status !== 'playing') player.toggle();
+                    } else { sceneSeek.current = start; play(); }
+                  }}
+                  onVideoPlay={() => { if (player.status === 'playing') player.toggle(); }}
+                />
+              ) : undefined}
+            />
+          )}
+          </div>
         </section>
       )}
 

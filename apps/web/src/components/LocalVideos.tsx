@@ -5,6 +5,7 @@ import { formatTime } from '../lib/player';
 import { formatJst, useSession } from '../lib/session';
 import { deleteLocalVideo, listLocalVideos, type LocalVideo } from '../lib/local-videos';
 import { useConfirm } from './ConfirmDialog';
+import './LocalVideos.css';
 
 /**
  * The videos this device made, in "My songs" (lib/local-videos.ts).
@@ -63,12 +64,12 @@ export function LocalVideos() {
   };
 
   return (
-    <section className="local-videos" aria-labelledby="local-videos-h">
+    <section className="local-videos local-videos--cards" aria-labelledby="local-videos-h">
       <h2 id="local-videos-h">{t('lib.videos.title')}</h2>
       <p className="local-videos__note">{t('lib.videos.note')}</p>
       <ul className="local-videos__list">
         {(all ? videos : videos.slice(0, FIRST)).map((v) => (
-          <li key={v.id} className="local-videos__item">
+          <li key={v.id} className="local-videos__item glass glass--raised">
             {open?.id === v.id ? (
               <video src={open.url} controls autoPlay playsInline className="local-videos__player" />
             ) : (
@@ -87,9 +88,11 @@ export function LocalVideos() {
                 {v.title}
               </Link>
               <span className="small muted num">
-                {t(v.kind === 'photo' ? 'lib.videos.photo' : 'lib.videos.cover')} · {formatTime(v.seconds)} ·{' '}
-                {formatJst(new Date(v.createdAt).toISOString(), true)}
+                {t(v.kind === 'photo' ? 'lib.videos.photo' : 'lib.videos.cover')} · {formatTime(v.seconds)}
               </span>
+              <time className="small muted num" dateTime={new Date(v.createdAt).toISOString()}>
+                {formatJst(new Date(v.createdAt).toISOString(), true)}
+              </time>
               <span className="local-videos__actions">
                 {canShare(v) ? (
                   <button
@@ -97,15 +100,23 @@ export function LocalVideos() {
                     className="btn btn--sm"
                     onClick={() => void navigator.share({ files: [fileOf(v)] }).catch(() => undefined)}
                   >
-                    {t('video.saveOrShare')}
+                    <span className="icon icon--download" aria-hidden="true" />
+                    {t('lib.videos.saveShare')}
                   </button>
                 ) : (
                   <button type="button" className="btn btn--sm" onClick={() => download(v)}>
+                    <span className="icon icon--download" aria-hidden="true" />
                     {t('photo.download')}
                   </button>
                 )}
-                <button type="button" className="text-action is-danger" onClick={() => void remove(v)}>
-                  {t('lib.videos.delete')}
+                <button
+                  type="button"
+                  className="local-videos__delete"
+                  aria-label={t('lib.videos.deleteNamed', { title: v.title })}
+                  title={t('lib.videos.deleteNamed', { title: v.title })}
+                  onClick={() => void remove(v)}
+                >
+                  <span className="icon icon--trash" aria-hidden="true" />
                 </button>
               </span>
             </div>
