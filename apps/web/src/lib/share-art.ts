@@ -322,6 +322,15 @@ export async function shareCardPng(song: ShareSong, labels: ShareLabels): Promis
 
 export const VIDEO_WIDTH = 720;
 export const VIDEO_HEIGHT = 1280;
+/** §2 of VIDEO_BRAND_FRAME.md: the same quiet mark on both canvas exports. */
+async function drawVideoWatermark(ctx: CanvasRenderingContext2D): Promise<void> {
+  const logo = await loadImage('/brand/yuha-logo-reverse.svg');
+  if (!logo) return;
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(logo, 32, 44, 96, 96 * logo.naturalHeight / logo.naturalWidth);
+  ctx.restore();
+}
 /** The band the server draws the waveform into (apps/api/src/services/share-video.ts). */
 const WAVE_TOP = 1072;
 const WAVE_HEIGHT = 96;
@@ -511,6 +520,8 @@ export async function drawVideoFrame(
   labels: ShareLabels,
   line: string | null,
   head: number,
+  /** Closing artwork for the future encoder contract; does not append time. */
+  ending = false,
 ): Promise<HTMLCanvasElement> {
   await fontsReady(`${song.title}${labels.to ?? ''}${line ?? ''}`, labels.lang);
   const canvas = document.createElement('canvas');
@@ -537,8 +548,8 @@ export async function drawVideoFrame(
   const season = seasonOfOccasion(song.dedication?.occasion);
   if (season) await drawHolidayTrim(ctx, season, 'video', { x: 0, y: 0, w: VIDEO_WIDTH, h: VIDEO_HEIGHT });
 
-  const logo = await loadImage('/brand/yuha-logo-reverse.svg');
-  if (logo) ctx.drawImage(logo, 40, 44, 99, 30);
+  if (ending) return drawVideoEnding(canvas, labels);
+  await drawVideoWatermark(ctx);
 
   const left = 56;
   const width = VIDEO_WIDTH - left * 2;
@@ -573,6 +584,52 @@ export async function drawVideoFrame(
 }
 
 /**
+ * Closing artwork only: the last picture in, a full-size card
+ * out. Duration, audio continuation and the 0.3s fade belong to the encoder.
+ * The legacy photo export still holds this inside its existing two-second
+ * ending until the versioned server contract appends it after the excerpt.
+ */
+async function drawVideoEnding(source: HTMLCanvasElement, labels: ShareLabels): Promise<HTMLCanvasElement> {
+  await fontsReady('yuha.studio', labels.lang);
+  const canvas = document.createElement('canvas');
+  canvas.width = VIDEO_WIDTH;
+  canvas.height = VIDEO_HEIGHT;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+  // Canvas filters are not available on every target browser. Probe the
+  // pixels, not merely a property that may exist while doing nothing.
+  const probe = document.createElement('canvas'); probe.width = 5; probe.height = 3;
+  const test = probe.getContext('2d')!;
+  test.filter = 'blur(1px)'; test.fillRect(2, 1, 1, 1);
+  if (test.getImageData(1, 1, 1, 1).data[3]! > 0) {
+    ctx.save();
+    // Overscan keeps the blur from exposing transparent edges. The encoder's
+    // exact boxblur remains a separate integration, not this canvas filter.
+    ctx.filter = 'blur(24px)';
+    ctx.drawImage(source, -48, -48, VIDEO_WIDTH + 96, VIDEO_HEIGHT + 96);
+    ctx.restore();
+  } else {
+    // Down/up-sampling is a soft-focus fallback, not a Gaussian/boxblur claim.
+    const small = document.createElement('canvas'); small.width = 15; small.height = 27;
+    small.getContext('2d')!.drawImage(source, 0, 0, small.width, small.height);
+    ctx.drawImage(small, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+  const logo = await loadImage('/brand/yuha-logo-reverse.svg');
+  if (logo) {
+    const height = 300 * logo.naturalHeight / logo.naturalWidth;
+    ctx.drawImage(logo, (VIDEO_WIDTH - 300) / 2, (VIDEO_HEIGHT - height) / 2 - 40, 300, height);
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.font = `400 28px ${fontFamily(labels.lang)}`;
+  ctx.fillText('yuha.studio', VIDEO_WIDTH / 2, VIDEO_HEIGHT / 2 + 62);
+  return canvas;
+}
+
+/**
  * One frame of the photo video (docs/PHOTO_MV_SPEC.md): the photo filling the
  * frame, cropped to the middle, darkened toward the foot so white type holds
  * on any picture; the song's title and the line being sung below, the
@@ -598,6 +655,7 @@ export async function drawPhotoFrame(
   const w = photo.width * scale;
   const h = photo.height * scale;
   ctx.drawImage(photo, (VIDEO_WIDTH - w) / 2, (VIDEO_HEIGHT - h) / 2, w, h);
+  if (ending) return drawVideoEnding(canvas, labels);
 
   const top = ctx.createLinearGradient(0, 0, 0, 180);
   top.addColorStop(0, 'rgba(0,0,0,0.38)');
@@ -611,26 +669,12 @@ export async function drawPhotoFrame(
   ctx.fillStyle = foot;
   ctx.fillRect(0, VIDEO_HEIGHT * 0.5, VIDEO_WIDTH, VIDEO_HEIGHT * 0.5);
 
-  const logo = await loadImage('/brand/yuha-logo-reverse.svg');
-  if (ending) {
-    /*
-     * The closing frame: the photo dimmed so the white logo holds on any
-     * picture (the end frame itself is only a faint border and grain, and
-     * says so), Codex's frame over it, the logo in the middle.
-     */
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
-    const border = await loadImage('/photo/photo-mv-end.png');
-    if (border) ctx.drawImage(border, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
-    if (logo) ctx.drawImage(logo, (VIDEO_WIDTH - 264) / 2, (VIDEO_HEIGHT - 80) / 2 - 40, 264, 80);
-  } else if (logo) {
-    ctx.drawImage(logo, 40, 44, 99, 30);
-  }
+  await drawVideoWatermark(ctx);
 
   const left = 56;
   const width = VIDEO_WIDTH - left * 2;
   ctx.textBaseline = 'alphabetic';
-  if (line && !ending) {
+  if (line) {
     ctx.font = `700 40px ${family}`;
     ctx.fillStyle = '#ffffff';
     const lines = wrapText(ctx, line, width, 2);
