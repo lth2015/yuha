@@ -406,7 +406,8 @@ async function openSceneMv(page, state) {
   await page.route('**/v1/scene-mvs/ui-scene-*', (route) => route.fulfill({ json: fixture }));
   await page.reload({ waitUntil: 'networkidle' });
   await openPhotoVideo(page);
-  await page.locator('.scene-mv-entry > summary').click();
+  // Open by default where it is offered (#211); click only if it is still folded.
+  if (!(await page.locator('.scene-mv-entry').evaluate((d) => d.open))) await page.locator('.scene-mv-entry > summary').click();
   await page.waitForSelector('.scene-mv', { timeout: 10_000 });
   if (state === 'setup') await page.waitForSelector('.scene-mv__styles img');
   else await page.waitForSelector(state === 'draft' ? '.scene-mv__shots' : state === 'progress' ? '.scene-mv__progress' : state === 'ready' ? '.scene-mv__result' : '.scene-mv [role="status"]');
