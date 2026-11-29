@@ -8,7 +8,7 @@ import { ErrorNotice } from '../components/common';
 import { formatJst } from '../lib/session';
 import { SongCard } from '../components/SongCard';
 import { LocalVideos } from '../components/LocalVideos';
-
+import './Library.css';
 
 type Filter = 'all' | 'processing' | 'deliverable' | 'suspended';
 
@@ -159,105 +159,108 @@ export default function Library() {
       {/* Videos made on this device: the server keeps none (lib/local-videos.ts). */}
       <LocalVideos />
 
-
-      <div className="library-controls">
-        <div className="chips" role="group" aria-label={t('lib.filter')}>
-          {filters.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              className={`chip chip--btn${filter === f.value ? ' is-on' : ''}`}
-              aria-pressed={filter === f.value}
-              onClick={() => setFilter(f.value)}
-            >
-              {t(f.key)}
-            </button>
-          ))}
-        </div>
-        <div className="library-search">
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t('lib.search')}
-            aria-label={t('lib.search')}
-          />
-        </div>
-      </div>
-
-      <ErrorNotice error={error} onRetry={() => setAttempt((n) => n + 1)} />
-
-      {/*
-        Skeletons mean "loading", so a failure must not keep showing them.
-        `setSongs(null)` runs before every load, so a failed load left four
-        shimmering placeholders under the red banner — forever, since the
-        banner had no retry either.
-      */}
-      {songs === null && error ? null : songs === null ? (
-        <div className="grid grid--songs" aria-hidden="true">
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="skeleton skeleton--card" />
-          ))}
-        </div>
-      ) : songs.length === 0 && (q.trim() || filter !== 'all') ? (
-        /* Nothing matched — not "you have no songs". The first-run state used
-           to answer every empty search, telling someone with 25 songs to make
-           their first. */
-        <div className="empty">
-          <h2>{t('lib.noMatch')}</h2>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setQ('');
-              setFilter('all');
-            }}
-          >
-            {t('lib.showAll')}
-          </button>
-        </div>
-      ) : songs.length === 0 ? (
-        <div className="empty">
-          <h2>{t('lib.empty')}</h2>
-          <p>{t('lib.emptySub')}</p>
-          <Link className="btn btn--primary" to="/create">
-            {t('lib.create')}
-          </Link>
-        </div>
-      ) : (
-        <>
-          {pickingVideo && <p className="panel lib__pick-note" role="status">{t('lib.pickVideo')}</p>}
-          <div className="masonry">
-            {songs.map((song, i) => (
-              <SongCard
-                key={song.trackId}
-                openWith={pickingVideo ? '?video=1' : ''}
-                song={song}
-                queue={songs}
-                index={i}
-                disambiguator={
-                  repeatedTitles.has(song.title)
-                    ? t('card.madeOn', { date: formatJst(song.createdAt, true) })
-                    : undefined
-                }
-                onRemove={(id) => setSongs((prev) => prev?.filter((s) => s.trackId !== id) ?? null)}
-                onVisibilityChange={(id, visibility) =>
-                  setSongs(
-                    (prev) => prev?.map((s) => (s.trackId === id ? { ...s, visibility } : s)) ?? null,
-                  )
-                }
-              />
+      <section className="library-songs" aria-labelledby="library-songs-title">
+        <h2 id="library-songs-title">{t('lib.songs')}</h2>
+        <div className="library-controls">
+          <div className="chips" role="group" aria-label={t('lib.filter')}>
+            {filters.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                className={`chip chip--btn${filter === f.value ? ' is-on' : ''}`}
+                aria-pressed={filter === f.value}
+                onClick={() => setFilter(f.value)}
+              >
+                {t(f.key)}
+              </button>
             ))}
           </div>
-          {cursor && (
-            <div className="load-more">
-              <button type="button" className="btn" onClick={loadMore} disabled={loadingMore}>
-                {loadingMore ? t('lib.loading') : t('lib.loadMore')}
-              </button>
+          <div className="library-search">
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t('lib.search')}
+              aria-label={t('lib.search')}
+            />
+          </div>
+        </div>
+
+        <ErrorNotice error={error} onRetry={() => setAttempt((n) => n + 1)} />
+
+        {/*
+          Skeletons mean "loading", so a failure must not keep showing them.
+          `setSongs(null)` runs before every load, so a failed load left four
+          shimmering placeholders under the red banner — forever, since the
+          banner had no retry either.
+        */}
+        {songs === null && error ? null : songs === null ? (
+          <div className="grid grid--songs" aria-hidden="true">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="skeleton skeleton--card" />
+            ))}
+          </div>
+        ) : songs.length === 0 && (q.trim() || filter !== 'all') ? (
+          /* Nothing matched — not "you have no songs". The first-run state used
+             to answer every empty search, telling someone with 25 songs to make
+             their first. */
+          <div className="empty">
+            <h2>{t('lib.noMatch')}</h2>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setQ('');
+                setFilter('all');
+              }}
+            >
+              {t('lib.showAll')}
+            </button>
+          </div>
+        ) : songs.length === 0 ? (
+          <div className="empty">
+            <h2>{t('lib.empty')}</h2>
+            <p>{t('lib.emptySub')}</p>
+            <Link className="btn btn--primary" to="/create">
+              {t('lib.create')}
+            </Link>
+          </div>
+        ) : (
+          <>
+            {pickingVideo && <p className="panel lib__pick-note" role="status">{t('lib.pickVideo')}</p>}
+            <div className="masonry">
+              {songs.map((song, i) => (
+                <SongCard
+                  key={song.trackId}
+                  openWith={pickingVideo ? '?video=1' : ''}
+                  song={song}
+                  queue={songs}
+                  index={i}
+                  disambiguator={
+                    repeatedTitles.has(song.title)
+                      ? t('card.madeOn', { date: formatJst(song.createdAt, true) })
+                      : undefined
+                  }
+                  onRemove={(id) => setSongs((prev) => prev?.filter((s) => s.trackId !== id) ?? null)}
+                  onVisibilityChange={(id, visibility) =>
+                    setSongs(
+                      (prev) => prev?.map((s) => (s.trackId === id ? { ...s, visibility } : s)) ?? null,
+                    )
+                  }
+                />
+              ))}
             </div>
-          )}
-        </>
-      )}
+            {cursor && (
+              <div className="load-more">
+                <button type="button" className="btn" onClick={loadMore} disabled={loadingMore}>
+                  {loadingMore ? t('lib.loading') : t('lib.loadMore')}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
+      </section>
 
       {/* After the songs: a record to look things up in, not the first thing on the page. */}
       <UnfinishedGenerations />

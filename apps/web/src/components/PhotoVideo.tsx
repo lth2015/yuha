@@ -9,6 +9,7 @@ import { resolveLyricTimings, timedLinesFor } from '../lib/lyrics';
 import { drawPhotoFrame, frameJpeg, loadPhoto, planPhotoClip, type ShareLabels, type ShareSong } from '../lib/share-art';
 import { ErrorNotice } from './common';
 import { posterOf, saveLocalVideo, setLocalPoster, type SaveOutcome } from '../lib/local-videos';
+import './PhotoVideo.css';
 
 /**
  * The song as a video, in one place (product decision 2026-11-25: the share
@@ -74,6 +75,7 @@ export function PhotoVideo({
   // The AI scene MV, where it is offered, leads and is open: no photo needed (product owner, 2026-11-29).
   const [sceneOpen, setSceneOpen] = useState(() => !!sceneMv);
   const [sceneVisited, setSceneVisited] = useState(() => !!sceneMv);
+  const [localOpen, setLocalOpen] = useState(!sceneMv);
   // The runtime can arrive after the first render: open it then, unless the person already chose.
   const sceneTouched = useRef(false);
   const offered = !!sceneMv;
@@ -82,7 +84,7 @@ export function PhotoVideo({
   }, [offered]);
   const sectionRef = useRef<HTMLElement>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
-  useEffect(() => { if (!open) previewRef.current?.pause(); }, [open]);
+  useEffect(() => { if (!open || !localOpen) previewRef.current?.pause(); }, [open, localOpen]);
   useEffect(() => {
     if (startOpen) sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [startOpen]);
@@ -133,8 +135,8 @@ export function PhotoVideo({
 
   // The finished video, with Download and Share, brought into view when it arrives.
   useEffect(() => {
-    if (result.state === 'ready') resultRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [result.state]);
+    if (result.state === 'ready' && open && localOpen) resultRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [result.state, open, localOpen]);
 
   // A finished video's object URL is released when it is replaced or the panel goes.
   useEffect(() => () => {
@@ -256,7 +258,7 @@ export function PhotoVideo({
   const closed = (
       <section className="photo-video photo-video--closed" aria-labelledby="photo-video-closed-title">
         <h2 id="photo-video-closed-title">{t('video.title')}</h2>
-        <p className="photo-video__lead">{t(photosEnabled ? 'video.lead' : 'video.leadCover')}</p>
+        <p className="photo-video__lead">{t(sceneMv ? (photosEnabled ? 'video.choose.leadPhotos' : 'video.choose.lead') : (photosEnabled ? 'video.lead' : 'video.leadCover'))}</p>
         <button type="button" className="btn btn--primary btn--sm photo-video__open" onClick={() => setOpen(true)}>
           {t('video.open')}
         </button>
@@ -278,11 +280,13 @@ export function PhotoVideo({
       </div>
 
       {sceneMv && <details className="scene-mv-entry" open={sceneOpen} onToggle={(e) => { const now = e.currentTarget.open; if (now !== sceneOpen) sceneTouched.current = true; setSceneOpen(now); if (now) setSceneVisited(true); }}>
-        <summary>{t('sceneMv.title')}</summary>
+        <summary><strong>{t('sceneMv.title')}</strong><span className="small muted">{t('sceneMv.entry.lead')}</span></summary>
         <div hidden={!sceneOpen}>{sceneVisited && sceneMv(open && sceneOpen)}</div>
       </details>}
-      {sceneMv && <h3 className="photo-video__others">{t('video.otherWays')}</h3>}
 
+      <details className="photo-video__local" open={localOpen} onToggle={(e) => setLocalOpen(e.currentTarget.open)}>
+        <summary><strong>{t(photosEnabled ? 'video.local.title' : 'video.cover.title')}</strong><span className="small muted">{t(photosEnabled ? 'video.local.lead' : 'video.cover.lead')}</span></summary>
+        <div className="photo-video__local-body" hidden={!localOpen}>
       <div className="photo-video__length" role="group" aria-label={t('video.length')}>
         <span className="small muted">{t('video.length')}</span>
         {lengths.map((n) => (
@@ -484,6 +488,8 @@ export function PhotoVideo({
           )}
         </div>
       )}
+        </div>
+      </details>
     </section>
     </div>
     </>

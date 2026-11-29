@@ -1,0 +1,13 @@
+.photo-video .scene-mv-entry,
+.photo-video .photo-video__local { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface-soft); min-width: 0; }
+.photo-video .scene-mv-entry > summary,
+.photo-video .photo-video__local > summary { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 6px var(--s2); cursor: pointer; min-height: 44px; list-style: none; color: var(--ink); }
+.photo-video .scene-mv-entry > summary::-webkit-details-marker,
+.photo-video .photo-video__local > summary::-webkit-details-marker { display: none; }
+.photo-video .scene-mv-entry > summary::before,
+.photo-video .photo-video__local > summary::before { content: '+'; font-size: var(--t-title); color: var(--link); grid-row: 1 / 3; }
+.photo-video .scene-mv-entry[open] > summary::before,
+.photo-video .photo-video__local[open] > summary::before { content: '−'; }
+.photo-video .scene-mv-entry > summary .small,
+.photo-video .photo-video__local > summary .small { grid-column: 2; font-weight: 400; line-height: 1.6; }
+.photo-video__local-body:not([hidden]) { display: grid; gap: var(--s4); padding-top: var(--s4); }

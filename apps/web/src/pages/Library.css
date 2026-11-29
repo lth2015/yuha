@@ -1,0 +1,26 @@
+.library-songs { display: grid; gap: var(--s4); padding-top: var(--s6); border-top: 1px solid var(--line-strong); min-width: 0; }
+.library-songs > h2 { margin: 0; font-size: var(--t-title); font-weight: 600; }
+.library-songs .library-controls { gap: var(--s3); margin-bottom: 0; }
+.library-songs .chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface-soft);
+  border-radius: var(--r-control);
+}
+.library-songs .chip--btn {
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--t-caption);
+  text-align: center;
+}
+.library-songs .chip--btn.is-on { background: var(--surface-solid); color: var(--ink); box-shadow: var(--shadow-raised); }
+.library-songs .library-search { min-width: min(100%, 240px); max-width: none; }
+.library-songs .library-search input { min-width: 0; }
