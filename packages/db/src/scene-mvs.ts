@@ -49,6 +49,8 @@ export interface SceneMvRow {
   status: SceneMvStatus;
   style: string;
   description: string | null;
+  /** Migration 0046: the 1.5 s YUHA closing card after the span (on unless the owner turned it off). */
+  end_card: number;
   clip_start: number;
   clip_end: number;
   timings_sha: string | null;
@@ -190,14 +192,16 @@ export async function createSceneMvDraft(p: {
   clipEnd: number;
   timingsSha: string | null;
   shots: string[];
+  /** Default on (docs/VIDEO_BRAND_FRAME.md). */
+  endCard?: boolean;
 }): Promise<string> {
   if (!p.shots.length || p.shots.length > 12) throw new Error('a scene MV has 1–12 shots');
   const id = randomUUID();
   await withTx(async (tx) => {
     await execute(
-      `INSERT INTO scene_mvs (id, owner_id, track_id, style, description, clip_start, clip_end, timings_sha)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, p.ownerId, p.trackId, p.style, p.description, p.clipStart, p.clipEnd, p.timingsSha],
+      `INSERT INTO scene_mvs (id, owner_id, track_id, style, description, end_card, clip_start, clip_end, timings_sha)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, p.ownerId, p.trackId, p.style, p.description, p.endCard === false ? 0 : 1, p.clipStart, p.clipEnd, p.timingsSha],
       tx,
     );
     for (const [idx, prompt] of p.shots.entries()) {
@@ -208,12 +212,12 @@ export async function createSceneMvDraft(p: {
 }
 
 function parseMv(row: SceneMvRow): SceneMvRow {
-  return { ...row, clip_start: Number(row.clip_start), clip_end: Number(row.clip_end) };
+  return { ...row, end_card: Number(row.end_card ?? 1), clip_start: Number(row.clip_start), clip_end: Number(row.clip_end) };
 }
 
 export async function getSceneMv(id: string): Promise<(SceneMvRow & { shots: SceneMvShotRow[] }) | null> {
   const row = await queryOne<SceneMvRow>(
-    `SELECT id, owner_id, track_id, status, style, description, clip_start, clip_end, timings_sha, output_key, failure,
+    `SELECT id, owner_id, track_id, status, style, description, end_card, clip_start, clip_end, timings_sha, output_key, failure,
             created_at, queued_at, finished_at, expires_at FROM scene_mvs WHERE id = ?`,
     [id],
   );
@@ -544,7 +548,7 @@ export async function forgetShotClips(sceneMvId: string, shotId: string): Promis
 /** A song's scene MVs, newest first. */
 export async function listSceneMvsForTrack(trackId: string): Promise<SceneMvRow[]> {
   const rows = await query<SceneMvRow>(
-    `SELECT id, owner_id, track_id, status, style, description, clip_start, clip_end, timings_sha, output_key, failure,
+    `SELECT id, owner_id, track_id, status, style, description, end_card, clip_start, clip_end, timings_sha, output_key, failure,
             created_at, queued_at, finished_at, expires_at FROM scene_mvs WHERE track_id = ? ORDER BY created_at DESC, id DESC LIMIT 20`,
     [trackId],
   );

@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { LyricTimings } from '@yuha/contracts';
 import { advanceSceneMv, db, forgetShotClips, getMasterAsset, getSceneMv, getTrack, queryOne } from '@yuha/db';
 import type { StorageAdapter } from '@yuha/providers';
@@ -36,6 +37,21 @@ const HEIGHT = 1280;
 const FPS = 24;
 const TIMEOUT_MS = 5 * 60_000;
 const FONT = 'Noto Sans CJK SC';
+
+/**
+ * The brand frame (docs/VIDEO_BRAND_FRAME.md; product owner, 2026-11-29):
+ * present, never in the way. No opening card — the first second is the
+ * song. The title sits low-left for the first two seconds and fades; a small
+ * white mark stays top-left at 55% (clear of the platforms' side buttons and
+ * caption area, and of the lyrics); and, unless the owner turned it off, a
+ * 1.5-second closing card follows the chosen span: the last frame blurred
+ * and dimmed, the mark and yuha.studio, the song carrying on and fading.
+ */
+const END_CARD_SECONDS = 1.5;
+const TITLE_SECONDS = 2;
+const MARK_OPACITY = 0.55;
+const MARK_AT = { x: 32, y: 44 };
+const asset = (name: string) => fileURLToPath(new URL(`../assets/brand/${name}`, import.meta.url));
 
 /** Composes the oldest MV waiting to be, if this worker can take the turn. Returns its id, or null. */
 export async function composeNextSceneMv(d: ComposeDeps): Promise<string | null> {
@@ -75,14 +91,22 @@ async function composeOne(d: ComposeDeps, id: string): Promise<void> {
     await writeFile(join(dir, 'song'), await d.storage.get('delivery', master.storage_key));
     const timings = track.vocal_mode !== 'instrumental' ? (track.lyric_timings as LyricTimings | null) : null;
     const trusted = subtitleLines(timings);
-    const subs = trusted.length ? buildAss(trusted, mv.clip_start, mv.clip_end) : null;
-    if (subs && subs.includes('Dialogue:')) await writeFile(join(dir, 'subs.ass'), subs);
-    const withSubs = !!subs && subs.includes('Dialogue:');
+    const endCard = mv.end_card !== 0;
+    const total = span + (endCard ? END_CARD_SECONDS : 0);
+    const ass = buildAss(trusted, mv.clip_start, mv.clip_end, { title: track.title, endCardAt: endCard ? span : null });
+    await writeFile(join(dir, 'subs.ass'), ass);
+    const withSubs = trusted.some((l) => l.end > mv.clip_start && l.start < mv.clip_end && l.text.trim());
 
     const seg = span / shots.length;
     const args = ['-hide_banner', '-loglevel', 'error', '-y'];
     for (const s of shots) args.push('-i', `shot-${s.idx}.mp4`);
-    args.push('-ss', String(mv.clip_start), '-t', String(span), '-i', 'song');
+    const audioIn = shots.length;
+    // The song past the span too, when the closing card plays over it.
+    args.push('-ss', String(mv.clip_start), '-t', total.toFixed(3), '-i', 'song');
+    const markIn = audioIn + 1;
+    args.push('-loop', '1', '-t', total.toFixed(3), '-i', asset('watermark.png'));
+    const endIn = markIn + 1;
+    if (endCard) args.push('-loop', '1', '-t', total.toFixed(3), '-i', asset('endcard-logo.png'));
     const filters: string[] = [];
     shots.forEach((_, i) => {
       // Held a little past its end if the service drew it short, then cut on the beat.
@@ -92,21 +116,34 @@ async function composeOne(d: ComposeDeps, id: string): Promise<void> {
       );
     });
     filters.push(`${shots.map((_, i) => `[v${i}]`).join('')}concat=n=${shots.length}:v=1:a=0[vc]`);
-    filters.push(withSubs ? `[vc]subtitles=filename=subs.ass[vout]` : `[vc]null[vout]`);
-    const fadeOut = Math.max(0, span - 1);
-    filters.push(`[${shots.length}:a]afade=t=in:d=0.3,afade=t=out:st=${fadeOut.toFixed(3)}:d=1[aout]`);
+    const at = span.toFixed(3);
+    // The closing card: the last frame held, blurred and dimmed under the mark.
+    filters.push(endCard
+      ? `[vc]tpad=stop_mode=clone:stop_duration=${END_CARD_SECONDS},boxblur=24:2:enable='gte(t,${at})',eq=brightness=-0.3:enable='gte(t,${at})'[vb]`
+      : `[vc]null[vb]`);
+    filters.push(`[${markIn}:v]format=rgba,colorchannelmixer=aa=${MARK_OPACITY}[mark]`);
+    filters.push(`[vb][mark]overlay=${MARK_AT.x}:${MARK_AT.y}:shortest=1:enable='lt(t,${at})'[vm]`);
+    if (endCard) {
+      filters.push(`[${endIn}:v]format=rgba,fade=t=in:st=${at}:d=0.3:alpha=1[logo]`);
+      filters.push(`[vm][logo]overlay=(W-w)/2:(H-h)/2-40:shortest=1:enable='gte(t,${at})'[vl]`);
+    } else filters.push(`[vm]null[vl]`);
+    filters.push(`[vl]subtitles=filename=subs.ass[vout]`);
+    // With a closing card the song fades across it; without, over the span's last second.
+    filters.push(endCard
+      ? `[${audioIn}:a]afade=t=in:d=0.3,afade=t=out:st=${at}:d=${END_CARD_SECONDS},apad[aout]`
+      : `[${audioIn}:a]afade=t=in:d=0.3,afade=t=out:st=${Math.max(0, span - 1).toFixed(3)}:d=1,apad[aout]`);
     args.push(
       '-filter_complex', filters.join(';'),
       '-map', '[vout]', '-map', '[aout]',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-b:a', '160k', '-t', span.toFixed(3), '-movflags', '+faststart', 'mv.mp4',
+      '-c:a', 'aac', '-b:a', '160k', '-t', total.toFixed(3), '-movflags', '+faststart', 'mv.mp4',
     );
     await ffmpeg(d.ffmpegPath ?? 'ffmpeg', args, dir);
     const key = `scene-mv/${mv.owner_id}/${id}/mv.mp4`;
     await d.storage.put({ zone: 'delivery', key, body: await readFile(join(dir, 'mv.mp4')), contentType: 'video/mp4' });
     const ok = await advanceSceneMv(id, 'composing', 'ready', { outputKey: key, expiresAt: new Date(Date.now() + KEEP_DAYS * 86_400_000) });
     if (!ok) await d.storage.remove('delivery', key).catch(() => undefined); // cancelled or deleted meanwhile
-    d.log('info', 'scene mv composed', { sceneMvId: id, seconds: span, subtitles: withSubs });
+    d.log('info', 'scene mv composed', { sceneMvId: id, seconds: total, subtitles: withSubs, endCard });
   } catch (err) {
     await advanceSceneMv(id, 'composing', 'failed', { failure: 'compose_failed' });
     // Only how ffmpeg ended, not what it printed: libass can echo a subtitle line, which is a lyric.
@@ -172,13 +209,22 @@ export function subtitleLines(timings: LyricTimings | null | undefined): LyricTi
   return trustedTimeline(timings)?.lines ?? [];
 }
 
-export function buildAss(lines: LyricTimings['lines'], start: number, end: number): string {
+export function buildAss(
+  lines: LyricTimings['lines'],
+  start: number,
+  end: number,
+  brand: { title?: string | null; endCardAt?: number | null } = {},
+): string {
+  const plain = (t: string) => t.replace(/\\/g, '＼').replace(/\{/g, '｛').replace(/\}/g, '｝').replace(/\s*\n\s*/g, ' ').trim();
   const events = lines
     .filter((l) => l.end > start && l.start < end && l.text.trim())
-    .map((l) => {
-      const text = l.text.replace(/\\/g, '＼').replace(/\{/g, '｛').replace(/\}/g, '｝').replace(/\s*\n\s*/g, ' ').trim();
-      return `Dialogue: 0,${clock(Math.max(0, l.start - start))},${clock(Math.min(end, l.end) - start)},Default,,0,0,0,,${text}`;
-    });
+    .map((l) => `Dialogue: 0,${clock(Math.max(0, l.start - start))},${clock(Math.min(end, l.end) - start)},Default,,0,0,0,,${plain(l.text)}`);
+  const title = brand.title ? plain(brand.title).slice(0, 60) : '';
+  if (title) events.push(`Dialogue: 1,${clock(0)},${clock(Math.min(TITLE_SECONDS, end - start))},Title,,0,0,0,,{\\fad(250,400)}${title}`);
+  if (brand.endCardAt != null) {
+    const from = brand.endCardAt + 0.2;
+    events.push(`Dialogue: 1,${clock(from)},${clock(brand.endCardAt + END_CARD_SECONDS)},Site,,0,0,0,,{\\an5\\pos(${WIDTH / 2},${HEIGHT / 2 + 40})\\fad(300,0)}yuha.studio`);
+  }
   return [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -189,6 +235,10 @@ export function buildAss(lines: LyricTimings['lines'], start: number, end: numbe
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     `Style: Default,${FONT},44,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,1,2,60,60,180,1`,
+    // The title, low-left above the lyrics, for the first two seconds.
+    `Style: Title,${FONT},32,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,2,1,1,48,48,268,1`,
+    // yuha.studio under the mark on the closing card, softer than the mark itself.
+    `Style: Site,${FONT},28,&H33FFFFFF,&H33FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,1,0,1,0,0,5,0,0,0,1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',

@@ -31,6 +31,7 @@ export default async function sceneMvRoutes(app: FastifyInstance, opts: { ctx: A
     clipEnd: z.number().positive().optional(),
     style: z.enum(SCENE_MV_STYLES),
     description: z.string().max(300).nullable().optional(),
+    endCard: z.boolean().optional(),
   });
   const shotsBody = z.object({ shots: z.array(z.string().trim().min(1).max(300)).min(1).max(2) });
   const guard = async (req: { user?: { role?: string } | null }) => assertSceneMvAllowed(ctx, req.user?.role);

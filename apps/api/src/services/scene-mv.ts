@@ -91,6 +91,8 @@ export interface SceneMvView {
   othersInProgress: number;
   /** 8 or 15. */
   seconds: number;
+  /** The 1.5 s YUHA closing card after the span (docs/VIDEO_BRAND_FRAME.md); on unless turned off. */
+  endCard: boolean;
   /** What it costs this viewer when it is ready, in song credits (0 for a staff test). */
   priceUnits: number;
   /** The owner's credit for it: none until started; held while it is made; spent once ready; returned when it failed or was cancelled. */
@@ -116,7 +118,7 @@ export async function draftSceneMv(
   ctx: AppContext,
   ownerId: string,
   trackId: string,
-  body: { start?: number; seconds?: number; clipStart?: number; clipEnd?: number; style: SceneMvStyle; description?: string | null },
+  body: { start?: number; seconds?: number; clipStart?: number; clipEnd?: number; style: SceneMvStyle; description?: string | null; endCard?: boolean },
   role?: string,
 ): Promise<SceneMvView> {
   const track = await getTrack(trackId);
@@ -137,6 +139,7 @@ export async function draftSceneMv(
     clipEnd: start + seconds,
     timingsSha: null,
     shots: buildStoryboard(body.style, description, SCENE_MV_LENGTHS[seconds]),
+    endCard: body.endCard !== false,
   });
   return (await viewSceneMv(id, ownerId, role))!;
 }
@@ -166,6 +169,7 @@ export async function viewSceneMv(id: string, ownerId: string, role?: string): P
     total: mv.shots.length,
     othersInProgress: Number(others[0]?.n ?? 0),
     seconds: Math.round(mv.clip_end - mv.clip_start),
+    endCard: mv.end_card !== 0,
     priceUnits: sceneMvPriceFor(role),
     credit: credit.get(id) ?? 'none',
     failure: mv.failure,
