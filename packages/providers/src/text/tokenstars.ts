@@ -1,5 +1,6 @@
 import { musicIntent, type MusicIntent } from '@yuha/contracts';
 import { LINE_REWRITE_SYSTEM, LYRIC_CRAFT, angleDirection, parseLineAlternatives } from './lyric-craft.js';
+import { STORYBOARD_SYSTEM, parseStoryboard, storyboardMessage, type StoryboardRequest, type StoryboardResult } from './storyboard.js';
 import type { IntentRequest, IntentResult, LineRewriteRequest, LineRewriteResult, LyricsRequest, LyricsResult, ReviseRequest, ReviseResult, TextProvider, TextUsage } from './types.js';
 
 /**
@@ -379,6 +380,31 @@ export class TokenStarsTextProvider implements TextProvider {
     const lines = parseLineAlternatives(TokenStarsTextProvider.content(res.json) ?? '', original);
     if (!lines.length) return { status: 'failed', reason: 'line_empty', requestId, usage };
     return { status: 'ok', lines, requestId, usage };
+  }
+
+  /** The AI scene MV's storyboard (text/storyboard.ts): one JSON reply, or a failure the API turns into its template. */
+  async writeStoryboard(req: StoryboardRequest): Promise<StoryboardResult> {
+    const empty: TextUsage = { costMinor: this.cfg.estimatedCostMinorPerRequest, costIsEstimate: true };
+    let res;
+    try {
+      res = await this.call(
+        [
+          { role: 'system', content: STORYBOARD_SYSTEM.join('\n') },
+          { role: 'user', content: storyboardMessage(req) },
+        ],
+        { responseFormat: true, maxTokens: 700, temperature: 0.8 },
+      );
+    } catch (err) {
+      return { status: 'failed', reason: (err as Error).message, requestId: null, usage: empty };
+    }
+    const usage = this.usage(res.json);
+    const requestId = res.requestId;
+    if (!res.ok) return { status: 'failed', reason: `tokenstars_${res.status}`, requestId, usage };
+    const finish = TokenStarsTextProvider.finishReason(res.json);
+    if (finish === 'content_filter') return { status: 'refused', reason: 'content_filter', requestId, usage };
+    const plan = parseStoryboard(TokenStarsTextProvider.content(res.json) ?? '', req.shots);
+    if (!plan) return { status: 'failed', reason: finish === 'length' ? 'storyboard_truncated' : 'storyboard_shape', requestId, usage };
+    return { status: 'ok', plan, requestId, usage };
   }
 
   /** `finish_reason` is in the documented response body and was never read. */

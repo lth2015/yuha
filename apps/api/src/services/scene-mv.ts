@@ -16,37 +16,15 @@ import {
 import { checkPrompt, shotSecondsFor } from '@yuha/providers';
 import type { AppContext } from '../context.js';
 import { discardAtService } from './scene-mv-cleanup.js';
+import { writeStoryboard, type SceneMvLook } from './scene-storyboard.js';
 
 /**
  * The AI scene MV, for the song's owner (docs/AI_SCENE_MV_SPEC.md; the page
  * is docs/agents/CODEX_SCENE_MV_UI.md). The records' own rules live in
  * packages/db/src/scene-mvs.ts; this decides who may, and what is shown.
  */
-export const SCENE_MV_STYLES = ['neon_rain', 'seaside_sunset', 'soft_watercolor'] as const;
-export type SceneMvStyle = (typeof SCENE_MV_STYLES)[number];
-
-/** Four beats per style, in English because the video models follow it best. The owner can rewrite any of them. */
-const BEATS: Record<SceneMvStyle, string[]> = {
-  neon_rain: [
-    'a rain-soaked city street at night, neon signs reflecting on wet asphalt, slow dolly forward',
-    'close-up of raindrops running down a window, blurred neon lights behind',
-    'an elevated train passing at night, light streaks, gentle camera pan',
-    'the city skyline at dawn after the rain, soft pale light',
-  ],
-  seaside_sunset: [
-    'a quiet beach at golden hour, gentle waves, slow pan along the shore',
-    'sunlight glittering on the sea surface, close-up, calm',
-    'a path through dunes and tall grass swaying in the wind',
-    'the sun touching the horizon, warm orange sky, slow push in',
-  ],
-  soft_watercolor: [
-    'a soft watercolour illustration of a small town street in spring, petals drifting',
-    'a watercolour window with a cat asleep in the sun, gentle light',
-    'a watercolour river under a footbridge, slow drifting camera',
-    'a watercolour night sky over rooftops, stars appearing one by one',
-  ],
-};
-const TAIL = 'cinematic, vertical composition, no text, no people in close-up';
+export { SCENE_MV_LOOKS as SCENE_MV_STYLES } from './scene-storyboard.js';
+export type SceneMvStyle = SceneMvLook;
 
 /**
  * The two lengths on offer (docs/AI_VIDEO_LITE_PLAN.md §1): 8 seconds from one
@@ -60,10 +38,6 @@ type SceneMvLength = keyof typeof SCENE_MV_LENGTHS;
 const SCENE_MV_PRICE_UNITS = 1;
 const isStaff = (role: string | undefined) => role === 'admin' || role === 'support';
 const sceneMvPriceFor = (role: string | undefined): number => (isStaff(role) ? 0 : SCENE_MV_PRICE_UNITS);
-
-function buildStoryboard(style: SceneMvStyle, description: string | null, shots: number): string[] {
-  return BEATS[style].slice(0, shots).map((beat) => [description?.trim(), beat, TAIL].filter(Boolean).join('. '));
-}
 
 /** The plan a request asks for: `{ start, seconds }`, or the older `{ clipStart, clipEnd }` when it spans one of the lengths. */
 function sceneMvPlan(body: { start?: number; seconds?: number; clipStart?: number; clipEnd?: number }): { start: number; seconds: SceneMvLength } {
@@ -131,6 +105,17 @@ export async function draftSceneMv(
   if (start + seconds > songSeconds + 0.5) throw new AppError('VALIDATION_FAILED', 'the span runs past the end of the song');
   const description = body.description?.trim() || null;
   if (description) screen(description, 'description');
+  const shots = SCENE_MV_LENGTHS[seconds];
+  const board = await writeStoryboard(ctx.text, track, {
+    look: body.style,
+    description,
+    start,
+    seconds,
+    shots,
+    shotSeconds: shotSecondsFor(seconds, shots, ctx.video?.durations),
+  });
+  // Which way the draft was written, and why not by the model: no words of the song or the owner.
+  console.log(JSON.stringify({ component: 'scene_mv', event: 'storyboard', source: board.source, reason: board.reason ?? null }));
   const id = await createSceneMvDraft({
     ownerId,
     trackId,
@@ -139,7 +124,7 @@ export async function draftSceneMv(
     clipStart: start,
     clipEnd: start + seconds,
     timingsSha: null,
-    shots: buildStoryboard(body.style, description, SCENE_MV_LENGTHS[seconds]),
+    shots: board.shots,
     endCard: body.endCard !== false,
   });
   return (await viewSceneMv(id, ownerId, role))!;

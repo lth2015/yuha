@@ -1,4 +1,5 @@
 import type { MusicIntent } from '@yuha/contracts';
+import type { StoryboardRequest, StoryboardResult } from './storyboard.js';
 
 export interface TextUsage {
   promptTokens?: number;
@@ -99,4 +100,6 @@ export interface TextProvider {
   writeLyrics?(req: LyricsRequest): Promise<LyricsResult>;
   /** Three alternatives for one line. Optional, like writeLyrics. */
   rewriteLine?(req: LineRewriteRequest): Promise<LineRewriteResult>;
+  /** The AI scene MV's storyboard from the song (text/storyboard.ts). Optional; the API falls back to a template. */
+  writeStoryboard?(req: StoryboardRequest): Promise<StoryboardResult>;
 }

@@ -13,7 +13,7 @@ import {
   runningShot,
   startQueuedSceneMvs,
 } from '@yuha/db';
-import { shotSecondsFor, type StorageAdapter, type VideoProvider } from '@yuha/providers';
+import { scenePrompt, shotSecondsFor, type StorageAdapter, type VideoProvider } from '@yuha/providers';
 
 /**
  * Drawing a scene MV's shots (docs/AI_SCENE_MV_TICKETS.md, T5).
@@ -83,7 +83,8 @@ export async function sceneMvTick(d: SceneMvDeps): Promise<TickOutcome> {
       return 'waiting';
     }
     const sub = await d.video.submit({
-      prompt: shot.prompt,
+      // The look and the constraints go round what the owner confirmed (docs/AI_VIDEO_STORYBOARD.md).
+      prompt: scenePrompt(shot.style, shot.prompt),
       seconds: shotSeconds(shot.clip_start, shot.clip_end, shot.shot_count, d.video.durations),
       // The first version is vertical only (docs/AI_SCENE_MV_SPEC.md).
       orientation: 'portrait',

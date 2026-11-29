@@ -10,6 +10,7 @@ import {
   musicIntent,
 } from '@yuha/contracts';
 import { LINE_REWRITE_SYSTEM, LYRIC_CRAFT, angleDirection, parseLineAlternatives } from './lyric-craft.js';
+import { STORYBOARD_SYSTEM, parseStoryboard, storyboardMessage, type StoryboardRequest, type StoryboardResult } from './storyboard.js';
 import type { IntentRequest, IntentResult, LineRewriteRequest, LineRewriteResult, LyricsRequest, LyricsResult, ReviseRequest, ReviseResult, TextProvider, TextUsage } from './types.js';
 
 /**
@@ -256,6 +257,16 @@ export class AnthropicTextProvider implements TextProvider {
     const lines = parseLineAlternatives(reply.text, original);
     if (!lines.length) return { status: 'failed', reason: 'line_empty', requestId: reply.requestId, usage: reply.usage };
     return { status: 'ok', lines, requestId: reply.requestId, usage: reply.usage };
+  }
+
+  /** The AI scene MV's storyboard (text/storyboard.ts). */
+  async writeStoryboard(req: StoryboardRequest): Promise<StoryboardResult> {
+    const reply = await this.ask({ system: STORYBOARD_SYSTEM.join('\n'), user: storyboardMessage(req) });
+    if (reply.kind === 'refused') return { status: 'refused', reason: reply.reason, requestId: reply.requestId, usage: reply.usage };
+    if (reply.kind === 'failed') return { status: 'failed', reason: reply.code, requestId: reply.requestId, usage: reply.usage };
+    const plan = parseStoryboard(reply.text, req.shots);
+    if (!plan) return { status: 'failed', reason: 'storyboard_shape', requestId: reply.requestId, usage: reply.usage };
+    return { status: 'ok', plan, requestId: reply.requestId, usage: reply.usage };
   }
 
   async extractIntent(req: IntentRequest): Promise<IntentResult> {

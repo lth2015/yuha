@@ -12,7 +12,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { cancelSceneMv, claimNextShot, startQueuedSceneMvs, claimOutboxBatch, createSceneMvDraft, getSceneMv, queryOne, queueSceneMv, withTx } from '@yuha/db';
-import { DemoVideoProvider, type VideoProvider, UnsafeUrlError } from '@yuha/providers';
+import { DemoVideoProvider, scenePrompt, type VideoProvider, UnsafeUrlError } from '@yuha/providers';
+
+/** What the owner confirmed, as the video model receives it: the MV's look and the constraints around it. */
+const asked = (shot: string) => scenePrompt('neon_rain', shot);
 import { runJobStep } from '@yuha/worker/pipeline';
 import { sceneMvTick, shotSeconds, type TickOutcome } from '@yuha/worker/scene-mv';
 import { createHarness, resetData, teardown, type Harness, type TestUser } from './helpers/harness.js';
@@ -76,10 +79,10 @@ describe('drawing a scene MV', () => {
     const id = await queued(user, ['neon street', 'a window', 'a train', 'dawn']);
     await run(video);
     expect(video.submitted.map((r) => [r.prompt, r.seconds, r.orientation])).toEqual([
-      ['neon street', 4, 'portrait'],
-      ['a window', 4, 'portrait'],
-      ['a train', 4, 'portrait'],
-      ['dawn', 4, 'portrait'],
+      [asked('neon street'), 4, 'portrait'],
+      [asked('a window'), 4, 'portrait'],
+      [asked('a train'), 4, 'portrait'],
+      [asked('dawn'), 4, 'portrait'],
     ]);
     const mv = await getSceneMv(id);
     expect(mv?.status).toBe('composing');
@@ -99,7 +102,7 @@ describe('drawing a scene MV', () => {
     await queued(a, ['a0', 'a1', 'a2']);
     await queued(b, ['b0', 'b1', 'b2']);
     await run(video);
-    expect(video.submitted.map((r) => r.prompt)).toEqual(['a0', 'b0', 'a1', 'b1', 'a2', 'b2']);
+    expect(video.submitted.map((r) => r.prompt)).toEqual(['a0', 'b0', 'a1', 'b1', 'a2', 'b2'].map(asked));
   }, 60_000);
 
   it('tries a failed shot again on its own, once, and gives up on the MV after that', async () => {
@@ -108,7 +111,7 @@ describe('drawing a scene MV', () => {
     video.failNext = { count: 1, reason: 'out_of_memory' };
     const ok = await queued(user, ['s0', 's1']);
     await run(video);
-    expect(video.submitted.map((r) => r.prompt)).toEqual(['s0', 's0', 's1']);
+    expect(video.submitted.map((r) => r.prompt)).toEqual(['s0', 's0', 's1'].map(asked));
     expect((await getSceneMv(ok))?.status).toBe('composing');
 
     const other = await h.createUser({ credits: 10 });
@@ -117,7 +120,7 @@ describe('drawing a scene MV', () => {
     await run(video);
     const mv = await getSceneMv(bad);
     expect([mv?.status, mv?.failure]).toEqual(['failed', 'shot_failed']);
-    expect(video.submitted.filter((r) => r.prompt === 'x1')).toHaveLength(0);
+    expect(video.submitted.filter((r) => r.prompt === asked('x1'))).toHaveLength(0);
     // Every clip asked for — drawn or failed — is let go of at the service, prompt and all,
     // rather than left there for its seven days (docs/legal/PRIVACY_CHANGES_SCENE_MV.md).
     expect(video.discarded).toHaveLength(video.submitted.length);
@@ -177,7 +180,7 @@ describe('drawing a scene MV', () => {
     expect(await sceneMvTick(deps(video))).toBe('submitted');
     expect(await cancelSceneMv(id, user.id)).toBe(true);
     await run(video);
-    expect(video.submitted.map((r) => r.prompt)).toEqual(['s0']);
+    expect(video.submitted.map((r) => r.prompt)).toEqual(['s0'].map(asked));
     const mv = await getSceneMv(id);
     expect(mv?.status).toBe('cancelled');
     expect(mv?.shots.every((s) => s.status === 'cancelled' && !s.clip_key)).toBe(true);

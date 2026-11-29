@@ -66,7 +66,7 @@ export { sweepExpiredTrackAudio, type RetentionSweepResult } from './services/re
 export { purgeExpiredGuestTrials } from './services/guest-trial.js';
 export { removeSceneMv } from './services/scene-mv-cleanup.js';
 export { probeStorage, WORKER_STORAGE_WRITES, type ProbeResult } from './services/storage-probe.js';
-export { sceneMvBudget } from './services/scene-mv.js';
+export { sceneMvBudget, draftSceneMv, startSceneMv, viewSceneMv } from './services/scene-mv.js';
 export { executeAccountDeletion, type DeletionOutcome } from './services/deletion.js';
 
 export {
