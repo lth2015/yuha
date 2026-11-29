@@ -174,6 +174,7 @@ const zh: Dict = {
   "sceneMv.priceStaff": "员工内测 · 不扣额度",
   "sceneMv.endCard": "结尾加 1.5 秒 YUHA 标识（可关闭；视频左上角的小标识始终保留）",
   "video.otherWays": "或者，用照片或封面做视频",
+  "sceneMv.failureCode": "原因代码：{code}",
   "sceneMv.length": "视频长度",
   "sceneMv.estimated": "这首歌还没有可靠的同步结果，这段视频将不带歌词字幕。",
   "sceneMv.style": "2. 选择画面风格",

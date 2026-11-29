@@ -150,9 +150,15 @@ export class TokenStarsVeoProvider implements VideoProvider {
     // A fresh link each time: the one from an earlier poll may have expired (24 h).
     const { state, url } = await this.poll(id);
     if (state.status !== 'succeeded' || !url) throw new Error(`clip ${id} has no bytes (${state.status})`);
+    // The link comes from TokenStars' own API and may point at its storage or a CDN, and may
+    // redirect there (2026-11-29: the first production clip could not be collected). Any public
+    // https host is allowed, every hop checked; the key goes only to TokenStars' own host.
     return fetchAudio(url, {
       allowedHosts: [this.base.hostname],
-      allowedContentTypes: ['video/mp4', 'application/octet-stream'],
+      anyPublicHost: !this.local,
+      maxRedirects: 3,
+      headersHost: this.base.hostname,
+      allowedContentTypes: ['video/mp4', 'application/octet-stream', 'binary/octet-stream'],
       maxBytes: this.cfg.maxClipBytes ?? 60 * 1024 * 1024,
       timeoutMs: this.cfg.timeoutMs ?? 60_000,
       allowInsecureSelfHosted: this.local,
