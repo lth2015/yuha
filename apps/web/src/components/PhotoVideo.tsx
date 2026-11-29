@@ -71,8 +71,15 @@ export function PhotoVideo({
   const { runtime, me } = useSession();
   const preview = runtime?.features.photoVideoPreview === true;
   const [open, setOpen] = useState(startOpen);
-  const [sceneOpen, setSceneOpen] = useState(false);
-  const [sceneVisited, setSceneVisited] = useState(false);
+  // The AI scene MV, where it is offered, leads and is open: no photo needed (product owner, 2026-11-29).
+  const [sceneOpen, setSceneOpen] = useState(() => !!sceneMv);
+  const [sceneVisited, setSceneVisited] = useState(() => !!sceneMv);
+  // The runtime can arrive after the first render: open it then, unless the person already chose.
+  const sceneTouched = useRef(false);
+  const offered = !!sceneMv;
+  useEffect(() => {
+    if (offered && !sceneTouched.current) { setSceneOpen(true); setSceneVisited(true); }
+  }, [offered]);
   const sectionRef = useRef<HTMLElement>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (!open) previewRef.current?.pause(); }, [open]);
@@ -270,10 +277,11 @@ export function PhotoVideo({
         </button>
       </div>
 
-      {sceneMv && <details className="scene-mv-entry" open={sceneOpen} onToggle={(e) => { setSceneOpen(e.currentTarget.open); if (e.currentTarget.open) setSceneVisited(true); }}>
+      {sceneMv && <details className="scene-mv-entry" open={sceneOpen} onToggle={(e) => { const now = e.currentTarget.open; if (now !== sceneOpen) sceneTouched.current = true; setSceneOpen(now); if (now) setSceneVisited(true); }}>
         <summary>{t('sceneMv.title')}</summary>
         <div hidden={!sceneOpen}>{sceneVisited && sceneMv(open && sceneOpen)}</div>
       </details>}
+      {sceneMv && <h3 className="photo-video__others">{t('video.otherWays')}</h3>}
 
       <div className="photo-video__length" role="group" aria-label={t('video.length')}>
         <span className="small muted">{t('video.length')}</span>

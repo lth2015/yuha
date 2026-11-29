@@ -173,6 +173,7 @@ const ja: Dict = {
   "sceneMv.price": "曲のクレジットを {n} 使用 · 動画をダウンロードできる状態になった時点で消費し、失敗・キャンセル時は消費しません",
   "sceneMv.priceStaff": "スタッフテスト · クレジットは使いません",
   "sceneMv.endCard": "最後に 1.5 秒の YUHA ロゴを入れる（オフにできます。左上の小さなロゴは常に表示されます）",
+  "video.otherWays": "または、写真やジャケットで動画を作る",
   "sceneMv.length": "動画の長さ",
   "sceneMv.estimated": "歌詞が正確に同期されるまで、この動画には歌詞字幕が入りません。",
   "sceneMv.style": "2. 映像の雰囲気を選ぶ",

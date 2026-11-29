@@ -137,6 +137,10 @@ it('keeps unsubmitted storyboard edits across both video folds without reopening
     })))));
   await act(async () => host.querySelector<HTMLButtonElement>('.photo-video__open')!.click());
   const details = host.querySelector<HTMLDetailsElement>('.scene-mv-entry')!;
+  // Where it is offered, the AI scene MV leads and is already open: no photo needed to make a video.
+  expect(details.open).toBe(true);
+  expect(host.querySelector('.scene-mv')).toBeTruthy();
+  expect(host.textContent).toContain('Or make one from your photos or the cover');
   await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')); });
   const textarea = host.querySelector<HTMLTextAreaElement>('.scene-mv textarea')!;
   await act(async () => {
