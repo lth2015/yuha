@@ -172,6 +172,7 @@ const zh: Dict = {
   "sceneMv.tooShort": "这首歌不足 8 秒，暂时不能做 AI 场景视频。可以用封面或照片做视频。",
   "sceneMv.price": "使用 {n} 首额度 · 成片可下载时才扣，失败或取消不扣",
   "sceneMv.priceStaff": "员工内测 · 不扣额度",
+  "video.otherWays": "或者，用照片或封面做视频",
   "sceneMv.length": "视频长度",
   "sceneMv.estimated": "这首歌还没有可靠的同步结果，这段视频将不带歌词字幕。",
   "sceneMv.style": "2. 选择画面风格",
