@@ -45,6 +45,9 @@ COLUMNS = ["id", "file", "title", "series", "style", "mood", "scenario", "cover"
 # not here: a note is optional, and a cover is checked as a file, not a column.
 REQUIRED = ["id", "file", "title", "series", "style", "mood", "scenario",
             "model", "model_version", "seed", "prompt", "generated_at"]
+# Columns the import page reads that this report has no opinion on: the
+# storefront categories (tag_official_batch.py writes them) and a licence status.
+IMPORT_COLUMNS = {"genre", "catalog_scenario", "catalog_mood", "license_status"}
 AUDIO = {".wav", ".mp3", ".flac"}
 IMAGES = (".jpg", ".jpeg", ".png", ".webp")
 EXPECTED_TRACKS = 30
@@ -65,7 +68,7 @@ def read_manifest(path: Path) -> tuple[list[dict], list[str]]:
         absent = [c for c in COLUMNS if c not in head]
         if absent:
             problems.append(f"manifest.csv has no column(s): {', '.join(absent)}")
-        extra = [h for h in head if h and h not in COLUMNS]
+        extra = [h for h in head if h and h not in COLUMNS and h not in IMPORT_COLUMNS]
         if extra:
             problems.append(f"manifest.csv has column(s) this does not read: {', '.join(extra)}")
         rows = []

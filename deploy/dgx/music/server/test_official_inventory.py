@@ -57,6 +57,13 @@ class TestReport(unittest.TestCase):
         self.assertIn("audio", t)
         self.assertNotIn("does not exist", " ".join(t["problems"]))
 
+    def test_the_import_pages_category_columns_are_not_a_sheet_problem(self):
+        # tag_official_batch.py --apply adds them; flagging them made every tagged batch "incomplete".
+        sheet = "\n".join([HEAD + ",genre,catalog_scenario,catalog_mood", full_row("OB01", "a.wav") + ",lofi,vlog,calm"])
+        with Batch(sheet, ["a.wav"], ["OB01.png"]) as b:
+            rep = inv.build_report(b, inspect=fake_audio())
+        self.assertNotIn("does not read", " ".join(rep["batch_problems"]))
+
     def test_a_complete_track_is_complete(self):
         with Batch("\n".join([HEAD, full_row("OB01", "a.wav")]), ["a.wav"], ["OB01.png"]) as b:
             rep = inv.build_report(b, inspect=fake_audio())

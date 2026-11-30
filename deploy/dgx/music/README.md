@@ -186,6 +186,14 @@ repository, which is public:
 
 Keep a copy on the Mac too: `rsync -a dgxa:yuha-official-bgm/batch-01 ~/yuha-official-bgm/`.
 
+**To get a batch ready for the import page, run one command on the Mac:**
+`git pull && deploy/dgx/prepare-bgm-batch.sh batch-01`. It copies the batch
+scripts to dgxa, shows the proposed genre / scenario / mood per track
+(`tag_official_batch.py`) and asks before writing them. Then it rebuilds
+`inventory.json`, copies the batch to `~/yuha-official-bgm/`, and runs the API's
+own read-only import checks over it (`pnpm marketplace:bgm`). It fails unless
+every track passes. The steps below are what it runs, for doing one by hand.
+
 What is in it and what is still missing, read-only (the batch mounted `:ro`):
 
 ```bash

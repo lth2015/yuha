@@ -1,10 +1,10 @@
 """tag_official_batch: storefront categories proposed per track, from what generated it, its title and its audio."""
 import csv
 import json
-import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -60,12 +60,16 @@ class TestBatch(unittest.TestCase):
             b = Path(d)
             (b / "masters").mkdir()
             (b / "generation").mkdir()
-            for name in ("01-海岸晨风.mp3", "02-深夜书店.mp3"):
-                subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=440:d=8", "-q:a", "9", str(b / "masters" / name)], check=True)
+            # Written without ffmpeg: CI's Python step runs before ffmpeg is installed.
+            # Where ffmpeg is missing the audio is skipped and the words decide, as asserted below.
+            tone = (np.sin(np.arange(22050 * 8) * 2 * np.pi * 440 / 22050) * 12000).astype("<i2").tobytes()
+            for name in ("01-海岸晨风.wav", "02-深夜书店.wav"):
+                with wave.open(str(b / "masters" / name), "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050); w.writeframes(tone)
             (b / "manifest.csv").write_text("\n".join([
                 HEAD + ",catalog_mood",
-                "OB01,masters/01-海岸晨风.mp3,海岸晨风,batch-01,,,,,,,,,,,",
-                "OB02,masters/02-深夜书店.mp3,深夜书店,batch-01,,,,,,,,,,,romantic",
+                "OB01,masters/01-海岸晨风.wav,海岸晨风,batch-01,,,,,,,,,,,",
+                "OB02,masters/02-深夜书店.wav,深夜书店,batch-01,,,,,,,,,,,romantic",
             ]) + "\n", encoding="utf-8")
             (b / "generation" / "batch.json").write_text(json.dumps({"tracks": [{"id": "OB01", "prompt": "lo-fi beat, vinyl crackle"}]}), encoding="utf-8")
             sys.argv = ["tag", str(b)]
