@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { BGM_GENRES, type OfficialBgmItem } from '@yuha/contracts';
 import { CoverArt } from '../components/CoverArt';
+import { PaperRecord } from '../components/PaperArt';
 import { Loading } from '../components/common';
 import { OfficialBgmPreview } from '../components/OfficialBgmPreview';
 import { useI18n } from '../lib/i18n';
@@ -90,9 +91,8 @@ export default function Marketplace() {
 
   return (
     <div className="market stack stack--loose">
-      {/* "Record sleeves" (product owner, 2026-11-30): three fanned sleeves in the
-          blue-hour palette with a record half out of the front one. Drawn in CSS,
-          decorative only, so it costs no image request and reads nothing aloud. */}
+      {/* Paper collage (product owner, 2026-11-30): a taped dusk photograph and a
+          record half out of a torn sleeve, on warm paper (components/PaperArt.tsx). */}
       <header className="market-hero">
         <div className="market-hero__text">
           <p className="market-hero__kicker">{t('market.kicker')}</p>
@@ -100,11 +100,7 @@ export default function Marketplace() {
           <p>{t('market.lede')}</p>
           {runtime?.features?.officialBgmMarketplace && <p className="market-hero__note">{t('market.listeningOnly')}</p>}
         </div>
-        <div className="market-hero__stage" aria-hidden="true">
-          <span className="market-hero__sleeve market-hero__sleeve--1" />
-          <span className="market-hero__sleeve market-hero__sleeve--2" />
-          <span className="market-hero__sleeve market-hero__sleeve--3"><span className="market-hero__record" /></span>
-        </div>
+        <PaperRecord className="market-hero__art" />
       </header>
       {runtime?.features?.officialBgmMarketplace ? (
         <>

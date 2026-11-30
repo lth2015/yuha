@@ -36,6 +36,7 @@ import { Score } from '../components/Score';
 import { useSession } from '../lib/session';
 import { ErrorNotice, Loading } from '../components/common';
 import { SongCard } from '../components/SongCard';
+import { PaperNotebook } from '../components/PaperArt';
 
 /**
  * A failed submission, shown where the creator is looking.
@@ -1064,7 +1065,7 @@ export default function Create() {
 
   const head = (
     <div className="studio__head">
-      <h1>{editTrackId ? t('create.h1.edit') : t('create.h1')}</h1>
+      <h1>{editTrackId ? t('create.h1.edit') : t('create.h1')}<PaperNotebook className="title-art" /></h1>
       <div className="studio__balance" aria-live="polite">
         <span className="credit-pill">
           <span className="icon icon--note" aria-hidden="true" />

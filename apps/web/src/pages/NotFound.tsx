@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../lib/i18n';
+import { PaperEnvelope } from '../components/PaperArt';
 
 /**
  * The page for an address that leads nowhere.
@@ -15,6 +16,7 @@ export default function NotFound() {
   const { t } = useI18n();
   return (
     <div className="empty">
+      <PaperEnvelope className="empty__art" />
       <h1>{t('title.notFound')}</h1>
       <p>{t('notFound.body')}</p>
       <Link className="btn btn--primary" to="/create">

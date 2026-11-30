@@ -1,0 +1,56 @@
+/* Paper-collage art (components/PaperArt.tsx). The palette of the poster:
+   warm paper, lilac, apricot, a plum ink. Light only, like the rest of the
+   studio. */
+.paper-art {
+  --pa-paper: #fbf4ea;
+  --pa-lilac: #d9c9e6;
+  --pa-lilac-deep: #a88fcb;
+  --pa-apricot: #f2b48e;
+  --pa-cream: #f5ead9;
+  --pa-ink: #3a2f45;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+.pa-sheet { fill: var(--pa-paper); filter: drop-shadow(0 6px 10px rgb(58 47 69 / 12%)); }
+.pa-lilac { fill: var(--pa-lilac); opacity: .8; }
+.pa-lilac-solid { fill: var(--pa-lilac); }
+.pa-apricot { fill: #f6c9a8; }
+.pa-cream { fill: var(--pa-cream); stroke: #e2d2bd; stroke-width: 1; }
+.pa-cushion { fill: #a88fcb; }
+.pa-shell { fill: #f3e4cf; stroke: #c9b08f; stroke-width: 1.6; filter: drop-shadow(0 5px 7px rgb(58 47 69 / 18%)); }
+.pa-band { fill: none; stroke: #e9d6bd; stroke-width: 14; stroke-linecap: round; filter: drop-shadow(0 4px 6px rgb(58 47 69 / 14%)); }
+.pa-band-inner { fill: none; stroke: #a88fcb; stroke-width: 5; stroke-linecap: round; }
+.pa-cable { fill: none; stroke: #b9a6cf; stroke-width: 2.5; stroke-linecap: round; }
+.pa-stem { fill: none; stroke: #8a7a6a; stroke-width: 1.4; }
+.pa-lavender { fill: #c9b6dc; }
+.pa-lavender-deep { fill: var(--pa-lilac-deep); }
+.pa-staff path { fill: none; stroke: #6b5f72; stroke-width: .8; opacity: .6; }
+.pa-ink { fill: var(--pa-ink); }
+.pa-ink-line { fill: none; stroke: var(--pa-ink); stroke-width: 1.2; stroke-linecap: round; opacity: .75; }
+.pa-photo { fill: #fffaf3; filter: drop-shadow(0 10px 14px rgb(58 47 69 / 18%)); }
+.pa-sun { fill: #ffe3c4; stroke: #f7b78f; stroke-width: 3; }
+.pa-tape { fill: rgb(201 182 220 / 75%); }
+.pa-record { filter: drop-shadow(0 12px 16px rgb(58 47 69 / 25%)); }
+.pa-groove-line { fill: none; stroke: rgb(255 255 255 / 6%); stroke-width: 1; }
+.pa-sleeve { fill: #e6d7f0; filter: drop-shadow(0 -3px 8px rgb(58 47 69 / 10%)); }
+.pa-cassette { fill: #f3d6c9; stroke: #e2b9a6; stroke-width: 1; filter: drop-shadow(0 6px 8px rgb(58 47 69 / 16%)); }
+.pa-label { fill: var(--pa-paper); }
+.pa-window { fill: #4a3e55; }
+.pa-reel { fill: var(--pa-cream); stroke: #4a3e55; stroke-width: 2; }
+.pa-rule { stroke: #b8c4dc; stroke-width: .9; }
+.pa-margin { stroke: #e3a3ad; stroke-width: 1; }
+.pa-clip { fill: none; stroke: #9a95a8; stroke-width: 2; stroke-linecap: round; }
+.pa-pencil { fill: #f2b48e; }
+.pa-eraser { fill: #e7a7b2; }
+.pa-perforation { stroke: rgb(58 47 69 / 35%); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.pa-star { fill: rgb(58 47 69 / 55%); }
+.pa-fold { fill: none; stroke: #e2d2bd; stroke-width: 1.5; }
+.pa-stamp { fill: #fffaf3; stroke: #e2d2bd; stroke-width: 1; stroke-dasharray: 2 2; }
+.pa-seal { fill: #d4838f; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .paper-art { animation: pa-settle .7s cubic-bezier(.2, .8, .2, 1) both; }
+}
+@keyframes pa-settle { from { opacity: 0; transform: translateY(6px) rotate(-1deg); } }
