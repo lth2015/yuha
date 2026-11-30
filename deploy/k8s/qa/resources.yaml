@@ -162,9 +162,14 @@ spec:
             - name: LYRIC_ALIGNER
               value: "all"
             # AI scene video on Veo 3.1 Lite through TokenStars (docs/AI_VIDEO_LITE_PLAN.md).
-            # Staff only: FEATURE_SCENE_MV_ENABLED stays unset (false). The budget is
-            # the product owner's (2026-11-28): $10 in all, $5 a Japan day; without
-            # it a paid service starts nothing. "none" switches the video service off.
+            # Open to everyone since 2026-11-30 (product owner); "false" goes back to
+            # staff only. The budget is the product owner's (2026-11-30): $50 in all,
+            # $10 a Japan day (about 20 fifteen-second videos), raised from $10 / $5;
+            # without it a paid service starts nothing. "none" switches the video service off.
+            - name: FEATURE_SCENE_MV_ENABLED
+              value: "true"
+            - name: SCENE_MV_SITE_DAILY
+              value: "20"
             - name: VIDEO_ADAPTER
               value: "tokenstars"
             - name: TOKENSTARS_VIDEO_BASE_URL
@@ -172,9 +177,9 @@ spec:
             - name: VEO_MODEL
               value: "veo-3.1-lite-generate-001"
             - name: SCENE_MV_BUDGET_USD_TOTAL
-              value: "10"
+              value: "50"
             - name: SCENE_MV_BUDGET_USD_DAILY
-              value: "5"
+              value: "10"
           envFrom:
             - configMapRef:
                 name: qa-music-api-config
@@ -306,9 +311,14 @@ spec:
             - name: LYRIC_ALIGNER
               value: "all"
             # AI scene video on Veo 3.1 Lite through TokenStars (docs/AI_VIDEO_LITE_PLAN.md).
-            # Staff only: FEATURE_SCENE_MV_ENABLED stays unset (false). The budget is
-            # the product owner's (2026-11-28): $10 in all, $5 a Japan day; without
-            # it a paid service starts nothing. "none" switches the video service off.
+            # Open to everyone since 2026-11-30 (product owner); "false" goes back to
+            # staff only. The budget is the product owner's (2026-11-30): $50 in all,
+            # $10 a Japan day (about 20 fifteen-second videos), raised from $10 / $5;
+            # without it a paid service starts nothing. "none" switches the video service off.
+            - name: FEATURE_SCENE_MV_ENABLED
+              value: "true"
+            - name: SCENE_MV_SITE_DAILY
+              value: "20"
             - name: VIDEO_ADAPTER
               value: "tokenstars"
             - name: TOKENSTARS_VIDEO_BASE_URL
@@ -316,9 +326,9 @@ spec:
             - name: VEO_MODEL
               value: "veo-3.1-lite-generate-001"
             - name: SCENE_MV_BUDGET_USD_TOTAL
-              value: "10"
+              value: "50"
             - name: SCENE_MV_BUDGET_USD_DAILY
-              value: "5"
+              value: "10"
           envFrom:
             - configMapRef:
                 name: qa-music-worker-config
