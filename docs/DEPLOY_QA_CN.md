@@ -220,7 +220,11 @@ ECR 仓库是 **不可变（IMMUTABLE）** 的，同一个 commit 重新部署�
 
 ---
 
-## 3a. API 角色的存储写权限（2026-11-28，待处理）
+## 3a. API 角色的存储写权限（2026-11-28 提出，2026-11-30 已完成）
+
+**2026-11-30 已授权并验证**：重跑 Deploy QA（run 46343061893 第 2 次），
+**Check storage permissions (API role)** 与 worker role 两步都是绿的，Deploy QA 第一次全绿。
+歌曲导出、分享卡片、官方 BGM 导入恢复正常。以下为当时的申请内容，留作记录。
 
 **一句话：** 请给 IAM 角色 `qa-music-api-k8s-pod-role` 加上对 S3 桶
 `qa-music-media-delivery` 的 `s3:PutObject`、`s3:GetObject`、`s3:DeleteObject`，

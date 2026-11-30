@@ -1,19 +1,22 @@
 :root {
-  --yuha-bg: #F6F5F0;
+  --yuha-bg: #EEF0F5;
+  /* 蓝调时刻: the sky, top to bottom (docs/design/BLUE_HOUR.md). */
+  --yuha-sky: linear-gradient(180deg, #D6DEEC 0%, #EBEBF0 34%, #F3E6E2 66%, #F1D8D2 100%);
+  --yuha-twilight: #283049;
   --yuha-surface: #FFFFFF;
-  --yuha-surface-soft: #ECEEE7;
-  --yuha-ink: #20221F;
-  --yuha-muted: #61665D;
-  --yuha-line: #D8DAD3;
-  --yuha-control-line: #7B8177;
-  --yuha-petal: #F46B45;
-  --yuha-petal-soft: #FFE4D8;
-  --yuha-link: #A33F22;
-  --yuha-focus: #5748B9;
-  --yuha-success: #28704B;
-  --yuha-warning: #855619;
-  --yuha-danger: #B33131;
-  --yuha-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --yuha-surface-soft: #ECEEF4;
+  --yuha-ink: #1D2233;
+  --yuha-muted: #545B6E;
+  --yuha-line: #D9DCE5;
+  --yuha-control-line: #7A8091;
+  --yuha-petal: #D4838F;
+  --yuha-petal-soft: #F6E1E3;
+  --yuha-link: #8C3E52;
+  --yuha-focus: #4B5A96;
+  --yuha-success: #1E6340;
+  --yuha-warning: #794D14;
+  --yuha-danger: #A32929;
+  --yuha-font: "Inter Variable", "Noto Sans JP Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --yuha-space-1: 4px;
   --yuha-space-2: 8px;
   --yuha-space-3: 12px;

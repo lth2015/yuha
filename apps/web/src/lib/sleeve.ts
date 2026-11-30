@@ -15,22 +15,27 @@ function seedOf(seed: number): () => number {
 }
 
 /**
- * Saturated sleeves: a lit corner, a body in the family colour, and a deep
- * edge. On the warm-white page these read as album art — colour you want to
- * press — while the deep edge still gives the white score marks drawn on top
- * enough ground to hold.
+ * Sleeves: a lit corner, a body in the family colour, and a deep edge.
+ *
+ * Softened for 蓝调时刻 (2026-11-30; the product owner: the pink, violet and
+ * orange "a little lighter"): each body a step lighter and less saturated, the
+ * orange a calm clay. The deep edge stays deep, so the white score marks drawn
+ * on top still have ground to hold. `dusk` is the sky itself, for the site's
+ * own card.
  */
 const FAMILIES = {
-  ember: ['#FFB38A', '#F46B45', '#7E2A17'],
-  violet: ['#CDBDFF', '#7B66E0', '#2B2069'],
-  teal: ['#A6EADF', '#2FA59A', '#0E4643'],
-  magenta: ['#FFB6DC', '#D9468F', '#57163B'],
-  crimson: ['#FFA3A3', '#D23B4E', '#56111E'],
-  indigo: ['#AFC6FF', '#4A6BD8', '#15285F'],
+  ember: ['#FFC6A8', '#E08A6E', '#7A3524'],
+  violet: ['#D9CFFF', '#8E82DA', '#2F2A6B'],
+  teal: ['#BDEAE2', '#55A79D', '#14484A'],
+  magenta: ['#FFC9E2', '#CF6F9E', '#5A1F42'],
+  crimson: ['#FFBCBC', '#C9636F', '#561A25'],
+  indigo: ['#C4D3FF', '#6683D2', '#1C2D63'],
+  dusk: ['#DCE3F2', '#8E9FD0', '#3A4570'],
 } as const;
 
 type Family = keyof typeof FAMILIES;
-const FAMILY_NAMES = Object.keys(FAMILIES) as Family[];
+// `dusk` is chosen only by name: in this list it would move every song whose colour is picked by hash.
+const FAMILY_NAMES = (Object.keys(FAMILIES) as Family[]).filter((f) => f !== 'dusk');
 
 /**
  * Style tag to colour family.
@@ -66,6 +71,8 @@ const STYLE_FAMILY: Record<string, Family> = {
   dnb: 'indigo',
   arcade: 'indigo',
   playful: 'indigo',
+  // Not a composer tag: the site's own card (scripts/make-og-card.mjs).
+  dusk: 'dusk',
 };
 
 /** FNV-1a, so an unmapped tag still lands on one family and stays there. */

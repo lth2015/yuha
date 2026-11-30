@@ -83,10 +83,24 @@ async function drawHolidayTrim(
   ctx.restore();
 }
 
-const INK = '#20221f';
-const MUTED = '#6b6d66';
-const PAPER = '#f6f5f0';
-const PETAL = '#F46B45';
+/* 蓝调时刻 (docs/design/BLUE_HOUR.md): the page's ink, grey and rose on the page's sky. */
+const INK = '#1d2233';
+const MUTED = '#545b6e';
+/** Rose as a mark (rules, the short bar). */
+const PETAL = '#d4838f';
+/** Rose as text, on the light sky: the page's --link (6.3:1); the mark rose is too light to read. */
+const ROSE_TEXT = '#8c3e52';
+
+/** The card's ground: the page's sky, top to bottom (styles.css --sky-*). */
+function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#d6deec');
+  sky.addColorStop(0.34, '#ebebf0');
+  sky.addColorStop(0.66, '#f3e6e2');
+  sky.addColorStop(1, '#f1d8d2');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+}
 
 /*
  * The page's stack (Inter, then Noto Sans JP for Japanese) does not carry
@@ -95,6 +109,11 @@ const PETAL = '#F46B45';
  * platform's Chinese faces come first.
  */
 const CHINESE_FACES = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei"';
+
+/** A card's title: in Chinese the serif the page sets its titles in (方案 C). */
+function displayFamily(lang?: ShareLabels['lang']): string {
+  return lang === 'zh' ? `"Noto Serif SC Variable", "Songti SC", "STSong", ${fontFamily(lang)}` : fontFamily(lang);
+}
 
 function fontFamily(lang?: ShareLabels['lang']): string {
   const page = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
@@ -108,6 +127,7 @@ async function fontsReady(sample: string, lang?: ShareLabels['lang']): Promise<v
     await Promise.all([
       document.fonts.load(`700 48px ${family}`, sample),
       document.fonts.load(`400 24px ${family}`, sample),
+      document.fonts.load(`700 48px ${displayFamily(lang)}`, sample),
     ]);
     await document.fonts.ready;
   } catch {
@@ -243,8 +263,7 @@ async function drawShareCard(song: ShareSong, labels: ShareLabels): Promise<HTML
   const ctx = canvas.getContext('2d')!;
   const family = fontFamily(labels.lang);
 
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  paintSky(ctx, CARD_WIDTH, CARD_HEIGHT);
   drawSleeve(ctx, 0, 0, CARD_HEIGHT, CARD_HEIGHT, song);
   const season = seasonOfOccasion(song.dedication?.occasion);
   if (season) await drawHolidayTrim(ctx, season, 'card', { x: CARD_HEIGHT, y: 0, w: CARD_WIDTH - CARD_HEIGHT, h: CARD_HEIGHT });
@@ -257,13 +276,13 @@ async function drawShareCard(song: ShareSong, labels: ShareLabels): Promise<HTML
   ctx.textBaseline = 'alphabetic';
   let y = 190;
   if (labels.to) {
-    ctx.fillStyle = PETAL;
+    ctx.fillStyle = ROSE_TEXT;
     ctx.font = `500 30px ${family}`;
     ctx.fillText(labels.to, left, y);
     y += 74;
     if (labels.occasion) {
       ctx.fillStyle = INK;
-      ctx.font = `700 58px ${family}`;
+      ctx.font = `700 58px ${displayFamily(labels.lang)}`;
       for (const l of wrapText(ctx, labels.occasion, width, 2)) {
         ctx.fillText(l, left, y);
         y += 70;
@@ -287,7 +306,7 @@ async function drawShareCard(song: ShareSong, labels: ShareLabels): Promise<HTML
     }
   } else {
     ctx.fillStyle = INK;
-    ctx.font = `700 56px ${family}`;
+    ctx.font = `700 56px ${displayFamily(labels.lang)}`;
     for (const l of wrapText(ctx, song.title, width, 3)) {
       ctx.fillText(l, left, y);
       y += 68;
@@ -761,8 +780,7 @@ async function drawGreetingCard(
   const pad = 80;
   const width = GREETING_WIDTH - pad * 2;
 
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, GREETING_WIDTH, GREETING_HEIGHT);
+  paintSky(ctx, GREETING_WIDTH, GREETING_HEIGHT);
   const sleeve = 520;
   drawSleeve(ctx, (GREETING_WIDTH - sleeve) / 2, pad, sleeve, sleeve, song);
 
@@ -770,12 +788,12 @@ async function drawGreetingCard(
   ctx.textBaseline = 'alphabetic';
   const mid = GREETING_WIDTH / 2;
   let y = pad + sleeve + 90;
-  ctx.fillStyle = PETAL;
+  ctx.fillStyle = ROSE_TEXT;
   ctx.font = `500 36px ${family}`;
   ctx.fillText(labels.to, mid, y);
   y += 72;
   ctx.fillStyle = INK;
-  ctx.font = `700 50px ${family}`;
+  ctx.font = `700 50px ${displayFamily(labels.lang)}`;
   for (const l of wrapText(ctx, `《${song.title}》`, width, 2)) {
     ctx.fillText(l, mid, y);
     y += 62;
