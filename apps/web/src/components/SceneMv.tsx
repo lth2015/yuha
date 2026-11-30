@@ -238,6 +238,9 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
   const refusal = error instanceof ApiError && error.code === 'RATE_LIMITED'
     ? (error.details as { reason?: string } | undefined)?.reason : undefined;
   const limited = refusal && ['budget', 'user_daily_limit', 'site_daily_limit'].includes(refusal) ? refusal : null;
+  // A draft saved under an earlier plan is not started (nothing is held); it is planned again.
+  const planChanged = error instanceof ApiError && error.code === 'CONFLICT'
+    && (error.details as { reason?: string } | undefined)?.reason === 'plan_changed';
   return <section className="scene-mv" aria-labelledby="scene-mv-title">
     <div className="scene-mv__heading"><h3 id="scene-mv-title">{t('sceneMv.title')}</h3><span className="badge">{t('sceneMv.portrait')}</span></div>
     <p className="muted">{t('sceneMv.lead')}</p>
@@ -245,6 +248,8 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
       <button className="btn" type="button" disabled={busy} onClick={() => void refresh()}>{t('sceneMv.retryRead')}</button>
       {checkingStart && <button className="btn" type="button" disabled={busy} onClick={() => void cancel()}>{t('sceneMv.stopAttempt')}</button>}</div>
       : limited ? <div className="alert" role="alert"><p>{t(`sceneMv.limit.${limited}`)}</p><p>{t('sceneMv.limitNext')}</p></div>
+      : planChanged ? <div className="alert" role="alert"><p>{t('sceneMv.planChanged')}</p>
+        <button className="btn" type="button" disabled={busy} onClick={() => void remove()}>{t('sceneMv.planAgain')}</button></div>
       : <ErrorNotice error={error} onRetry={!loaded ? () => setReload((n) => n + 1) : undefined} />}
     {error instanceof ApiError && error.code === 'INSUFFICIENT_CREDITS' && <a className="btn" href={`/pricing?from=${encodeURIComponent(`/song/${encodeURIComponent(trackId)}?video=1`)}`}>{t('sceneMv.buyCredits')}</a>}
     {activeId && <div className="alert" role="status"><p>{t('sceneMv.busy')}</p>

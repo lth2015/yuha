@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type mysql from 'mysql2/promise';
 import { db, execute, query, queryOne, withTx } from './pool.js';
-import { consumeReservation, releaseReservation, reserveUnit } from './ledger.js';
+import { compensateUnits, consumeReservation, releaseReservation, reserveUnit } from './ledger.js';
 
 /**
  * AI scene MV jobs and their shots (migration 0036; docs/AI_SCENE_MV_SPEC.md).
@@ -170,8 +170,30 @@ async function settleCredit(sceneMvId: string, ownerId: string, how: 'spend' | '
   );
   if (!reserve) return;
   const units = Number(reserve.units);
-  if (how === 'spend') await consumeReservation({ userId: ownerId, jobId: sceneMvId, units, reason: 'scene_mv_delivered' }, tx);
-  else await releaseReservation({ userId: ownerId, jobId: sceneMvId, units, reason: 'scene_mv_returned' }, tx);
+  if (how === 'spend') {
+    await consumeReservation({ userId: ownerId, jobId: sceneMvId, units, reason: 'scene_mv_delivered' }, tx);
+    return;
+  }
+  const released = await releaseReservation({ userId: ownerId, jobId: sceneMvId, units, reason: 'scene_mv_returned' }, tx);
+  // The batch the credit came from expired while the MV was in flight: the
+  // release restored it to a batch nobody can spend from. A failed song keeps
+  // its credit through a fresh compensation batch (services/delivery.ts); an MV
+  // the owner did not get keeps it the same way (Codex, PR #206).
+  if (released.released && released.expiredBatch) {
+    await compensateUnits(
+      { userId: ownerId, jobId: sceneMvId, units, reason: 'expired_batch_compensation:scene_mv_returned', validityDays: compensationDays() },
+      tx,
+    );
+  }
+}
+
+/**
+ * How long such a compensation lasts: the deployment's EXPIRED_BATCH_COMPENSATION_DAYS,
+ * read from the same environment apps/api/src/config.ts reads it from (default 30 there too).
+ */
+function compensationDays(): number {
+  const n = Number(process.env.EXPIRED_BATCH_COMPENSATION_DAYS);
+  return Number.isInteger(n) && n > 0 ? n : 30;
 }
 
 /** What this MV's attempts may have cost, refunds excluded (for the console and reconciliation). */

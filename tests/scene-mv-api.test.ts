@@ -9,7 +9,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { claimOutboxBatch, queryOne, withTx } from '@yuha/db';
+import { claimOutboxBatch, createSceneMvDraft, execute, getBalance, queryOne, sceneMvSpendMicros, withTx } from '@yuha/db';
 import type { DemoVideoProvider } from '@yuha/providers';
 import { runJobStep } from '@yuha/worker/pipeline';
 import { sceneMvTick } from '@yuha/worker/scene-mv';
@@ -205,6 +205,49 @@ describe('paying for one (docs/AI_VIDEO_LITE_PLAN.md §1)', () => {
     // The credit history says what the credit paid for, under the song's name.
     const history = (await call(on, user, 'GET', '/v1/credits/history')).json() as { items: { jobId?: string; what?: string; trackId: string | null; credit?: string }[] };
     expect(history.items.find((i) => i.jobId === d.id)).toMatchObject({ what: 'scene_mv', trackId: track, credit: 'spent' });
+  }, 120_000);
+
+  it('gives back a credit that can be spent, even when its batch expired while the MV was in flight (Codex, PR #206)', async () => {
+    const user = await on.createUser({ credits: 2 }); // one for the song, one for the MV
+    const track = await song(on, user);
+    const id = (await draft(on, user, track)).json().id as string;
+    expect((await call(on, user, 'POST', `/v1/scene-mvs/${id}/start`)).statusCode).toBe(202);
+    // The batch the reserved credit came from runs out before the MV settles.
+    await execute(`UPDATE entitlement_batches SET expires_at = UTC_TIMESTAMP(3) - INTERVAL 1 MINUTE WHERE user_id = ?`, [user.id]);
+    const cancelled = await call(on, user, 'POST', `/v1/scene-mvs/${id}/cancel`);
+    // Not "returned" into a batch nobody can spend from: a fresh credit, as a failed song gets.
+    expect([cancelled.statusCode, cancelled.json().credit]).toEqual([200, 'compensated']);
+    expect((await getBalance(user.id)).available).toBe(1);
+  }, 120_000);
+
+  it('refuses to start a draft saved under an older plan, before holding anything (Codex, PR #206)', async () => {
+    const user = await on.createUser({ credits: 3 });
+    const track = await song(on, user);
+    // A draft from before the 8/15-second plans: four shots over sixteen seconds.
+    const id = await createSceneMvDraft({ ownerId: user.id, trackId: track, style: 'neon_rain', description: null, clipStart: 0, clipEnd: 16, timingsSha: null, shots: ['a', 'b', 'c', 'd'] });
+    const before = await balanceOf(user.id);
+    const refused = await call(on, user, 'POST', `/v1/scene-mvs/${id}/start`);
+    expect([refused.statusCode, refused.json().error.details?.reason]).toEqual([409, 'plan_changed']);
+    // Nothing held, nothing reserved at the video service, still a draft to plan again.
+    expect(await balanceOf(user.id)).toEqual(before);
+    expect(await sceneMvSpendMicros()).toBe(0);
+    expect((await call(on, user, 'GET', `/v1/scene-mvs/${id}`)).json().status).toBe('draft');
+  }, 120_000);
+
+  it('lets a song of 8 to 15 seconds take the two-shot plan, capped to the song, and starts it (Codex, PR #206)', async () => {
+    const user = await on.createUser({ credits: 3 });
+    const track = await song(on, user);
+    await execute(`UPDATE tracks SET duration_ms = 10000 WHERE id = ?`, [track]);
+    const res = await draft(on, user, track, { start: 3, seconds: 15 });
+    expect(res.statusCode).toBe(201);
+    const mv = res.json() as { id: string; clipStart: number; clipEnd: number; shots: unknown[] };
+    // Two eight-second shots, the output the song's own length from its start.
+    expect([mv.shots.length, mv.clipStart, mv.clipEnd]).toEqual([2, 0, 10]);
+    expect((await call(on, user, 'POST', `/v1/scene-mvs/${mv.id}/start`)).statusCode).toBe(202);
+    // Shorter than one shot is still too short.
+    await execute(`UPDATE tracks SET duration_ms = 7000 WHERE id = ?`, [track]);
+    const short = await draft(on, user, track, { start: 0, seconds: 15 });
+    expect([short.statusCode, short.json().error.details?.reason]).toEqual([400, 'too_short']);
   }, 120_000);
 
   it('starts nothing for someone with no credit left, and reserves no budget for it', async () => {

@@ -388,6 +388,20 @@ it('preserves the storyboard and offers a purchase return to this song when cred
   expect(new URL(purchase!.href).searchParams.get('from')).toBe('/song/song-1?video=1');
 });
 
+it('asks to plan again, and starts nothing more, when a draft was saved under an earlier plan (Codex, PR #206)', async () => {
+  const draft = { ...job, status: 'draft', shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }] };
+  let starts = 0;
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/start')) { starts++; return Response.json({ error: { code: 'CONFLICT', details: { reason: 'plan_changed' } } }, { status: 409 }); }
+    return Response.json(path.includes('/tracks/') ? { items: [draft] } : draft);
+  });
+  await mount();
+  await click('Confirm and generate');
+  expect(starts).toBe(1);
+  expect(host.textContent).toContain('saved under the earlier video rules');
+  expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Plan again')).toBe(true);
+});
+
 it.each([
   ['budget', 'AI video generation is paused because the service budget is unavailable.'],
   ['user_daily_limit', 'You have reached today’s AI video limit.'],
@@ -532,4 +546,29 @@ it('pauses the scene preview when its video section is folded', async () => {
   await mount({ visible: false });
   expect(paused).toHaveBeenCalled();
   expect(host.querySelector('a[download]')).toBeTruthy();
+});
+
+it('does not offer a video for an excerpt that changed while it was being made (Codex, PR #217)', async () => {
+  let finish!: (f: File) => void;
+  const asked: unknown[] = [];
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:old'), revokeObjectURL: vi.fn() }));
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.stubGlobal('fetch', async (path: string) => Response.json(path === '/v1/runtime' ? { features: {} } : { items: [] }));
+  await act(async () => root.render(createElement(I18nProvider, { initialLang: 'en' }, createElement(SessionProvider, null,
+    createElement(PhotoVideo, {
+      song: { trackId: 'song-1', title: 'A synthetic song', durationSeconds: 60, coverSeed: 1, styles: [], dedication: null },
+      labels: { site: 'YUHA' }, lyrics: null, lyricTimings: null, photosEnabled: false,
+      // The server has the encode; its answer is held until the excerpt has moved.
+      makeCoverVideo: (excerpt) => { asked.push(excerpt); return new Promise<File>((resolve) => { finish = resolve; }); },
+    })))));
+  await act(async () => host.querySelector<HTMLButtonElement>('.photo-video__open')!.click());
+  await click('30 s · for sharing');
+  await click('Make the video');
+  expect(asked).toHaveLength(1);
+  // The owner picks the whole song while the 30-second video is still being made.
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>('.photo-video__length button')].at(-1)!.click());
+  await act(async () => { finish(new File([new Uint8Array(4)], 'old.mp4', { type: 'video/mp4' })); });
+  // The 30-second video is not offered under the whole-song choice.
+  expect(host.querySelector('.photo-video__result')).toBeNull();
+  expect(host.querySelector('video.photo-video__preview')).toBeNull();
 });
