@@ -273,11 +273,12 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
       </fieldset>
       <fieldset className="scene-mv__styles" disabled={busy}><legend>{t('sceneMv.style')}</legend>
         {STYLES.map((value) => <label key={value} className={`scene-mv__style${style === value ? ' is-selected' : ''}`}>
-          <img src={`/scene-mv/${value}.svg`} alt="" width="240" height="160" loading="lazy" />
-          <span><input type="radio" name="scene-mv-style" value={value} checked={style === value} onChange={() => setStyle(value)} />{t(`sceneMv.style.${value}`)}</span>
+          <i className={`scene-mv__swatch scene-mv__swatch--${value}`} aria-hidden="true" />
+          <span><input type="radio" name="scene-mv-style" value={value} checked={style === value} onChange={() => setStyle(value)} />
+            <span><strong>{t(`sceneMv.style.${value}`)}</strong><small className="muted">{t(`sceneMv.styleNote.${value}`)}</small></span></span>
         </label>)}
       </fieldset>
-      <p className="small muted">{t('sceneMv.sample')}</p>
+      <p className="small muted">{t('sceneMv.styleHow')}</p>
       <label>{t('sceneMv.description')}<textarea value={description} maxLength={300} rows={2} disabled={busy} onChange={(e) => setDescription(e.target.value)} /></label>
       <label className="checkbox-row scene-mv__end-card">
         <input type="checkbox" checked={endCard} disabled={busy} onChange={(e) => setEndCard(e.target.checked)} />

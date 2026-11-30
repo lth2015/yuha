@@ -572,3 +572,15 @@ it('does not offer a video for an excerpt that changed while it was being made (
   expect(host.querySelector('.photo-video__result')).toBeNull();
   expect(host.querySelector('video.photo-video__preview')).toBeNull();
 });
+
+it('describes each look by what it changes, with no scene picture to mistake for the video', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ items: [] }));
+  await mount();
+  const looks = host.querySelector('.scene-mv__styles')!;
+  // A drawn scene (a house, a bridge) read as what would be generated; the content comes from the song.
+  expect(looks.querySelector('img')).toBeNull();
+  expect(looks.textContent).toContain('Live-action look · neon light in night rain');
+  expect(looks.textContent).toContain('Watercolor animation');
+  expect(host.textContent).toContain('the style sets only texture, light and colour');
+  expect(host.textContent).not.toContain('preview');
+});
