@@ -1585,7 +1585,7 @@ const en: Dict = {
   'photo.staffPreview': "Internal staff test (not open to users): voluntary adult staff only. Use only photos of yourself that you have the right to use, with no children or other people in them, and do not publish the videos. Afterwards, make sure no video is left on a shared device.",
   'photo.lead': "Pick 3–10 photos for this song; the lyrics appear as they are sung.",
   'photo.afterSignup': "Sign up and keep this song to make a video of it.",
-  'photo.notice': "Photos are used only to make this video and deleted right after. They're never given to an AI model.",
+  'photo.notice': "Photos are used only to make this video, deleted within 24 hours, and never given to an AI model.",
   'photo.rights': "I confirm I have the right to use the photos I choose and the images of the people in them; where children appear, I have the permission of their legal guardian where the law requires it.",
   'photo.rightsFirst': "Tick the confirmation above first.",
   'photo.pick': "Choose photos",
