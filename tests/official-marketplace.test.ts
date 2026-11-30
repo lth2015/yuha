@@ -232,6 +232,64 @@ describe('official BGM catalogue', () => {
     expect((await state('review')).json().state).toBe('reviewed');
   }, 30_000);
 
+  it('drafts the languages a track is missing, keeps what an editor wrote, and keeps the authored title in its own language', async () => {
+    const admin = await publicMarket.createUser({ role: 'admin' });
+    const support = await publicMarket.createUser({ role: 'support' });
+    const tone = (hz: number) => execFileSync('ffmpeg', ['-hide_banner', '-v', 'error', '-f', 'lavfi', '-i',
+      `sine=frequency=${hz}:sample_rate=44100`, '-t', '62', '-b:a', '128k', '-f', 'mp3', 'pipe:1'], { maxBuffer: 8_000_000 });
+    const a = await importOfficialBgm(publicMarket.ctx, { sourceKey: 'cp-01', title: '归途余光', genre: 'electronic', scenario: 'vlog', mood: 'energetic' }, tone(330));
+    const b = await importOfficialBgm(publicMarket.ctx, { sourceKey: 'cp-02', title: '河畔露台', genre: 'lofi', scenario: 'vlog', mood: 'warm' }, tone(550));
+    const base = '/v1/admin/marketplace/bgm';
+    // An editor already wrote b's Japanese title; that survives the draft.
+    await publicMarket.app.inject({ method: 'POST', url: `${base}/${b.id}/catalog`, headers: admin.authHeader,
+      payload: { copy: { ja: { title: '川辺のテラス', intro: '' } }, tags: [], rating: 4.1 } });
+
+    const text = publicMarket.ctx.text as { writeCatalogCopy?: unknown };
+    const original = text.writeCatalogCopy;
+    const asked: Array<{ title: string; genre: string }> = [];
+    try {
+      delete text.writeCatalogCopy;
+      const none = await publicMarket.app.inject({ url: `${base}/copy-missing`, headers: admin.authHeader });
+      expect(none.json()).toMatchObject({ available: false });
+      expect((await publicMarket.app.inject({ method: 'POST', url: `${base}/${a.id}/catalog/draft`, headers: admin.authHeader })).statusCode).toBe(503);
+
+      text.writeCatalogCopy = async (req: { title: string; genre: string }) => {
+        asked.push(req);
+        return { status: 'ok', requestId: null, usage: { costMinor: 0, costIsEstimate: true }, copy: {
+          zh: { title: '模型改写的中文名', intro: '节奏明快的电子乐，适合 Vlog。' },
+          ja: { title: '帰り道の残光', intro: '軽快なエレクトロ。Vlogに。' },
+          en: { title: 'Afterglow on the Way Home', intro: 'Bright, driving electronic for vlogs.' } } };
+      };
+      const missing = await publicMarket.app.inject({ url: `${base}/copy-missing`, headers: admin.authHeader });
+      expect(missing.json().available).toBe(true);
+      expect(missing.json().items.map((i: { id: string }) => i.id).sort()).toEqual([a.id, b.id].sort());
+      expect((await publicMarket.app.inject({ method: 'POST', url: `${base}/${a.id}/catalog/draft`, headers: support.authHeader })).statusCode).toBe(403);
+
+      const drafted = await publicMarket.app.inject({ method: 'POST', url: `${base}/${a.id}/catalog/draft`, headers: admin.authHeader });
+      expect(drafted.statusCode).toBe(200);
+      expect(asked[0]).toMatchObject({ title: '归途余光', genre: 'electronic' });
+      // The authored Chinese title is kept verbatim in Chinese, whatever the model offered.
+      expect(drafted.json().copy).toEqual({
+        zh: { title: '归途余光', intro: '节奏明快的电子乐，适合 Vlog。' },
+        ja: { title: '帰り道の残光', intro: '軽快なエレクトロ。Vlogに。' },
+        en: { title: 'Afterglow on the Way Home', intro: 'Bright, driving electronic for vlogs.' } });
+      const kept = (await publicMarket.app.inject({ method: 'POST', url: `${base}/${b.id}/catalog/draft`, headers: admin.authHeader })).json();
+      expect(kept.copy.ja).toEqual({ title: '川辺のテラス', intro: '軽快なエレクトロ。Vlogに。' });
+      expect(kept.rating).toBe(4.1);
+
+      // Nothing left; a further draft asks the model nothing.
+      expect((await publicMarket.app.inject({ url: `${base}/copy-missing`, headers: admin.authHeader })).json().items).toEqual([]);
+      await publicMarket.app.inject({ method: 'POST', url: `${base}/${a.id}/catalog/draft`, headers: admin.authHeader });
+      expect(asked).toHaveLength(2);
+      const { query } = await import('@yuha/db');
+      const audit = await query<{ subject_id: string }>(
+        `SELECT subject_id FROM audit_logs WHERE subject_type = 'official_bgm' AND action = 'official_bgm.catalog_draft'`, []);
+      expect(audit.map((r) => r.subject_id).sort()).toEqual([a.id, b.id].sort());
+    } finally {
+      if (original) text.writeCatalogCopy = original; else delete text.writeCatalogCopy;
+    }
+  }, 30_000);
+
   it('describes a track in three languages with tags and a score, and publishes every draft at once', async () => {
     const admin = await publicMarket.createUser({ role: 'admin' });
     const support = await publicMarket.createUser({ role: 'support' });

@@ -4,7 +4,7 @@ import { listOfficialBgm } from '@yuha/db';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import {
-  canBrowseOfficialBgm, changeOfficialBgm, decideOfficialBgmSaleRights, editOfficialBgmCatalog, officialBgmAdminItem, officialBgmCover, officialBgmItem,
+  canBrowseOfficialBgm, changeOfficialBgm, decideOfficialBgmSaleRights, draftOfficialBgmCopy, officialBgmCopyMissing, editOfficialBgmCatalog, officialBgmAdminItem, officialBgmCover, officialBgmItem,
   officialBgmPreview, officialBgmPublicationQueue, publishAllOfficialBgm,
 } from '../services/official-marketplace.js';
 
@@ -66,6 +66,14 @@ export default async function officialMarketplaceRoutes(app: FastifyInstance, { 
   app.post('/v1/admin/marketplace/bgm/:id/catalog', { preHandler: admin }, async (req, reply) =>
     reply.header('cache-control', 'no-store').send(
       await editOfficialBgmCatalog(idParam.parse(req.params).id, req.user!.id, officialBgmCatalogEdit.parse(req.body))),
+  );
+
+  app.get('/v1/admin/marketplace/bgm/copy-missing', { preHandler: admin }, async (_req, reply) =>
+    reply.header('cache-control', 'no-store').send(await officialBgmCopyMissing(ctx)),
+  );
+
+  app.post('/v1/admin/marketplace/bgm/:id/catalog/draft', { preHandler: admin }, async (req, reply) =>
+    reply.header('cache-control', 'no-store').send(await draftOfficialBgmCopy(ctx, idParam.parse(req.params).id, req.user!.id)),
   );
 
   app.post('/v1/admin/marketplace/bgm/:id/sale-rights', { preHandler: admin }, async (req, reply) =>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   OFFICIAL_BGM_ACTIONS, OFFICIAL_BGM_INTRO_MAX, OFFICIAL_BGM_LANGS, OFFICIAL_BGM_SALE_RIGHTS, OFFICIAL_BGM_TAGS_MAX,
   OFFICIAL_BGM_TRANSITIONS, type OfficialBgmSaleRights,
-  type OfficialBgmAction, type OfficialBgmAdminItem, type OfficialBgmBulkResult, type OfficialBgmLang, type OfficialBgmPublicationQueue,
+  type OfficialBgmAction, type OfficialBgmAdminItem, type OfficialBgmBulkResult, type OfficialBgmCopyGaps, type OfficialBgmLang, type OfficialBgmPublicationQueue,
 } from '@yuha/contracts';
 import { ApiError, apiFetch } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -233,6 +233,71 @@ function PublishAll({ queue, loading, onDone }: {
   );
 }
 
+/**
+ * Fills the languages tracks are missing with the text model, one track per
+ * request so thirty never wait behind one proxy timeout (product owner,
+ * 2026-11-30: Japanese and English readers saw Chinese titles). Only empty
+ * languages are filled; the API keeps what an editor wrote.
+ */
+function DraftCopy({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const [gaps, setGaps] = useState<OfficialBgmCopyGaps>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; count: number }>();
+  const [outcome, setOutcome] = useState<{ drafted: number; failed: number }>();
+
+  async function load() {
+    try {
+      setGaps(await apiFetch<OfficialBgmCopyGaps>(`${OFFICIAL_BGM_ADMIN}/copy-missing`));
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    }
+  }
+  useEffect(() => { void load(); }, []);
+
+  async function run() {
+    if (!gaps?.items.length || progress) return;
+    const items = gaps.items;
+    let drafted = 0;
+    let failed = 0;
+    setOutcome(undefined);
+    for (const [i, item] of items.entries()) {
+      setProgress({ done: i, count: items.length });
+      try {
+        await apiFetch(`${OFFICIAL_BGM_ADMIN}/${item.id}/catalog/draft`, { method: 'POST' });
+        drafted++;
+      } catch {
+        failed++;
+      }
+    }
+    setProgress(undefined);
+    setOutcome({ drafted, failed });
+    await load();
+    onDone();
+  }
+
+  const status = progress ? t('market.copyDraft.running', { done: progress.done + 1, count: progress.count })
+    : !gaps ? t(loadFailed ? 'market.admin.saveError' : 'market.copyDraft.loading')
+      : !gaps.items.length ? t('market.copyDraft.none')
+        : !gaps.available ? t('market.copyDraft.unavailable')
+          : t('market.copyDraft.pending', { count: gaps.items.length });
+  return (
+    <div className="market-publish-all">
+      <div className="market-admin__toolbar">
+        <p className="small muted" role="status">{status}</p>
+        {gaps?.available && gaps.items.length > 0 && <button type="button" className="btn" disabled={Boolean(progress)}
+          onClick={() => void run()}>{t('market.copyDraft.run')}</button>}
+      </div>
+      {gaps?.available && gaps.items.length > 0 && !progress && <p className="small muted">{t('market.copyDraft.help')}</p>}
+      {outcome && <p className="small" role="status">
+        {t('market.copyDraft.done', { count: outcome.drafted })}{' '}
+        {outcome.failed > 0 && t('market.copyDraft.failed', { count: outcome.failed })}
+      </p>}
+    </div>
+  );
+}
+
 function ImportedBgmDetails({ track }: { track: OfficialBgmAdminItem }) {
   const { t } = useI18n();
   const [cover, setCover] = useState<string>();
@@ -343,6 +408,7 @@ export function OfficialBgmManager() {
           <p className="small muted">{t('market.admin.lede')}</p>
         </header>
         <PublishAll queue={catalog.failed ? undefined : catalog.pendingPublication} loading={catalog.pending} onDone={catalog.reload} />
+        <DraftCopy onDone={catalog.reload} />
         {result && <p role="status" className="market-admin__result">{result}</p>}
         {catalog.items.length === 0 && catalog.pending && <Loading />}
         {catalog.items.length === 0 && !catalog.pending && !catalog.failed &&
@@ -365,7 +431,8 @@ export function OfficialBgmManager() {
                   catalog.replace(updated);
                   setResult(t('market.sale.saved', { title: updated.title, status: t(`market.sale.status.${updated.saleRights}`) }));
                 }} />
-                <CatalogEditor track={track} onSaved={(updated) => {
+                {/* Keyed by the stored words: after a draft fills them, the form shows them rather than stale blanks a save would write back. */}
+                <CatalogEditor key={JSON.stringify(track.copy ?? {})} track={track} onSaved={(updated) => {
                   catalog.replace(updated);
                   setResult(t('market.copy.saved', { title: updated.title }));
                 }} />

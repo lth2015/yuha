@@ -1,4 +1,5 @@
 import type { MusicIntent } from '@yuha/contracts';
+import type { CatalogCopyRequest, CatalogCopyResult } from './catalog-copy.js';
 import type { StoryboardRequest, StoryboardResult } from './storyboard.js';
 
 export interface TextUsage {
@@ -102,4 +103,6 @@ export interface TextProvider {
   rewriteLine?(req: LineRewriteRequest): Promise<LineRewriteResult>;
   /** The AI scene MV's storyboard from the song (text/storyboard.ts). Optional; the API falls back to a template. */
   writeStoryboard?(req: StoryboardRequest): Promise<StoryboardResult>;
+  /** An official BGM track's zh/ja/en title and intro (text/catalog-copy.ts). Optional; the admin page says when there is none. */
+  writeCatalogCopy?(req: CatalogCopyRequest): Promise<CatalogCopyResult>;
 }
