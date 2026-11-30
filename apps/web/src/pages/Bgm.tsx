@@ -18,6 +18,7 @@ import { apiFetch, newIdempotencyKey } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { formatTime, usePlayer } from '../lib/player';
 import { useSession } from '../lib/session';
+import { BgmScene } from '../components/PaperArt';
 
 /**
  * AI BGM (docs/BGM_STUDIO_PLAN.md): background music for a video, from a few
@@ -119,6 +120,7 @@ export default function Bgm() {
 
       <section className="panel bgm__form" aria-labelledby="bgm-form-heading">
         <h2 id="bgm-form-heading" className="sr-only">{t('bgm.form')}</h2>
+        <BgmScene scenario={choice.scenario} className="bgm__scene" />
         {group('bgm-scenario', t('bgm.scenario'), BGM_SCENARIOS, choice.scenario, (v) => set({ scenario: v }), (v) => `bgm.scenario.${v}`)}
         {group('bgm-genre', t('bgm.genre'), BGM_GENRES, choice.genre, (v) => set({ genre: v }), (v) => `bgm.genre.${v}`)}
         {group('bgm-mood', t('bgm.mood'), BGM_MOODS, choice.mood, (v) => set({ mood: v }), (v) => `bgm.mood.${v}`)}

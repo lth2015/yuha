@@ -147,10 +147,9 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       funnel,
       // §11.2/§11.3: modelled numbers are labelled, and nothing here is
       // presented as validated commercial performance.
-      disclaimer:
-        ctx.config.isDemo
-          ? 'demo mode: すべての金額・件数はシミュレーションです。事業成果の証拠にはなりません。'
-          : '上流コストの一部は契約確定前の予算前提値です。is_estimate 列を確認してください。',
+      // A key, not a sentence: the console says it in the reader's language
+      // (it was a Japanese sentence naming a database column).
+      disclaimer: ctx.config.isDemo ? 'demo' : 'estimates',
     };
   });
 

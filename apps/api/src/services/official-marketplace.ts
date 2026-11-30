@@ -136,7 +136,7 @@ export function fillCopy(current: OfficialBgmCopy | null, drafted: Record<Offici
  * One track per request, so thirty never sit behind one proxy timeout; the
  * page walks the list. Audited like an editor's change, under its own action.
  */
-export async function draftOfficialBgmCopy(ctx: AppContext, id: string, actorId: string) {
+export async function draftOfficialBgmCopy(ctx: AppContext, id: string, actorId: string | null) {
   const write = ctx.text.writeCatalogCopy?.bind(ctx.text);
   if (!write) throw new AppError('SERVICE_DISABLED', 'no text model can draft catalogue words', { reason: 'no_model' });
   const row = await withTx((tx) => getOfficialBgm(id, tx, 'share'));
@@ -156,7 +156,7 @@ export async function draftOfficialBgmCopy(ctx: AppContext, id: string, actorId:
     const rating = cur.rating === null || cur.rating === undefined ? null : Number(cur.rating);
     await setOfficialBgmCatalog(id, { copy, tags: cur.tags ?? [], rating }, tx);
     await writeAuditLog({
-      actorId, actorRole: 'admin', subjectType: 'official_bgm', subjectId: id, action: 'official_bgm.catalog_draft',
+      actorId, actorRole: actorId ? 'admin' : 'system', subjectType: 'official_bgm', subjectId: id, action: 'official_bgm.catalog_draft',
       reason: `Missing languages drafted by ${ctx.text.providerId}/${ctx.text.model}`,
       before: { copy: cur.copy }, after: { copy },
     }, tx);

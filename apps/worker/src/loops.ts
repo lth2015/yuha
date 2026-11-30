@@ -1,5 +1,5 @@
 import type { AppContext } from '@yuha/api';
-import { enabledTokensOn, expireStaleIntents, needsOperator, readerFor, runStablecoinScanPass, verifyConfiguredTokens } from '@yuha/api';
+import { draftOfficialBgmCopy, officialBgmCopyMissing, enabledTokensOn, expireStaleIntents, needsOperator, readerFor, runStablecoinScanPass, verifyConfiguredTokens } from '@yuha/api';
 import { describeError } from '@yuha/contracts';
 import {
   processWebhookEvent,
@@ -378,6 +378,9 @@ export async function webhookLoop(deps: LoopDeps): Promise<void> {
  *   - recover paid orders whose entitlement never landed (PAY-11);
  *   - cross-check the ledger against its derived counters and alert on drift.
  */
+/** When each official BGM track whose words failed may be tried again (maintenance, below). */
+const copyRetryAt = new Map<string, number>();
+
 export async function maintenanceLoop(deps: LoopDeps, intervalMs = 60_000): Promise<void> {
   const { ctx, log } = deps;
 
@@ -426,6 +429,34 @@ export async function maintenanceLoop(deps: LoopDeps, intervalMs = 60_000): Prom
       if (abandoned.length) {
         log('warn', 'released credits for jobs abandoned upstream', { count: abandoned.length });
       }
+    });
+
+    /*
+     * The official catalogue's words in zh/ja/en, drafted without anyone
+     * pressing the button (product owner, 2026-11-30: titles still did not
+     * switch language). A few tracks a minute; one that fails waits an hour
+     * before it is tried again, so a model outage costs one call per track
+     * per hour, not one a minute. Only empty languages are filled.
+     */
+    await step('official-bgm-copy', async () => {
+      const { available, items } = await officialBgmCopyMissing(ctx);
+      if (!available) return;
+      const now = Date.now();
+      let drafted = 0;
+      for (const item of items) {
+        if (drafted >= 3) break;
+        if ((copyRetryAt.get(item.id) ?? 0) > now) continue;
+        // Any attempt waits an hour before the next: a draft that still left a
+        // language empty must not be asked for again every minute.
+        copyRetryAt.set(item.id, now + 3_600_000);
+        try {
+          await draftOfficialBgmCopy(ctx, item.id, null);
+          drafted++;
+        } catch (err) {
+          log('warn', 'could not draft official BGM words', { bgmId: item.id, err: describeError(err) });
+        }
+      }
+      if (drafted) log('info', 'drafted official BGM words', { count: drafted });
     });
 
     await step('recover-ungranted-orders', async () => {

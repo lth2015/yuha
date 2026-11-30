@@ -75,6 +75,8 @@ const FILLED = [
   { surface: '--dusk-to', text: '#ffffff', floor: 4.5, what: 'the primary button, at its violet end' },
   { surface: '--dusk-lift-from', text: '#ffffff', floor: 4.5, what: 'the primary button hovered, blue end' },
   { surface: '--dusk-lift-to', text: '#ffffff', floor: 4.5, what: 'the primary button hovered, violet end' },
+  { surface: '--dusk-wash', text: '--dusk-ink', floor: 4.5, what: 'the secondary button, at its tinted end and hovered' },
+  { surface: '--surface-solid', text: '--dusk-ink', floor: 4.5, what: 'the secondary button, at its white end' },
   { surface: '--petal', text: '--ink', floor: 4.5, what: 'the play button and a playing mark' },
   { surface: '--petal-lift', text: '--ink', floor: 4.5, what: 'the play button, hovered' },
   { surface: '--petal-soft', text: '--ink', floor: 4.5, what: 'a chosen chip' },
@@ -307,6 +309,8 @@ const DECORATIVE = [
   '.market-hero::before',
   '.market-hero::after',
   '.market-hero h1::after',
+  // The AI BGM viewfinder behind the form: a drawing, never text.
+  '.bgm__scene',
 ];
 
 /** Comments out, so a prose comment above a rule is never read as a selector. */
