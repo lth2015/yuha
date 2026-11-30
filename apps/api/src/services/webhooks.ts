@@ -703,7 +703,7 @@ async function refundSubject(
  * for subscriptions and renewals, and a second copy in the dispute handler
  * would have been the old bug, still there, under a different name.
  */
-async function reverseEntitlements(
+export async function reverseEntitlements(
   ctx: AppContext,
   params: { subject: RefundSubject; reversedMinor: number; reasonTag: 'refund' | 'dispute_lost' },
   tx: Tx,
@@ -1000,6 +1000,7 @@ async function handleRefund(ctx: AppContext, event: StripeEventLike): Promise<vo
       totalRefundedMinor: settled.total,
       paidMinor: subject.amountMinor,
       currency: typeof obj['currency'] === 'string' ? obj['currency'] : 'jpy',
+      bought: order && (order.price_key === 'market_license' || order.price_key === 'official_bgm_license') ? 'licence' : 'credits',
     });
   }
 }

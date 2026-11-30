@@ -74,8 +74,16 @@ async function sendOnce(
 
 export async function noticeRefund(
   ctx: AppContext,
-  params: { userId: string; ref: string; amountMinor: number; totalRefundedMinor: number; paidMinor: number; currency: string },
+  params: {
+    userId: string; ref: string; amountMinor: number; totalRefundedMinor: number; paidMinor: number; currency: string;
+    /** How the money goes back: a card refund takes the issuer's time, a stablecoin refund is a transfer already made. */
+    channel?: 'card' | 'stablecoin';
+    /** What the payment bought: credits are withdrawn, a licence closes on a full refund. */
+    bought?: 'credits' | 'licence';
+  },
 ): Promise<void> {
+  const channel = params.channel ?? 'card';
+  const bought = params.bought ?? 'credits';
   const amount = money(params.amountMinor, params.currency);
   const total = money(params.totalRefundedMinor, params.currency);
   const paid = money(params.paidMinor, params.currency);
@@ -90,22 +98,34 @@ export async function noticeRefund(
         `YUHA でのお支払い（${paid}）について、${amount} の返金を行いました。`,
         full ? 'これでお支払いの全額が返金されました。' : `これまでの返金額の合計は ${total} です。`,
         '',
-        'カードへの反映には、カード会社により数日から数週間かかることがあります。',
-        '返金に伴い、未使用の回数は取り消されています。',
+        channel === 'card'
+          ? 'カードへの反映には、カード会社により数日から数週間かかることがあります。'
+          : 'ご指定のウォレットへの送金を行いました。',
+        bought === 'credits'
+          ? '返金に伴い、未使用の回数は取り消されています。'
+          : full ? '全額返金に伴い、ライセンスとダウンロードは終了しました。' : 'ライセンスはそのまま有効です。',
       ].join('\n'),
       [
         `您在 YUHA 的付款（${paid}）已退款 ${amount}。`,
         full ? '付款已全额退还。' : `目前累计退款 ${total}。`,
         '',
-        '退款到账时间取决于发卡机构，一般需要几天到几周。',
-        '退款后，尚未使用的额度已相应取消。',
+        channel === 'card'
+          ? '退款到账时间取决于发卡机构，一般需要几天到几周。'
+          : '退款已转入你的钱包。',
+        bought === 'credits'
+          ? '退款后，尚未使用的额度已相应取消。'
+          : full ? '全额退款后，授权和下载已关闭。' : '授权仍然有效。',
       ].join('\n'),
       [
         `We have refunded ${amount} of your YUHA payment (${paid}).`,
         full ? 'Your payment has now been refunded in full.' : `Refunded so far: ${total}.`,
         '',
-        'Depending on your card issuer, it can take a few days to a few weeks to appear.',
-        'Unused credits from that payment have been withdrawn.',
+        channel === 'card'
+          ? 'Depending on your card issuer, it can take a few days to a few weeks to appear.'
+          : 'The refund has been sent to your wallet.',
+        bought === 'credits'
+          ? 'Unused credits from that payment have been withdrawn.'
+          : full ? 'With the full refund, the licence and its download have ended.' : 'The licence stays in place.',
       ].join('\n'),
     ),
   });

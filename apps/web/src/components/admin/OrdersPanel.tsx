@@ -1,9 +1,68 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { LOCALES, formatMoney } from '../../lib/money';
 import { formatJst, useSession } from '../../lib/session';
 import { Badge, ErrorNotice } from '../common';
+
+/**
+ * Recording a refund sent outside Stripe (a stablecoin transfer back). The
+ * running total, the transfer's evidence and a reason; the server takes back
+ * what the money bought and tells the buyer (services/manual-refund.ts).
+ * Card orders never show this: their refund is made, and recorded, in Stripe.
+ */
+function ManualRefund({ row, onDone, onCancel }: { row: Row; onDone: () => void; onCancel: () => void }) {
+  const { t, lang } = useI18n();
+  const [total, setTotal] = useState(String(row.amountMinor));
+  const [evidence, setEvidence] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const amount = Number(total);
+  // More than is already recorded, and no more than was paid.
+  const inRange = amount - row.refundedMinor > 0 && row.amountMinor - amount >= 0;
+  const ok = Number.isInteger(amount) && inRange && evidence.trim().length >= 3 && reason.trim().length >= 3;
+  return (
+    <form className="stack stack--tight admin-refund" onSubmit={async (e) => {
+      e.preventDefault();
+      if (!ok || busy) return;
+      setBusy(true);
+      setError(null);
+      try {
+        await apiFetch(`/v1/admin/orders/${row.orderId}/manual-refund`, {
+          method: 'POST', body: { totalRefundedMinor: amount, evidence: evidence.trim(), reason: reason.trim() },
+        });
+        onDone();
+      } catch (err) {
+        setError(err);
+      } finally {
+        setBusy(false);
+      }
+    }}>
+      <p className="small muted" style={{ margin: 0 }}>{t('admin.orders.manualRefund.help', {
+        paid: formatMoney(row.amountMinor, row.currency, LOCALES[lang]),
+      })}</p>
+      <label className="field">
+        <span>{t('admin.orders.manualRefund.total')}</span>
+        <input type="number" inputMode="numeric" min={row.refundedMinor + 1} max={row.amountMinor} value={total}
+          onChange={(e) => setTotal(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t('admin.orders.manualRefund.evidence')}</span>
+        <input type="text" maxLength={200} value={evidence} onChange={(e) => setEvidence(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t('admin.orders.manualRefund.reason')}</span>
+        <input type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <ErrorNotice error={error} />
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <button type="submit" className="btn btn--primary btn--sm" disabled={!ok || busy}>{t('admin.orders.manualRefund.confirm')}</button>
+        <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={onCancel}>{t('admin.orders.manualRefund.cancel')}</button>
+      </div>
+    </form>
+  );
+}
 
 /**
  * Every order across accounts, newest first, with how it was paid.
@@ -36,7 +95,7 @@ const METHODS = ['', 'card', 'jpyc', 'usdc', 'netx'] as const;
 
 export function OrdersPanel() {
   const { t, lang } = useI18n();
-  const { runtime } = useSession();
+  const { runtime, me } = useSession();
   const [status, setStatus] = useState('');
   const [method, setMethod] = useState('');
   const [email, setEmail] = useState('');
@@ -44,6 +103,8 @@ export function OrdersPanel() {
   const [more, setMore] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // The order whose refund is being recorded: its form opens in a full-width row under it.
+  const [refunding, setRefunding] = useState<string | null>(null);
 
   const stripeBase = runtime?.stripePublishableKey?.startsWith('pk_test_')
     ? 'https://dashboard.stripe.com/test/payments/'
@@ -132,7 +193,8 @@ export function OrdersPanel() {
             </thead>
             <tbody>
               {rows.map((o) => (
-                <tr key={o.orderId}>
+                <Fragment key={o.orderId}>
+                <tr>
                   <td className="muted" style={{ whiteSpace: 'normal', minWidth: '7em' }}>{formatJst(o.createdAt, true)}</td>
                   {/* An address may break: on a tablet the table otherwise ran past its last column. */}
                   <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: '9em' }}>{o.email}</td>
@@ -162,8 +224,23 @@ export function OrdersPanel() {
                         Stripe ↗
                       </a>
                     )}
+                    {me?.role === 'admin' && o.method !== 'card' && (o.status === 'paid' || o.status === 'partially_refunded')
+                      && refunding !== o.orderId && (
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => setRefunding(o.orderId)}>
+                        {t('admin.orders.manualRefund')}
+                      </button>
+                    )}
                   </td>
                 </tr>
+                {refunding === o.orderId && (
+                  <tr>
+                    <td colSpan={8}>
+                      <ManualRefund row={o} onCancel={() => setRefunding(null)}
+                        onDone={() => { setRefunding(null); void load(false); }} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

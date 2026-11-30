@@ -81,5 +81,5 @@ Keys `checkout.{bgm,song}.*`, `checkout.licence.refund` and `checkout.label.term
 
 ## Open points
 
-- **A stablecoin-paid licence has no refund path in the system.** A refund made by hand outside Stripe will not close the licence by itself. Support would need an admin action for it, which is not built yet.
+- **Stablecoin refunds:** a refund sent from the wallet is recorded in the console under 订单 → 「记录站外退款」. That runs the card refund's path: a full refund closes the licence (`docs/OPERATIONS.md` §5).
 - **"Successful download" is never recorded.** That is deliberate, per the owner's decision above. The rule is applied by support.
