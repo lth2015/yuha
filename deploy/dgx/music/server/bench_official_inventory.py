@@ -33,6 +33,7 @@ import csv
 import hashlib
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -70,6 +71,12 @@ def read_manifest(path: Path) -> tuple[list[dict], list[str]]:
         rows = []
         for raw in reader:
             row = {c: (raw.get(c) or "").strip() for c in COLUMNS}
+            # The file column names a master; "masters/01.mp3" and "01.mp3" are
+            # the same file, as the import page reads it (manifestMasterName in
+            # packages/contracts/src/official-bgm-batch.ts). Without this a
+            # batch whose sheet says masters/… had no audio under its ids and
+            # every file listed again as a nameless track (batch-01, 2026-11-30).
+            row["file"] = re.sub(r"^\.?/?masters/", "", row["file"], flags=re.IGNORECASE)
             if any(row.values()):
                 rows.append(row)
     if not rows:
