@@ -32,6 +32,14 @@ interface SceneMvView {
 const STYLES = ['neon_rain', 'seaside_sunset', 'soft_watercolor'] as const;
 /** The two lengths the server sells: one eight-second shot, or two (docs/AI_VIDEO_LITE_PLAN.md). */
 const LENGTHS = [15, 8] as const;
+/**
+ * The lengths a song of `duration` can have. A song of 8 to 15 seconds cannot
+ * hold fifteen, but the server makes "15" two scenes over the whole of it
+ * (services/scene-mv.ts, sceneMvSpan), so it is offered as the whole song.
+ */
+const lengthsFor = (duration: number) => LENGTHS.filter((n) => n <= duration + 0.5 || (n === 15 && duration >= 8));
+/** Whether "15" means the whole song for this duration. */
+const wholeSong = (n: number, duration: number) => n === 15 && duration + 0.5 < 15;
 const ongoing = (mv: SceneMvView) => ['queued', 'generating', 'composing'].includes(mv.status);
 const ended = (mv: SceneMvView) => ['ready', 'failed', 'cancelled'].includes(mv.status);
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0').replace(/\.0$/, '')}`;
@@ -61,12 +69,14 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
   const [busy, setBusy] = useState(false);
   const [checkingStart, setCheckingStart] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const lengths = LENGTHS.filter((n) => n <= duration + 0.5);
+  const lengths = lengthsFor(duration);
   const [length, setLength] = useState<number>(lengths[0] ?? 8);
   const lines = useMemo(() => timings ? timedLinesFor(timings, true) : [], [timings]);
   const [localExcerpt, setLocalExcerpt] = useState(() => recommendExcerpt(lines, duration, lengths[0] ?? 8, savedExcerptStart(trackId)));
   const selection = excerpt ?? localExcerpt;
   const start = selection.start;
+  /** The seconds the video will cover: the whole song when "15" is more than it holds. */
+  const span = wholeSong(length, duration) ? duration : length;
   const selectExcerpt = (next: Excerpt) => onExcerptChange ? onExcerptChange(next) : setLocalExcerpt(next);
   useEffect(() => {
     if (!excerpt) setLocalExcerpt(ex => resizeExcerpt(ex, ex.duration, duration, lines));
@@ -261,11 +271,11 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
     {loaded && !mv && lengths.length > 0 && <form className="scene-mv__form" onSubmit={(e) => { e.preventDefault(); void plan(); }}>
       <fieldset disabled={busy}>
         <legend>{t('sceneMv.clip')}</legend>
-        <p className="scene-mv__time"><strong>{clock(start)} — {clock(start + length)}</strong><span>{t('sceneMv.seconds', { n: length })}</span></p>
+        <p className="scene-mv__time"><strong>{clock(start)} — {clock(start + span)}</strong><span>{t('sceneMv.seconds', { n: Math.round(span) })}</span></p>
         <div className="chips" role="group" aria-label={t('sceneMv.length')}>
           {lengths.map((n) => <button key={n} type="button" className="chip chip--btn" aria-pressed={length === n}
             onClick={() => { setLength(n); selectExcerpt(resizeExcerpt(selection, n, duration, lines)); }}>
-            {t(n === 8 ? 'sceneMv.length.8' : 'sceneMv.length.15')}
+            {t(n === 8 ? 'sceneMv.length.8' : wholeSong(n, duration) ? 'sceneMv.length.whole' : 'sceneMv.length.15')}
           </button>)}
         </div>
         <ExcerptPicker excerpt={selection} songSeconds={duration} onChange={selectExcerpt} onListen={onListen} disabled={busy} />

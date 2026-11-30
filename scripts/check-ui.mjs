@@ -456,7 +456,7 @@ async function openSceneMv(page, state) {
   // Open by default where it is offered (#211); click only if it is still folded.
   if (!(await page.locator('.scene-mv-entry').evaluate((d) => d.open))) await page.locator('.scene-mv-entry > summary').click();
   await page.waitForSelector('.scene-mv', { timeout: 10_000 });
-  if (state === 'setup') await page.waitForSelector('.scene-mv__styles img');
+  if (state === 'setup') await page.waitForSelector('.scene-mv__styles .scene-mv__swatch');
   else await page.waitForSelector(draft ? '.scene-mv__shots' : ['progress', 'queued', 'composing', 'cancelling'].includes(state) ? '.scene-mv__progress' : state === 'ready' ? '.scene-mv__result' : '.scene-mv [role="status"]');
   if (confirms.includes(state)) {
     await page.locator('.scene-mv__draft .btn--primary').click();

@@ -440,6 +440,32 @@ it('offers 8 seconds as one scene, and only the lengths that fit the song', asyn
   expect(host.textContent).toContain('Staff test · no credit used');
 });
 
+it('offers a song of 8 to 15 seconds whole, as two scenes over all of it', async () => {
+  const writes: unknown[] = [];
+  vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+    if (init.method === 'GET') return Response.json({ items: [] });
+    writes.push(JSON.parse(init.body as string));
+    return Response.json({ ...job, status: 'draft', drawn: 0, seconds: 15, clipStart: 0, clipEnd: 12, priceUnits: 0,
+      shots: [{ idx: 0, status: 'pending', prompt: 'A quiet sea' }, { idx: 1, status: 'pending', prompt: 'A quiet shore' }] });
+  });
+  await mount({ duration: 12 });
+  // The whole song is the first choice: it is the longest video the song allows.
+  expect(host.querySelector('.scene-mv__time')?.textContent).toBe('0:00 — 0:1212 seconds');
+  await click('8 seconds · one scene');
+  expect(host.querySelector('.scene-mv__time')?.textContent).toBe('0:01.4 — 0:09.48 seconds');
+  await click('Whole song · two scenes');
+  expect(host.querySelector('.scene-mv__time')?.textContent).toBe('0:00 — 0:1212 seconds');
+  await click('Review the storyboard');
+  expect(writes).toEqual([{ start: 0, seconds: 15, style: 'neon_rain', description: '', endCard: true }]);
+});
+
+it('does not offer the whole song when it is shorter than one scene', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ items: [] }));
+  await mount({ duration: 7.8 });
+  expect(host.textContent).not.toContain('Whole song');
+  expect(host.textContent).toContain('8 seconds · one scene');
+});
+
 it('saves the reviewed storyboard before starting and shows the server queue state', async () => {
   const writes: string[] = [];
   const draft = { ...job, status: 'draft', drawn: 0, shots: [0, 1, 2, 3].map((idx) => ({ idx, status: 'pending', prompt: `Scene ${idx}` })) };
