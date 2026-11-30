@@ -8,6 +8,7 @@ import { ErrorNotice } from '../components/common';
 import { formatJst } from '../lib/session';
 import { SongCard } from '../components/SongCard';
 import { LocalVideos } from '../components/LocalVideos';
+import { BgmLicences } from '../components/BgmLicences';
 import './Library.css';
 import { PaperCassette } from '../components/PaperArt';
 
@@ -159,6 +160,7 @@ export default function Library() {
 
       {/* Videos made on this device: the server keeps none (lib/local-videos.ts). */}
       <LocalVideos />
+      <BgmLicences />
 
       <section className="library-songs" aria-labelledby="library-songs-title">
         <h2 id="library-songs-title">{t('lib.songs')}</h2>

@@ -141,6 +141,7 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
         idempotencyKey: body.idempotencyKey,
         tokenKey: body.tokenKey,
         payer: body.payer,
+        role: req.user!.role,
         ...(body.trackId ? { trackId: body.trackId } : {}),
       });
     },

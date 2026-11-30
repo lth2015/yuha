@@ -169,7 +169,7 @@ describe('official BGM catalogue', () => {
     const item = list.json().items[0];
     expect(item).toEqual({ id: created.id, title: input.title, genre: 'lofi', scenario: 'travel', mood: 'calm',
       durationSeconds: expect.any(Number), previewSeconds: expect.any(Number),
-      copy: {}, tags: [], rating: expect.any(Number) });
+      copy: {}, tags: [], rating: expect.any(Number), onSale: false, licensed: false });
     // A new track's editorial score starts in 3.8–4.5 (product owner, 2026-11-27).
     expect(item.rating).toBeGreaterThanOrEqual(3.8);
     expect(item.rating).toBeLessThanOrEqual(4.5);

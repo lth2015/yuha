@@ -236,7 +236,7 @@ const MUTATIONS = [
     name: 'grantLicense-reads-created-from-affectedRows',
     file: 'packages/db/src/market.ts',
     from: `  const row = await queryOne<{ order_id: string }>(
-    \`SELECT order_id FROM track_licenses WHERE track_id = ? AND buyer_id = ?\`,
+    \`SELECT order_id FROM track_licenses WHERE track_id = ? AND buyer_id = ? AND revoked_at IS NULL\`,
     [params.trackId, params.buyerId],
     tx,
   );

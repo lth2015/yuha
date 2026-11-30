@@ -131,6 +131,7 @@ const CASES: Record<string, (u: TestUser, other: TestUser) => Promise<string>> =
   },
   'paid-order-granted': (u) => order(u, 'drop_5', 'paid', true),
   'paid-licence-order-has-its-licence': (u) => order(u, 'market_license', 'paid', true),
+  'paid-official-bgm-order-has-its-licence': (u) => order(u, 'official_bgm_license', 'paid', true),
   'unpaid-order-grants-nothing': async (u) => {
     const id = await order(u, 'drop_5', 'pending', false);
     await grantFor(u, id);

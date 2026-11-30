@@ -87,6 +87,19 @@ export interface OfficialBgmItem extends OfficialBgmMetadata {
   rating: number | null;
 }
 
+/** What the library shows one visitor: whether they may buy it now, and whether they already hold a licence. */
+export interface OfficialBgmShopItem extends OfficialBgmItem {
+  onSale: boolean;
+  licensed: boolean;
+}
+
+/** A licence this person holds (GET /v1/me/bgm-licences): the track as it is now, and whether it is still listed. */
+export interface OfficialBgmLicenceView extends OfficialBgmItem {
+  licensedAt: string;
+  /** False once the track has left the library; the licence and its download stand. */
+  listed: boolean;
+}
+
 export interface OfficialBgmAdminItem extends OfficialBgmItem {
   state: OfficialBgmState;
   saleRights: OfficialBgmSaleRights;

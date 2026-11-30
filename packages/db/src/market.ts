@@ -51,7 +51,7 @@ export async function grantLicense(
     tx,
   );
   const row = await queryOne<{ order_id: string }>(
-    `SELECT order_id FROM track_licenses WHERE track_id = ? AND buyer_id = ?`,
+    `SELECT order_id FROM track_licenses WHERE track_id = ? AND buyer_id = ? AND revoked_at IS NULL`,
     [params.trackId, params.buyerId],
     tx,
   );
@@ -64,13 +64,29 @@ export async function grantLicense(
 /** Ownership OR an active license authorises downloads for this buyer. */
 export async function hasLicense(trackId: string, buyerId: string): Promise<boolean> {
   const row = await queryOne<{ id: string }>(
-    `SELECT id FROM track_licenses WHERE track_id = ? AND buyer_id = ?`,
+    `SELECT id FROM track_licenses WHERE track_id = ? AND buyer_id = ? AND revoked_at IS NULL`,
     [trackId, buyerId],
   );
   return !!row;
 }
 
 export async function countLicenses(trackId: string): Promise<number> {
-  const row = await queryOne<{ n: number }>(`SELECT COUNT(*) AS n FROM track_licenses WHERE track_id = ?`, [trackId]);
+  const row = await queryOne<{ n: number }>(`SELECT COUNT(*) AS n FROM track_licenses WHERE track_id = ? AND revoked_at IS NULL`, [trackId]);
   return Number(row?.n ?? 0);
+}
+
+/**
+ * A full refund closes the licence its order paid for, song or official BGM,
+ * and keeps the row (migrations 0047, 0048). Returns how many were closed.
+ */
+export async function revokeLicencesForOrder(orderId: string, reason: string, tx: PoolConnection): Promise<number> {
+  const a = await execute(
+    `UPDATE track_licenses SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = ? WHERE order_id = ? AND revoked_at IS NULL`,
+    [reason, orderId], tx,
+  );
+  const b = await execute(
+    `UPDATE official_bgm_licenses SET revoked_at = UTC_TIMESTAMP(3), revoke_reason = ? WHERE order_id = ? AND revoked_at IS NULL`,
+    [reason, orderId], tx,
+  );
+  return Number(a.affectedRows ?? 0) + Number(b.affectedRows ?? 0);
 }
