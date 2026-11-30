@@ -515,22 +515,28 @@ async function keepDeviceVideos(page) {
   await page.waitForSelector('.local-videos__item', { timeout: 10_000 });
   // LocalVideos.css is its own chunk: measured the moment the list appears, the
   // buttons can still be unstyled (CI failed once on 44px, then passed on re-run).
-  // Give the layout up to five seconds to settle; a real regression still fails below.
+  // Give the layout up to twenty seconds to settle: five was not enough on a
+  // busy CI runner (it failed again on master after #227, never locally in
+  // repeated runs). A real regression still fails below, now with the sizes.
   await page
     .waitForFunction(() => [...document.querySelectorAll('.local-videos__actions button')].every((b) => {
       const r = b.getBoundingClientRect();
       return r.width >= 44 && r.height >= 44;
-    }), null, { timeout: 5_000 })
+    }), null, { timeout: 20_000 })
     .catch(() => undefined);
   const problems = await page.evaluate(() => {
     const problems = [];
     for (const item of document.querySelectorAll('.local-videos__item')) {
-      const actions = [...item.querySelectorAll('.local-videos__actions button')].map((el) => el.getBoundingClientRect());
+      const buttons = [...item.querySelectorAll('.local-videos__actions button')];
+      const actions = buttons.map((el) => el.getBoundingClientRect());
       if (actions.length !== 2 || Math.abs(actions[0].top - actions[1].top) > 2) {
         problems.push('Video save and delete must share one action row.');
       }
       if (actions.some((r) => r.width < 44 || r.height < 44)) {
-        problems.push('Video actions must provide 44px touch targets.');
+        // Say what was measured: this failed in CI only, twice, and a bare
+        // "44px" left nothing to reproduce it from.
+        const seen = buttons.map((el, i) => `"${(el.textContent || el.getAttribute('aria-label') || '').trim()}" ${Math.round(actions[i].width)}×${Math.round(actions[i].height)}`);
+        problems.push(`Video actions must provide 44px touch targets (${seen.join(', ')}; card ${Math.round(item.getBoundingClientRect().width)}px, fonts ${document.fonts.status}).`);
       }
     }
     const songs = document.querySelector('section.library-songs[aria-labelledby]');
