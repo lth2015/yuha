@@ -3,6 +3,7 @@ import {
   getProductVersion,
   openOrderReview,
   grantLicense,
+  grantOfficialBgmLicense,
   grantUnits,
   markEntitlementGranted,
   withTx,
@@ -66,14 +67,19 @@ export async function grantEntitlementForOrder(order: OrderRow, tx: Tx): Promise
   // A subscription's first period is granted by invoice.paid, keyed on the
   // invoice, so a checkout or a settlement must not also grant one (PAY-06).
   /*
-   * An official BGM licence is never generation credits. Until its own
-   * fulfilment exists (a licence row on the track, then the download), an
-   * order for it is not delivered here — and the generic routes refuse to
-   * create one. Without this branch it would fall to `kind === 'one_time'`
-   * below and be handed one song credit.
+   * An official BGM licence is never generation credits: it is a licence row
+   * on the catalogue track (migration 0047), checked before the
+   * `kind === 'one_time'` branch below could hand over one song credit.
    */
   if (product.price_key === 'official_bgm_license') {
-    throw new Error(`official BGM licence order ${order.id} has no fulfilment in this build`);
+    const bgmId = (order.metadata['bgm_id'] as string | undefined) ?? null;
+    if (!bgmId) throw new Error(`official BGM licence order ${order.id} is missing its bgm_id`);
+    const { created } = await grantOfficialBgmLicense(
+      { bgmId, buyerId: order.user_id, orderId: order.id, pricePaid: order.amount_minor, currency: order.currency }, tx,
+    );
+    if (!created) return { delivered: false, reason: 'already_licensed' };
+    await markEntitlementGranted(order.id, tx);
+    return { delivered: true };
   }
   if (product.price_key === 'market_license') {
     // Market sale: no credits — the buyer receives a per-track license and

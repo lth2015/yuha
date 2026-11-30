@@ -1,13 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { AppError, BGM_GENRES, officialBgmAction, officialBgmCatalogEdit, officialBgmPublishAll, officialBgmSaleRightsDecision } from '@yuha/contracts';
-import { listOfficialBgm } from '@yuha/db';
+import { AppError, BGM_GENRES, IDEMPOTENCY_HEADER, idempotencyKeySchema, type OfficialBgmShopItem, officialBgmAction, officialBgmCatalogEdit, officialBgmPublishAll, officialBgmSaleRightsDecision } from '@yuha/contracts';
+import { getOfficialBgm, listOfficialBgm, officialBgmLicensedIds, withTx } from '@yuha/db';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import {
-  canBrowseOfficialBgm, changeOfficialBgm, decideOfficialBgmSaleRights, draftOfficialBgmCopy, officialBgmCopyMissing, editOfficialBgmCatalog, officialBgmAdminItem, officialBgmCover, officialBgmItem,
+  canBrowseOfficialBgm, canBuyOfficialBgm, officialBgmOnSale, changeOfficialBgm, decideOfficialBgmSaleRights, draftOfficialBgmCopy, officialBgmCopyMissing, editOfficialBgmCatalog, officialBgmAdminItem, officialBgmCover, officialBgmItem,
   officialBgmPreview, officialBgmPublicationQueue, publishAllOfficialBgm,
 } from '../services/official-marketplace.js';
 
+import { createOfficialBgmCheckout, officialBgmMasterDownload } from '../services/official-bgm-sales.js';
 import officialBgmUploadRoutes from './official-bgm-upload.js';
 
 const idParam = z.object({ id: z.string().uuid() });
@@ -31,8 +32,13 @@ export default async function officialMarketplaceRoutes(app: FastifyInstance, { 
     assertBrowsable(req);
     const p = query.parse(req.query);
     const rows = await listOfficialBgm({ genre: p.genre, search: p.q, offset: p.offset, limit: PAGE_SIZE + 1 });
+    const page = rows.slice(0, PAGE_SIZE);
+    const selling = canBuyOfficialBgm(ctx.config.OFFICIAL_BGM_MARKETPLACE_SALES, req.user?.role);
+    const held = req.user ? await officialBgmLicensedIds(req.user.id, page.map((r) => r.id)) : new Set<string>();
     return reply.header('cache-control', 'no-store').send({
-      items: rows.slice(0, PAGE_SIZE).map(officialBgmItem),
+      items: page.map((row): OfficialBgmShopItem => ({
+        ...officialBgmItem(row), onSale: selling && officialBgmOnSale(row), licensed: held.has(row.id),
+      })),
       nextOffset: rows.length > PAGE_SIZE ? p.offset + PAGE_SIZE : null,
     });
   });
@@ -41,6 +47,36 @@ export default async function officialMarketplaceRoutes(app: FastifyInstance, { 
     assertBrowsable(req);
     return reply.header('cache-control', 'no-store').send(await officialBgmPreview(ctx, idParam.parse(req.params).id, false));
   });
+
+  // One listed track, for the purchase confirmation page: what is being bought, named.
+  app.get('/v1/marketplace/bgm/:id', { preHandler: app.optionalAuth }, async (req, reply) => {
+    assertBrowsable(req);
+    const row = await withTx((tx) => getOfficialBgm(idParam.parse(req.params).id, tx, 'share'));
+    if (!row || row.state !== 'published') throw new AppError('NOT_FOUND', 'BGM not found');
+    const held = req.user ? await officialBgmLicensedIds(req.user.id, [row.id]) : new Set<string>();
+    const item: OfficialBgmShopItem = { ...officialBgmItem(row),
+      onSale: canBuyOfficialBgm(ctx.config.OFFICIAL_BGM_MARKETPLACE_SALES, req.user?.role) && officialBgmOnSale(row),
+      licensed: held.has(row.id) };
+    return reply.header('cache-control', 'no-store').send(item);
+  });
+
+  // Buying a licence for one track (services/official-bgm-sales.ts). 202 with the checkout URL, as the song licence does.
+  app.post('/v1/marketplace/bgm/:id/purchase', { preHandler: app.requireAgeConfirmed }, async (req, reply) => {
+    assertBrowsable(req);
+    const rawKey = req.headers[IDEMPOTENCY_HEADER];
+    const key = idempotencyKeySchema.safeParse(Array.isArray(rawKey) ? rawKey[0] : rawKey);
+    if (!key.success) {
+      throw new AppError('VALIDATION_FAILED', key.error.issues[0]?.message ?? `a valid ${IDEMPOTENCY_HEADER} header is required`);
+    }
+    return reply.status(202).send(await createOfficialBgmCheckout(ctx, {
+      userId: req.user!.id, role: req.user!.role, bgmId: idParam.parse(req.params).id, idempotencyKey: key.data,
+    }));
+  });
+
+  // The full master, for a licence holder only; a licence outlives the track being taken down.
+  app.get('/v1/marketplace/bgm/:id/master', { preHandler: app.requireAuth }, async (req, reply) =>
+    reply.header('cache-control', 'no-store').send(await officialBgmMasterDownload(ctx, idParam.parse(req.params).id, req.user!.id)),
+  );
 
   app.get('/v1/admin/marketplace/bgm', { preHandler: admin }, async (req, reply) => {
     const p = query.parse(req.query);

@@ -87,6 +87,12 @@ export interface OfficialBgmItem extends OfficialBgmMetadata {
   rating: number | null;
 }
 
+/** What the library shows one visitor: whether they may buy it now, and whether they already hold a licence. */
+export interface OfficialBgmShopItem extends OfficialBgmItem {
+  onSale: boolean;
+  licensed: boolean;
+}
+
 export interface OfficialBgmAdminItem extends OfficialBgmItem {
   state: OfficialBgmState;
   saleRights: OfficialBgmSaleRights;

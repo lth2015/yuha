@@ -3195,6 +3195,10 @@ textarea.is-full { border-color: var(--danger); }
 .market-tags { list-style: none; margin: 0 0 var(--s1); padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .market-tag { font-size: var(--t-caption); padding: 2px 10px; border-radius: 999px; background: rgb(255 255 255 / 70%); border: 1px solid var(--line, #e4e2db); color: var(--muted); }
 .market-rating-note { margin: 0; }
+/* Buy, or download once bought: under the words, so the card's play button keeps its place. */
+.market-track__buy { margin-top: var(--s1); }
+a.market-track__buy { display: flex; }
+a.market-track__buy, .market-track__buy .btn { width: fit-content; max-width: 100%; white-space: normal; text-align: center; }
 .market-copy { border: 1px solid var(--line, #e4e2db); border-radius: 12px; padding: var(--s2); display: grid; gap: var(--s2); }
 .market-copy legend { padding: 0 6px; font-weight: 600; }
 .market-track__text h2, .market-admin__info h3 { margin: 0 0 3px; font-size: var(--t-lead); }

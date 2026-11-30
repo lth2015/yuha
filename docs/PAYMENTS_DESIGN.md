@@ -47,10 +47,16 @@ unchanged — every open channel, card and stablecoin alike.
 - **Card needs its own Stripe Price:** `STRIPE_PRICE_ID_OFFICIAL_BGM_LICENSE`,
   required once sales are on. It cannot share the song licence's Price: the
   catalogue check refuses a duplicated id.
-- **Not yet sold.** The purchase route, its fulfilment (a licence row per
-  track, the master download, the licence certificate) and the terms section
-  for it follow; sales stay `off` until the terms and checkout copy are
-  reviewed by counsel.
+- **Sold from the library (2026-11-30).** `POST /v1/marketplace/bgm/:id/purchase`
+  (card) and the stablecoin quote with the track as `trackId` run the same
+  checks (`officialBgmForSale`). The buyer goes through `/checkout/confirm`,
+  which names the track and the licence. Fulfilment writes one
+  `official_bgm_licenses` row (migration 0047), never credits. The holder
+  downloads the master from `GET /v1/marketplace/bgm/:id/master`.
+- **Who may buy today:** sales stay `staff` until the product owner has
+  reviewed the terms (section 4b, a draft) and the confirmation-screen
+  wording. Then they move to `all`. A licence order paid for but not
+  delivered is caught by the invariant `paid-official-bgm-order-has-its-licence`.
 
 ## 2. The matrix — the whole rule
 

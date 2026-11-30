@@ -1,6 +1,6 @@
 import type { OfficialBgmCopy, OfficialBgmMetadata, OfficialBgmProvenance, OfficialBgmState } from '@yuha/contracts';
 import type { PoolConnection } from 'mysql2/promise';
-import { execute, query, queryOne } from './pool.js';
+import { execute, newId, query, queryOne } from './pool.js';
 
 export interface OfficialBgmRow {
   id: string;
@@ -138,4 +138,41 @@ export async function setOfficialBgmState(id: string, state: OfficialBgmState, t
        published_at = IF(? = 'published', UTC_TIMESTAMP(3), NULL) WHERE id = ?`,
     [state, state, id], tx,
   );
+}
+
+/**
+ * The licence an official BGM order paid for (migration 0047). Written with
+ * INSERT IGNORE and read back: mysql2's affectedRows counts matched rows, so
+ * only the row itself says whose order holds the licence (CLAUDE.md).
+ */
+export async function grantOfficialBgmLicense(
+  params: { bgmId: string; buyerId: string; orderId: string; pricePaid: number; currency: string },
+  tx: PoolConnection,
+): Promise<{ created: boolean; heldByOrderId: string }> {
+  await execute(
+    `INSERT IGNORE INTO official_bgm_licenses (id, bgm_id, buyer_id, order_id, price_paid, currency) VALUES (?, ?, ?, ?, ?, ?)`,
+    [newId(), params.bgmId, params.buyerId, params.orderId, params.pricePaid, params.currency],
+    tx,
+  );
+  const row = await queryOne<{ order_id: string }>(
+    `SELECT order_id FROM official_bgm_licenses WHERE bgm_id = ? AND buyer_id = ?`, [params.bgmId, params.buyerId], tx,
+  );
+  if (!row) throw new Error('official BGM licence insert failed to read back');
+  return { created: row.order_id === params.orderId, heldByOrderId: row.order_id };
+}
+
+export async function hasOfficialBgmLicense(bgmId: string, buyerId: string, tx?: PoolConnection): Promise<boolean> {
+  return Boolean(await queryOne<{ id: string }>(
+    `SELECT id FROM official_bgm_licenses WHERE bgm_id = ? AND buyer_id = ?`, [bgmId, buyerId], tx,
+  ));
+}
+
+/** Of these tracks, the ones this buyer holds a licence for. */
+export async function officialBgmLicensedIds(buyerId: string, bgmIds: string[]): Promise<Set<string>> {
+  if (!bgmIds.length) return new Set();
+  const rows = await query<{ bgm_id: string }>(
+    `SELECT bgm_id FROM official_bgm_licenses WHERE buyer_id = ? AND bgm_id IN (${bgmIds.map(() => '?').join(',')})`,
+    [buyerId, ...bgmIds],
+  );
+  return new Set(rows.map((r) => r.bgm_id));
 }

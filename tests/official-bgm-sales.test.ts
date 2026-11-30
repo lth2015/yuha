@@ -8,10 +8,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { getBalance, query, withTx, type OrderRow } from '@yuha/db';
+import { claimWebhookEvents, getBalance, query, withTx, type OrderRow } from '@yuha/db';
+import { processWebhookEvent } from '../apps/api/src/services/webhooks.js';
 import { grantEntitlementForOrder } from '../apps/api/src/services/fulfilment.js';
 import { importOfficialBgm } from '../apps/api/src/services/official-bgm-import.js';
-import { createHarness, resetData, teardown, type Harness } from './helpers/harness.js';
+import { createHarness, resetData, seedScanCursor, teardown, verifiedChainStub, type Harness } from './helpers/harness.js';
 
 let h: Harness;
 let closed: Harness;
@@ -41,7 +42,8 @@ describe('the official BGM licence product', () => {
   it('is never fulfilled as generation credits', async () => {
     const buyer = await h.createUser({ credits: 0 });
     const order = { id: randomUUID(), user_id: buyer.id, price_key: 'official_bgm_license', price_version: 1, metadata: {} } as unknown as OrderRow;
-    await expect(withTx((tx) => grantEntitlementForOrder(order, tx))).rejects.toThrow(/no fulfilment/);
+    // An order that names no track cannot be delivered, and never falls through to a credit.
+    await expect(withTx((tx) => grantEntitlementForOrder(order, tx))).rejects.toThrow(/bgm_id/);
     expect((await getBalance(buyer.id)).available).toBe(0);
   });
 });
@@ -94,5 +96,100 @@ describe('sale rights', () => {
       expect(item).not.toHaveProperty('saleRights');
       expect(item).not.toHaveProperty('saleRightsBasis');
     }
+  }, 120_000);
+});
+
+/** Settles a simulated checkout through the signed webhook pipeline, as the worker does. */
+async function pay(checkoutUrl: string, headers: Record<string, string>) {
+  const sessionId = new URL(checkoutUrl).searchParams.get('session_id')!;
+  const settled = await h.app.inject({ method: 'POST', url: '/v1/dev/simulate-payment', headers, payload: { sessionId, outcome: 'paid' } as never });
+  expect([200, 201, 202]).toContain(settled.statusCode);
+  const events = await withTx(async (tx) => claimWebhookEvents(10, tx));
+  for (const ev of events) await processWebhookEvent(h.ctx, ev);
+}
+
+describe('buying a licence for one track', () => {
+  it('sells only a cleared, published track to someone the switch admits, then hands over the master once', async () => {
+    const admin = await h.createUser({ role: 'admin' });
+    const staff = await h.createUser({ role: 'support', credits: 0 });
+    const visitor = await h.createUser({ credits: 0 });
+    const a = await importOfficialBgm(h.ctx, { sourceKey: 'buy-01', title: '归途余光', genre: 'electronic', scenario: 'vlog', mood: 'energetic' }, tone(330));
+    const base = '/v1/admin/marketplace/bgm';
+    const { revision } = (await h.app.inject({ url: base, headers: admin.authHeader })).json().pendingPublication;
+    await h.app.inject({ method: 'POST', url: `${base}/publish-all`, headers: admin.authHeader, payload: { reason: 'All checked by ear', revision } });
+    let n = 0;
+    const buy = (headers: Record<string, string>) => h.app.inject({ method: 'POST', url: `/v1/marketplace/bgm/${a.id}/purchase`,
+      headers: { ...headers, 'idempotency-key': `idem_${Date.now()}_${n++}_buy` } });
+    const shop = async (headers: Record<string, string>) =>
+      ((await h.app.inject({ url: '/v1/marketplace/bgm', headers })).json().items as Array<{ id: string; onSale: boolean; licensed: boolean }>)[0];
+
+    // Published but sale rights unreviewed: not on sale for anyone.
+    expect(await shop(staff.authHeader)).toMatchObject({ onSale: false, licensed: false });
+    expect((await buy(staff.authHeader)).json().error.details).toMatchObject({ reason: 'not_on_sale' });
+    await h.app.inject({ method: 'POST', url: `${base}/${a.id}/sale-rights`, headers: admin.authHeader,
+      payload: { status: 'cleared', basis: 'Generated in-house on ACE-Step 1.5 (MIT)' } });
+
+    // The switch is "staff": a member of the public neither sees it on sale nor can buy it.
+    expect(await shop(visitor.authHeader)).toMatchObject({ onSale: false });
+    expect((await buy(visitor.authHeader)).statusCode).toBe(404);
+    expect(await shop(staff.authHeader)).toMatchObject({ onSale: true, licensed: false });
+    expect((await h.app.inject({ url: `/v1/marketplace/bgm/${a.id}/master`, headers: staff.authHeader })).statusCode).toBe(404);
+
+    const started = await buy(staff.authHeader);
+    expect(started.statusCode).toBe(202);
+    const success = new URL(started.json().checkoutUrl).searchParams;
+    expect(success.get('session_id')).toBeTruthy();
+    await pay(started.json().checkoutUrl, staff.authHeader);
+
+    const licences = await query<{ bgm_id: string; buyer_id: string; price_paid: number; currency: string }>(
+      `SELECT bgm_id, buyer_id, price_paid, currency FROM official_bgm_licenses`, []);
+    expect(licences).toEqual([{ bgm_id: a.id, buyer_id: staff.id, price_paid: 980, currency: 'jpy' }]);
+    // A licence, never generation credits.
+    expect((await getBalance(staff.id)).available).toBe(0);
+    expect(await shop(staff.authHeader)).toMatchObject({ licensed: true });
+    const master = await h.app.inject({ url: `/v1/marketplace/bgm/${a.id}/master`, headers: staff.authHeader });
+    expect(master.statusCode).toBe(200);
+    expect(master.json().url).toBeTruthy();
+    // Someone else's licence opens nothing for you, and a second purchase is refused before any money moves.
+    expect((await h.app.inject({ url: `/v1/marketplace/bgm/${a.id}/master`, headers: visitor.authHeader })).statusCode).toBe(404);
+    expect((await buy(staff.authHeader)).json().error.details).toMatchObject({ reason: 'already_licensed' });
+    const orders = await query<{ entitlement_granted_at: Date | null }>(`SELECT entitlement_granted_at FROM orders WHERE user_id = ?`, [staff.id]);
+    expect(orders).toHaveLength(1);
+    expect(orders[0]!.entitlement_granted_at).not.toBeNull();
+  }, 120_000);
+});
+
+describe('paying for an official BGM licence in stablecoin', () => {
+  it('takes the card path\'s checks, names the track on the order, and delivers the licence', async () => {
+    const admin = await h.createUser({ role: 'admin' });
+    const staff = await h.createUser({ role: 'support', credits: 0 });
+    const a = await importOfficialBgm(h.ctx, { sourceKey: 'sc-01', title: '河畔露台', genre: 'lofi', scenario: 'vlog', mood: 'warm' }, tone(440));
+    const base = '/v1/admin/marketplace/bgm';
+    const { revision } = (await h.app.inject({ url: base, headers: admin.authHeader })).json().pendingPublication;
+    await h.app.inject({ method: 'POST', url: `${base}/publish-all`, headers: admin.authHeader, payload: { reason: 'All checked by ear', revision } });
+    const wallet = '0x2222222222222222222222222222222222222222';
+    await query(`INSERT INTO verified_wallets (user_id, chain_id, address) VALUES (?, 137, ?)`, [staff.id, wallet]);
+    await seedScanCursor(1n);
+    const ctx = { ...h.ctx, chain: verifiedChainStub(), config: { ...h.ctx.config, STABLECOIN_ENABLED: true, STABLECOIN_JPYC_ENABLED: true,
+      STABLECOIN_RECEIVER_ADDRESS: '0x9999999999999999999999999999999999999999' } } as typeof h.ctx;
+    const { createStablecoinQuote } = await import('../apps/api/src/services/stablecoin.js');
+    const quote = (key: string, extra: Record<string, unknown>) => createStablecoinQuote(ctx, {
+      userId: staff.id, priceKey: 'official_bgm_license', idempotencyKey: key, tokenKey: 'jpyc', payer: wallet, ...extra });
+
+    await expect(quote('sc-bgm-0001', { role: 'support' })).rejects.toThrow(/BGM library/);
+    // Sale rights still unreviewed: refused as the card path refuses it.
+    await expect(quote('sc-bgm-0002', { role: 'support', trackId: a.id })).rejects.toThrow(/not on sale/);
+    await h.app.inject({ method: 'POST', url: `${base}/${a.id}/sale-rights`, headers: admin.authHeader,
+      payload: { status: 'cleared', basis: 'Generated in-house on ACE-Step 1.5 (MIT)' } });
+    // The switch admits staff only.
+    await expect(quote('sc-bgm-0003', { trackId: a.id })).rejects.toThrow(/not on sale/);
+
+    const q = await quote('sc-bgm-0004', { role: 'support', trackId: a.id });
+    const order = await query<{ metadata: Record<string, unknown> }>(`SELECT metadata FROM orders WHERE id = ?`, [q.orderId]);
+    expect(order[0]!.metadata['bgm_id']).toBe(a.id);
+    const { getOrder } = await import('@yuha/db');
+    await withTx(async (tx) => { await grantEntitlementForOrder((await getOrder(q.orderId, tx))!, tx); });
+    expect(await query(`SELECT bgm_id FROM official_bgm_licenses WHERE order_id = ?`, [q.orderId])).toEqual([{ bgm_id: a.id }]);
+    expect((await getBalance(staff.id)).available).toBe(0);
   }, 120_000);
 });

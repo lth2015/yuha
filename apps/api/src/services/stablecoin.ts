@@ -31,6 +31,7 @@ import { createPurchaseOrder } from './purchase-cap.js';
 import { acceptingStablecoinTokens, scanStartBlockFor, stablecoinTokenFor } from './stablecoin-tokens.js';
 import { stablecoinAllowedFor } from './payment-methods.js';
 import { usdcJpyRate } from './stablecoin-rate.js';
+import { officialBgmForSale } from './official-bgm-sales.js';
 import { getPublicTrack, hasLicense } from '@yuha/db';
 
 /**
@@ -89,6 +90,11 @@ export interface QuoteResult {
   roundedUp: boolean;
 }
 
+/** The thing a licence order is for: a user song (`track_id`) or an official BGM track (`bgm_id`). */
+function licensedSubject(metadata: Record<string, unknown>): string | null {
+  return ((metadata['track_id'] ?? metadata['bgm_id']) as string | undefined) ?? null;
+}
+
 function viewQuote(q: StablecoinQuoteRow): QuoteResult {
   return {
     orderId: q.order_id,
@@ -135,7 +141,7 @@ async function waitingOrderToReturnTo(params: {
   const order = await getOrderForUser(intent.order_id, params.userId);
   if (!order) return undefined;
   if (order.price_key !== params.priceKey || order.price_version !== params.priceVersion) return undefined;
-  if (((order.metadata['track_id'] as string | undefined) ?? null) !== params.trackId) return undefined;
+  if (licensedSubject(order.metadata) !== params.trackId) return undefined;
   return order;
 }
 
@@ -148,6 +154,8 @@ export async function createStablecoinQuote(
     tokenKey: string;
     payer: string;
     trackId?: string;
+    /** The buyer's role: the official BGM sales switch can admit staff only. */
+    role?: string;
   },
 ): Promise<QuoteResult> {
   const token = tokenFor(ctx, params.tokenKey);
@@ -157,9 +165,11 @@ export async function createStablecoinQuote(
     throw new AppError('SERVICE_DISABLED', 'payments in that currency are paused');
   }
   const receiver = receiverFor(ctx);
-  // Bought only from the BGM library, for one track (services/billing.ts says why).
+  // An official BGM licence names its track as `trackId`, and passes the card path's checks.
+  let licensedBgm: { id: string } | undefined;
   if (params.priceKey === 'official_bgm_license') {
-    throw new AppError('VALIDATION_FAILED', 'an official BGM licence is bought from the BGM library, for one track');
+    if (!params.trackId) throw new AppError('VALIDATION_FAILED', 'an official BGM licence is bought from the BGM library, for one track');
+    licensedBgm = await officialBgmForSale(ctx, { userId: params.userId, role: params.role, bgmId: params.trackId });
   }
   const payer = params.payer.toLowerCase();
 
@@ -236,7 +246,7 @@ export async function createStablecoinQuote(
     if (existing.price_key !== product.price_key || existing.price_version !== product.version) {
       throw new AppError('IDEMPOTENCY_KEY_REUSED', 'this idempotency key already belongs to a different order');
     }
-    if (params.trackId && existing.metadata['track_id'] !== params.trackId) {
+    if (params.trackId && licensedSubject(existing.metadata) !== params.trackId) {
       throw new AppError('IDEMPOTENCY_KEY_REUSED', 'this idempotency key already belongs to a different song');
     }
     /*
@@ -322,6 +332,7 @@ export async function createStablecoinQuote(
             // order carrying only one of them, and that refusal arrives after
             // the money has already been taken.
             ...(licensedTrack ? { track_id: licensedTrack.id, creator_id: licensedTrack.ownerId } : {}),
+            ...(licensedBgm ? { bgm_id: licensedBgm.id } : {}),
           },
           paymentMethod: 'stablecoin',
         },

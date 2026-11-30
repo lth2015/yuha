@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CHECKOUT_RETURN_KEY } from '../lib/checkout-return';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import type { OrderView, ProductView } from '@yuha/contracts';
+import type { OfficialBgmShopItem, OrderView, ProductView } from '@yuha/contracts';
 import { ApiError, apiFetch, newIdempotencyKey } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { formatMoney, formatJst, useSession } from '../lib/session';
@@ -10,6 +10,7 @@ import { safeInternalPath } from '../lib/paths';
 import { firstAvailableMethod, paymentMethodsOf, unavailableReason } from '../lib/purchase';
 import type { PaymentMethodKey } from '@yuha/contracts';
 import { Badge, ErrorNotice, Loading } from '../components/common';
+import { catalogTitle } from '../lib/official-bgm-copy';
 
 interface Disclosure {
   configured: boolean;
@@ -35,6 +36,12 @@ const METHOD_COPY: Record<PaymentMethodKey, { name: string; note: string }> = {
   netx: { name: 'checkout.method.netx', note: 'checkout.method.netxNote' },
 };
 
+/** What a licence purchase says it is, in place of the credit-pack rows. Literal keys, as above. */
+const LICENCE_COPY = {
+  bgm: { name: 'checkout.bgm.name', contents: 'checkout.bgm.contents', delivery: 'checkout.bgm.delivery', validity: 'checkout.bgm.validity' },
+  song: { name: 'checkout.song.name', contents: 'checkout.song.contents', delivery: 'checkout.song.delivery', validity: 'checkout.song.validity' },
+} as const;
+
 export function CheckoutConfirm() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -55,6 +62,18 @@ export function CheckoutConfirm() {
    * available one, so a product with a single way to pay needs no click.
    */
   const [picked, setPicked] = useState<PaymentMethodKey | null>(null);
+  /*
+   * An official BGM licence is for one named track, and this screen is where
+   * the buyer sees what they are paying for: the track's title, and a licence
+   * rather than "song generations", which is what the shared rows say.
+   */
+  const bgmLicence = priceKey === 'official_bgm_license';
+  const [bgm, setBgm] = useState<OfficialBgmShopItem | null>(null);
+  // The same for a licence on another creator's song: it was described as "song generations" too.
+  const songLicence = priceKey === 'market_license';
+  const [songTitle, setSongTitle] = useState<string | null>(null);
+  const licence = bgmLicence ? 'bgm' : songLicence ? 'song' : null;
+  const licensedTitle = bgm ? catalogTitle(bgm, lang) : songTitle;
 
   useEffect(() => {
     void (async () => {
@@ -74,6 +93,16 @@ export function CheckoutConfirm() {
          */
         const found = products.items.find((p) => p.priceKey === priceKey);
         if (!found) throw new ApiError('NOT_FOUND', t('pay.unknownProduct'), 404);
+        if (bgmLicence) {
+          const id = params.get('track');
+          if (!id) throw new ApiError('NOT_FOUND', t('pay.unknownProduct'), 404);
+          setBgm(await apiFetch<OfficialBgmShopItem>(`/v1/marketplace/bgm/${encodeURIComponent(id)}`));
+        }
+        if (songLicence) {
+          const id = params.get('track');
+          if (!id) throw new ApiError('NOT_FOUND', t('pay.unknownProduct'), 404);
+          setSongTitle((await apiFetch<{ title: string }>(`/v1/tracks/${encodeURIComponent(id)}`)).title);
+        }
         setProduct(found);
         setDisclosure(d);
       } catch (err) {
@@ -127,6 +156,11 @@ export function CheckoutConfirm() {
               `/v1/market/tracks/${encodeURIComponent(track)}/license`,
               { method: 'POST', idempotencyKey },
             )
+          : bgmLicence && track
+          ? await apiFetch<{ orderId: string; checkoutUrl: string; simulated: boolean }>(
+              `/v1/marketplace/bgm/${encodeURIComponent(track)}/purchase`,
+              { method: 'POST', idempotencyKey },
+            )
           : await apiFetch<{ orderId: string; checkoutUrl: string; simulated: boolean }>('/v1/checkout', {
               method: 'POST',
               body: { priceKey, idempotencyKey },
@@ -161,7 +195,7 @@ export function CheckoutConfirm() {
 
       <section className="panel stack">
         <div className="row row--between">
-          <h2 style={{ fontSize: 20, margin: 0 }}>{product.displayName}</h2>
+          <h2 style={{ fontSize: 20, margin: 0 }}>{licence ? t(LICENCE_COPY[licence].name) : product.displayName}</h2>
           {product.autoRenew ? (
             <Badge tone="badge--warn">{t('checkout.badge.autoRenew')}</Badge>
           ) : (
@@ -191,16 +225,20 @@ export function CheckoutConfirm() {
               </tr>
               <tr>
                 <th>{t('checkout.label.contents')}</th>
-                <td>{t('checkout.contents', { units: String(product.units) })}</td>
+                <td>{licence && licensedTitle
+                  ? t(LICENCE_COPY[licence].contents, { title: licensedTitle })
+                  : t('checkout.contents', { units: String(product.units) })}</td>
               </tr>
               <tr>
                 <th>{t('checkout.label.delivery')}</th>
-                <td>{t('checkout.delivery')}</td>
+                <td>{t(licence ? LICENCE_COPY[licence].delivery : 'checkout.delivery')}</td>
               </tr>
               <tr>
                 <th>{t('checkout.label.validity')}</th>
                 <td>
-                  {product.validityDays
+                  {licence
+                    ? t(LICENCE_COPY[licence].validity)
+                    : product.validityDays
                     ? t('checkout.validity.days', { days: String(product.validityDays) })
                     : t('checkout.validity.period')}
                 </td>
@@ -494,6 +532,8 @@ export function CheckoutComplete() {
   }
 
   const granted = order?.entitlementGranted === true;
+  // A licence for an official BGM track: what arrived is a licence and a download, not credits.
+  const bgmLicence = order?.priceKey === 'official_bgm_license';
   /*
    * A payment that went through and is being looked at by a person.
    *
@@ -520,7 +560,7 @@ export function CheckoutComplete() {
       <section className="panel stack">
         {granted ? (
           <>
-            <Badge tone="badge--ok">{t('pay.granted')}</Badge>
+            <Badge tone="badge--ok">{t(bgmLicence ? 'pay.bgmGranted' : 'pay.granted')}</Badge>
             <p style={{ margin: 0 }}>
               {order && (
                 <>
@@ -528,14 +568,18 @@ export function CheckoutComplete() {
                   <br />
                 </>
               )}
-              {t('pay.credited')}
+              {t(bgmLicence ? 'pay.bgmLicensed' : 'pay.credited')}
             </p>
             {/* Back to the surface they were writing on, where their draft is
                 still waiting — not to a generic studio that reads a different
                 draft key and looks empty. */}
-            <Link className="btn btn--primary" to={returnTo ?? '/create'}>
-              {returnTo ? t('pay.backToWork') : t('pay.goCreate')}
-            </Link>
+            {bgmLicence ? (
+              <Link className="btn btn--primary" to="/marketplace">{t('pay.backToBgm')}</Link>
+            ) : (
+              <Link className="btn btn--primary" to={returnTo ?? '/create'}>
+                {returnTo ? t('pay.backToWork') : t('pay.goCreate')}
+              </Link>
+            )}
           </>
         ) : unpaid ? (
           <>

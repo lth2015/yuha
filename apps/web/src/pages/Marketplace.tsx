@@ -1,5 +1,8 @@
-import { useRef, useState } from 'react';
-import { BGM_GENRES, type OfficialBgmItem } from '@yuha/contracts';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BGM_GENRES, type OfficialBgmItem, type OfficialBgmShopItem, type ProductView } from '@yuha/contracts';
+import { apiFetch } from '../lib/api';
+import { LOCALES, formatMoney } from '../lib/money';
 import { CoverArt } from '../components/CoverArt';
 import { Loading } from '../components/common';
 import { OfficialBgmPreview } from '../components/OfficialBgmPreview';
@@ -9,13 +12,47 @@ import { formatTime } from '../lib/player';
 import { useSession } from '../lib/session';
 import { catalogIntro, catalogRating, catalogTitle } from '../lib/official-bgm-copy';
 
-function Tracks({ query, selected, onSelect }: {
+/**
+ * Buy, or download once bought (docs/PAYMENTS_DESIGN.md §1). Buying goes
+ * through the final confirmation screen, which names the track and the
+ * licence; the download is the master, signed for ten minutes.
+ */
+function TrackPurchase({ track, title, price }: { track: OfficialBgmShopItem; title: string; price: string | null }) {
+  const { t } = useI18n();
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  if (track.licensed) {
+    return (
+      <div className="market-track__buy">
+        <button type="button" className="btn btn--primary" disabled={state === 'busy'} onClick={async () => {
+          setState('busy');
+          try {
+            const { url } = await apiFetch<{ url: string }>(`${OFFICIAL_BGM_CATALOG}/${track.id}/master`);
+            window.location.assign(url);
+            setState('idle');
+          } catch {
+            setState('failed');
+          }
+        }}>{t(state === 'busy' ? 'market.downloading' : 'market.download')}</button>
+        {state === 'failed' && <p className="small market-admin__problem" role="alert">{t('market.downloadError')}</p>}
+      </div>
+    );
+  }
+  if (!track.onSale || !price) return null;
+  return (
+    <Link className="btn btn--primary market-track__buy"
+      to={`/checkout/confirm?price=official_bgm_license&track=${encodeURIComponent(track.id)}`}
+      aria-label={t('market.buyTrack', { title, price })}>{t('market.buy', { price })}</Link>
+  );
+}
+
+function Tracks({ query, selected, onSelect, price }: {
   query: string;
   selected: string | undefined;
   onSelect: (track: OfficialBgmItem, button: HTMLButtonElement) => void;
+  price: string | null;
 }) {
   const { t, lang } = useI18n();
-  const { items, pending, failed, nextOffset, retry, loadMore } = useOfficialBgmCatalog(OFFICIAL_BGM_CATALOG, query);
+  const { items, pending, failed, nextOffset, retry, loadMore } = useOfficialBgmCatalog<OfficialBgmShopItem>(OFFICIAL_BGM_CATALOG, query);
   const rated = items.some((track) => typeof track.rating === 'number');
 
   return (
@@ -48,7 +85,8 @@ function Tracks({ query, selected, onSelect }: {
                     .filter((tag, i, all) => all.findIndex((x) => x.toLowerCase() === tag.toLowerCase()) === i)
                     .map((tag) => <li key={tag} className="market-tag">{tag}</li>)}
                 </ul>
-                <span className="small muted">{formatTime(track.durationSeconds)}</span>
+                <span className="small muted">{formatTime(track.durationSeconds)}{track.licensed ? ` · ${t('market.licensed')}` : ''}</span>
+                <TrackPurchase track={track} title={title} price={price} />
               </div>
               <button type="button" className="btn market-track__play"
                 aria-pressed={selected === track.id}
@@ -83,6 +121,16 @@ export default function Marketplace() {
   const [selected, setSelected] = useState<OfficialBgmItem | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const previewButton = useRef<HTMLButtonElement | null>(null);
+  const { lang } = useI18n();
+  const selling = Boolean(runtime?.features?.officialBgmSales);
+  const [product, setProduct] = useState<ProductView | null>(null);
+  useEffect(() => {
+    if (!selling) return;
+    apiFetch<{ items: ProductView[] }>('/v1/products')
+      .then((r) => setProduct(r.items.find((p) => p.priceKey === 'official_bgm_license') ?? null))
+      .catch(() => setProduct(null));
+  }, [selling]);
+  const price = product ? formatMoney(product.amountMinor, product.currency, LOCALES[lang]) : null;
   const params = new URLSearchParams();
   if (search) params.set('q', search);
   if (genre) params.set('genre', genre);
@@ -93,7 +141,8 @@ export default function Marketplace() {
       <header className="market-hero">
         <h1>{t('market.catalog')}</h1>
         <p>{t('market.lede')}</p>
-        {runtime?.features?.officialBgmMarketplace && <p className="market-hero__note">{t('market.listeningOnly')}</p>}
+        {runtime?.features?.officialBgmMarketplace &&
+          <p className="market-hero__note">{t(selling && price ? 'market.onSaleNote' : 'market.listeningOnly')}</p>}
       </header>
       {runtime?.features?.officialBgmMarketplace ? (
         <>
@@ -118,7 +167,7 @@ export default function Marketplace() {
               const focusTarget = previewButton.current?.isConnected ? previewButton.current : searchInput.current;
               focusTarget?.focus();
             }} />}
-          <Tracks key={query} query={query} selected={selected?.id} onSelect={(track, button) => {
+          <Tracks key={query} query={query} selected={selected?.id} price={price} onSelect={(track, button) => {
             previewButton.current = button;
             setSelected((current) => current?.id === track.id ? null : track);
           }} />

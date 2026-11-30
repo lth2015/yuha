@@ -219,7 +219,7 @@ export function canBuyOfficialBgm(mode: AppContext['config']['OFFICIAL_BGM_MARKE
 }
 
 /** Whether this track itself may be sold: published, and its sale rights reviewed and cleared. */
-function officialBgmOnSale(row: Pick<OfficialBgmRow, 'state' | 'sale_rights'>): boolean {
+export function officialBgmOnSale(row: Pick<OfficialBgmRow, 'state' | 'sale_rights'>): boolean {
   return row.state === 'published' && row.sale_rights === 'cleared';
 }
 

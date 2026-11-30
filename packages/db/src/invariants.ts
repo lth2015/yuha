@@ -95,12 +95,13 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     // A song licence is a one-time order too, and grants a licence rather
     // than credits — the first run of this rule flagged all nine in
-    // tests/market.test.ts until it said so. The licence has its own rule below.
+    // tests/market.test.ts until it said so. The licence has its own rule below,
+    // and so does an official BGM licence (migration 0047).
     name: 'paid-order-granted',
     rule: '付了钱、标了已发放的额度订单，确实有它的额度批次',
     sql: `SELECT o.id FROM orders o
             LEFT JOIN entitlement_batches b ON b.user_id = o.user_id AND b.source = 'one_time_order' AND b.source_ref = o.id
-           WHERE o.kind = 'one_time' AND o.price_key <> 'market_license'
+           WHERE o.kind = 'one_time' AND o.price_key NOT IN ('market_license', 'official_bgm_license')
              AND o.entitlement_granted_at IS NOT NULL AND b.id IS NULL`,
   },
   {
@@ -108,6 +109,12 @@ export const INVARIANTS: readonly Invariant[] = [
     rule: '付了钱、标了已发放的授权订单，确实有它的授权记录',
     sql: `SELECT o.id FROM orders o LEFT JOIN track_licenses tl ON tl.order_id = o.id
            WHERE o.price_key = 'market_license' AND o.entitlement_granted_at IS NOT NULL AND tl.id IS NULL`,
+  },
+  {
+    name: 'paid-official-bgm-order-has-its-licence',
+    rule: '付了钱、标了已发放的官方 BGM 授权订单，确实有它的授权记录',
+    sql: `SELECT o.id FROM orders o LEFT JOIN official_bgm_licenses l ON l.order_id = o.id
+           WHERE o.price_key = 'official_bgm_license' AND o.entitlement_granted_at IS NOT NULL AND l.id IS NULL`,
   },
   {
     name: 'unpaid-order-grants-nothing',
