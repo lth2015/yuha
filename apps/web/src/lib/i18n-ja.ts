@@ -91,6 +91,7 @@ const ja: Dict = {
   "market.source.coverError": "ジャケットを読み込めませんでした。もう一度お試しください。",
   "nav.marketplace": "BGMライブラリ",
   "market.catalog": "公式BGMライブラリ",
+  "market.kicker": "Official Library · YUHA",
   "market.lede": "Vlogやショート映像、商品紹介に合うインスト曲を探せます。",
   "market.intro.template": "{genre}のインストゥルメンタル。ムードは「{mood}」、{scenario}の動画におすすめです。",
   "market.rating": "YUHA おすすめ度 {score}",

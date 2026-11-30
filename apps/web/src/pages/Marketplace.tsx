@@ -90,10 +90,21 @@ export default function Marketplace() {
 
   return (
     <div className="market stack stack--loose">
+      {/* "Record sleeves" (product owner, 2026-11-30): three fanned sleeves in the
+          blue-hour palette with a record half out of the front one. Drawn in CSS,
+          decorative only, so it costs no image request and reads nothing aloud. */}
       <header className="market-hero">
-        <h1>{t('market.catalog')}</h1>
-        <p>{t('market.lede')}</p>
-        {runtime?.features?.officialBgmMarketplace && <p className="market-hero__note">{t('market.listeningOnly')}</p>}
+        <div className="market-hero__text">
+          <p className="market-hero__kicker">{t('market.kicker')}</p>
+          <h1>{t('market.catalog')}</h1>
+          <p>{t('market.lede')}</p>
+          {runtime?.features?.officialBgmMarketplace && <p className="market-hero__note">{t('market.listeningOnly')}</p>}
+        </div>
+        <div className="market-hero__stage" aria-hidden="true">
+          <span className="market-hero__sleeve market-hero__sleeve--1" />
+          <span className="market-hero__sleeve market-hero__sleeve--2" />
+          <span className="market-hero__sleeve market-hero__sleeve--3"><span className="market-hero__record" /></span>
+        </div>
       </header>
       {runtime?.features?.officialBgmMarketplace ? (
         <>
