@@ -20,6 +20,7 @@
     "check:orphans": "node scripts/find-orphan-exports.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:contrast": "node scripts/check-contrast.mjs",
+    "check:css-vars": "node scripts/check-css-vars.mjs",
     "check:stewardship": "node scripts/check-stewardship.mjs",
     "check:limits": "node scripts/check-codepoint-limits.mjs",
     "check:type": "node scripts/check-type-scale.mjs",
