@@ -311,6 +311,9 @@ const DECORATIVE = [
   '.market-hero h1::after',
   // The AI BGM viewfinder behind the form: a drawing, never text.
   '.bgm__scene',
+  // The home composer's waveform: empty bars, aria-hidden, never text.
+  '.prompt-wave__bar',
+  '.prompt-wave.is-ghost .prompt-wave__bar',
 ];
 
 /** Comments out, so a prose comment above a rule is never read as a selector. */
