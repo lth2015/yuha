@@ -44,6 +44,26 @@ class Batch:
 
 
 class TestReport(unittest.TestCase):
+    def test_a_file_column_that_names_the_masters_folder_finds_its_audio(self):
+        # The product owner's batch-01 (2026-11-30): file = masters/01-海岸晨风.mp3.
+        # The import page reads that as 01-海岸晨风.mp3; this script looked for
+        # masters/masters/…, gave OB01 no audio, and listed the file again as a
+        # second, nameless track — so the page matched all thirty to nothing.
+        with Batch("\n".join([HEAD, full_row("OB01", "masters/01-海岸晨风.mp3")]), ["01-海岸晨风.mp3"]) as b:
+            rep = inv.build_report(b, inspect=fake_audio())
+        self.assertEqual(len(rep["items"]), 1)
+        t = rep["items"][0]
+        self.assertEqual(t["id"], "OB01")
+        self.assertIn("audio", t)
+        self.assertNotIn("does not exist", " ".join(t["problems"]))
+
+    def test_the_import_pages_category_columns_are_not_a_sheet_problem(self):
+        # tag_official_batch.py --apply adds them; flagging them made every tagged batch "incomplete".
+        sheet = "\n".join([HEAD + ",genre,catalog_scenario,catalog_mood", full_row("OB01", "a.wav") + ",lofi,vlog,calm"])
+        with Batch(sheet, ["a.wav"], ["OB01.png"]) as b:
+            rep = inv.build_report(b, inspect=fake_audio())
+        self.assertNotIn("does not read", " ".join(rep["batch_problems"]))
+
     def test_a_complete_track_is_complete(self):
         with Batch("\n".join([HEAD, full_row("OB01", "a.wav")]), ["a.wav"], ["OB01.png"]) as b:
             rep = inv.build_report(b, inspect=fake_audio())
