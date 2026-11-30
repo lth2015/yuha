@@ -343,7 +343,7 @@ it('shows a two-shot draft for 15 seconds, with its price, before it queues any 
   expect(writes).toEqual([{ path: '/v1/tracks/song-1/scene-mvs',
     body: { start: 46.5, seconds: 15, style: 'neon_rain', description: '', endCard: true } }]);
   expect(host.querySelectorAll('textarea')).toHaveLength(2);
-  expect(host.textContent).toContain('Uses 1 song credit');
+  expect(host.textContent).toContain('1 song credit, charged when the video is ready');
   expect(host.textContent).toContain('Confirm and generate');
 });
 
@@ -369,7 +369,7 @@ it('keeps storyboard edits when refreshing an unavailable price', async () => {
   quoted = true;
   await click('Refresh progress');
   expect(host.querySelector('textarea')?.value).toBe('My edited coastline');
-  expect(host.textContent).toContain('Uses 1 song credit');
+  expect(host.textContent).toContain('1 song credit, charged when the video is ready');
 });
 
 it('preserves the storyboard and offers a purchase return to this song when credits are insufficient', async () => {
@@ -398,7 +398,7 @@ it('asks to plan again, and starts nothing more, when a draft was saved under an
   await mount();
   await click('Confirm and generate');
   expect(starts).toBe(1);
-  expect(host.textContent).toContain('saved under the earlier video rules');
+  expect(host.textContent).toContain('The video rules have changed');
   expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Plan again')).toBe(true);
 });
 
@@ -432,7 +432,7 @@ it('offers 8 seconds as one scene, and only the lengths that fit the song', asyn
   expect(host.textContent).not.toContain('15 seconds · two scenes');
   await click('8 seconds · one scene');
   // The closing card is on unless the owner turns it off.
-  const endCard = [...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find((i) => i.closest('label')?.textContent?.includes('End with 1.5 seconds'))!;
+  const endCard = [...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find((i) => i.closest('label')?.textContent?.includes('Add the YUHA mark'))!;
   expect(endCard.checked).toBe(true);
   await act(async () => endCard.click());
   await click('Review the storyboard');
@@ -452,7 +452,7 @@ it('saves the reviewed storyboard before starting and shows the server queue sta
   await click('Confirm and generate');
   expect(writes).toEqual(['PATCH /v1/scene-mvs/mv-1', 'POST /v1/scene-mvs/mv-1/start']);
   expect(host.textContent).toContain('Queued, waiting to begin');
-  expect(host.textContent).toContain('You can leave; work continues');
+  expect(host.textContent).toContain('It keeps going in the background');
 });
 
 it('asks the account UI to refresh its balance after a reservation and its return', async () => {
@@ -477,7 +477,7 @@ it('cancels an active task using its real server state, with an honest in-flight
     return Response.json({ ...job, status: 'cancelled' });
   });
   await mount();
-  expect(host.textContent).toContain('A scene already sent may still finish');
+  expect(host.textContent).toContain('Cancelling uses no credit');
   await click('Cancel generation');
   expect(writes).toEqual(['POST /v1/scene-mvs/mv-1/cancel']);
   expect(host.textContent).toContain('Generation cancelled. No song credits were spent.');
@@ -492,7 +492,7 @@ it('handles another active MV as a recoverable conflict and links to its actual 
   });
   await mount();
   await click('Confirm and generate');
-  expect(host.textContent).toContain('Another scene MV is already in progress');
+  expect(host.textContent).toContain('Another MV is being made');
   await click('View the active MV');
   expect(host.querySelector<HTMLAnchorElement>('a')?.getAttribute('href')).toBe('/song/other-song?video=1');
 });
@@ -529,7 +529,7 @@ it('refuses a proxy HTML page even if it is labelled as a successful video respo
   await mount(); await click('Load preview and download');
   expect(host.querySelector('video')).toBeNull();
   expect(host.querySelector('a[download]')).toBeNull();
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The video could not be loaded');
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("The video didn't load");
 });
 
 it('pauses the scene preview when its video section is folded', async () => {
@@ -581,6 +581,6 @@ it('describes each look by what it changes, with no scene picture to mistake for
   expect(looks.querySelector('img')).toBeNull();
   expect(looks.textContent).toContain('Live-action look · neon light in night rain');
   expect(looks.textContent).toContain('Watercolor animation');
-  expect(host.textContent).toContain('the style sets only texture, light and colour');
+  expect(host.textContent).toContain("What's on screen comes from your song and description");
   expect(host.textContent).not.toContain('preview');
 });
