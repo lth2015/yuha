@@ -366,6 +366,12 @@ problem that is not in this repository. Both are a check believed over the
 thing it claims to describe.
 
 
+## Copy
+
+UI text is product copy, not a log of what the system does: one point per
+message, no vendors or mechanics, at most one reassurance. Rules and the list
+of contractual text that stays long: [docs/COPY_STYLE.md](docs/COPY_STYLE.md).
+
 ## Commands
 
 ```bash

@@ -10,6 +10,9 @@
 .scene-mv fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: var(--s3); }
 .scene-mv legend { margin-bottom: var(--s3); font-weight: 600; padding: 0; max-width: 100%; }
 .scene-mv label { display: grid; gap: var(--s2); min-width: 0; }
+/* The end-card switch is a row: box, then its words (the grid above stacked the box alone on a line). */
+.scene-mv label.checkbox-row { display: flex; align-items: center; gap: var(--s2); }
+.scene-mv .checkbox-row input[type='checkbox'] { accent-color: var(--link); }
 .scene-mv input[type='range'] { width: 100%; min-height: 44px; padding: 0; accent-color: var(--link); }
 .scene-mv textarea { width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; }
 .scene-mv__time, .scene-mv__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }

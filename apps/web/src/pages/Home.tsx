@@ -12,6 +12,7 @@ import { guestSongId, rememberGuestSong, startGuestTrial } from '../lib/guest';
 import { TrialAsk } from '../components/TrialAsk';
 import { SongCard } from '../components/SongCard';
 import { Score } from '../components/Score';
+import { PromptWave } from '../components/PromptWave';
 import { NewYearCountdown } from '../components/HolidayMoments';
 import { styleLabel } from '../lib/style-label';
 import { JOB_PHASES, fractionOfPhase, phaseKey } from '../lib/phases';
@@ -651,7 +652,7 @@ export default function Home() {
           {/* The score echoes what is typed above it. It used to sit between the
               headline and the composer, and at 180px it was what pushed the
               composer below the fold (and under the player bar) on a laptop. */}
-          <Score text={prompt} ghost={t('composer.placeholder')} className="hero__score" height={150} />
+          <PromptWave text={prompt} ghost={t('composer.placeholder')} />
         </div>
 
       </section>

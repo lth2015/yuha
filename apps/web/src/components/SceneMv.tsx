@@ -295,7 +295,6 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
         <span>{t('sceneMv.endCard')}</span>
       </label>
       <p className="small muted">{t('sceneMv.privacy')}</p>
-      <p className="small muted">{t('sceneMv.planNote')}</p>
       <button className="btn btn--primary" type="submit" disabled={busy}>{t(busy ? 'common.loading' : 'sceneMv.plan')}</button>
     </form>}
     {mv?.status === 'draft' && <div className="scene-mv__draft">
@@ -315,7 +314,6 @@ export function SceneMv({ trackId, title, duration, timings, visible = true, onL
     {mv && ongoing(mv) && <div className="scene-mv__progress" role="status">
       <strong>{t(`sceneMv.${mv.status}`, { n: Math.min(mv.drawn + 1, mv.total), total: mv.total })}</strong>
       <p>{t('sceneMv.drawn', { n: mv.drawn, total: mv.total })}</p>
-      <p className="small muted">{t('sceneMv.wait')}</p>
       <p>{t('sceneMv.return')}</p>
       {(mv.status === 'queued' || mv.status === 'generating') && <>
         <p className="small muted">{t('sceneMv.cancelNote')}</p>
