@@ -10,6 +10,7 @@ import { drawPhotoFrame, frameJpeg, loadPhoto, planPhotoClip, type ShareLabels, 
 import { ErrorNotice } from './common';
 import { ExcerptPicker } from './ExcerptPicker';
 import { posterOf, saveLocalVideo, setLocalPoster, type SaveOutcome } from '../lib/local-videos';
+import { PaperClip } from './PaperArt';
 import './PhotoVideo.css';
 
 /**
@@ -294,12 +295,15 @@ export function PhotoVideo({
     result.state === 'ready' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [result.file] });
 
   const closed = (
-      <section className="photo-video photo-video--closed" aria-labelledby="photo-video-closed-title">
-        <h2 id="photo-video-closed-title">{t('video.title')}</h2>
-        <p className="photo-video__lead">{t(sceneMv ? (photosEnabled ? 'video.choose.leadPhotos' : 'video.choose.lead') : (photosEnabled ? 'video.lead' : 'video.leadCover'))}</p>
-        <button type="button" className="btn btn--primary btn--sm photo-video__open" onClick={() => setOpen(true)}>
-          {t('video.open')}
-        </button>
+      <section className="photo-video photo-video--closed song-tools__card" aria-labelledby="photo-video-closed-title">
+        <div className="song-tools__text">
+          <h2 id="photo-video-closed-title" className="song-tools__title">{t('video.title')}</h2>
+          <p className="photo-video__lead song-tools__lead">{t(sceneMv ? (photosEnabled ? 'video.choose.leadPhotos' : 'video.choose.lead') : (photosEnabled ? 'video.lead' : 'video.leadCover'))}</p>
+          <button type="button" className="btn btn--primary btn--sm photo-video__open song-tools__cta" onClick={() => setOpen(true)}>
+            {t('video.open')}
+          </button>
+        </div>
+        <PaperClip className="song-tools__art" />
       </section>
   );
 

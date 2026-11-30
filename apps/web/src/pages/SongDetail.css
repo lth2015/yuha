@@ -20,15 +20,28 @@
 .song-tools { display: grid; gap: var(--s4); border-top: 1px solid var(--line-strong); padding-top: var(--s8); scroll-margin-top: 120px; }
 .song-tools__head h2 { margin: 0 0 var(--s2); font-size: var(--t-title); }
 .song-tools__head p { margin: 0; color: var(--muted); font-size: var(--t-body); }
-.song-tools__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
+.song-tools__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: stretch; }
 .song-tools__gift { min-width: 0; }
-.song-tools__gift > summary { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--s2) var(--s3); min-height: 44px; cursor: pointer; list-style: none; }
+/* The two closed cards are one shape (product owner, 2026-11-30: one had a
+   heart and a "+", the other a button, and their titles sat at different
+   heights): words and a button on the left, a paper piece on the right. */
+.song-tools__card { display: flex; align-items: stretch; gap: var(--s4); min-width: 0; min-height: 200px; }
+.song-tools__gift.panel, .song-tools .photo-video--closed { padding: var(--s6); }
+.song-tools__gift > summary.song-tools__card { cursor: pointer; list-style: none; }
 .song-tools__gift > summary::-webkit-details-marker { display: none; }
-.song-tools__gift > summary strong { font-size: var(--t-title); overflow-wrap: anywhere; }
-.song-tools__gift > summary .small { grid-column: 2; line-height: 1.6; }
-.song-tools__icon { grid-row: 1 / 3; width: 28px; height: 28px; margin-top: 2px; color: var(--link); }
-.song-tools__gift > summary::after { content: '+'; grid-column: 2; font-size: var(--t-title); color: var(--muted); }
-.song-tools__gift[open] > summary::after { content: '−'; }
+.song-tools__text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); flex: 1 1 auto; min-width: 0; }
+.song-tools .song-tools__title { margin: 0; font-family: inherit; font-size: var(--t-title); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+/* The invitation's title is a <strong> in a <summary>, not a heading, so it
+   follows the headings' own Chinese rule (styles.css) by hand: the serif at 700. */
+.song-tools .song-tools__title:lang(zh) { font-family: var(--font-display); font-weight: 700; }
+.song-tools .song-tools__lead { margin: 0 0 var(--s3); color: var(--muted); font-size: var(--t-body); line-height: 1.6; overflow-wrap: anywhere; }
+/* Both buttons sit on the card's floor, whatever the lead's length. */
+.song-tools .song-tools__cta { margin-top: auto; }
+.song-tools__art { flex: 0 0 132px; width: 132px; height: auto; align-self: center; }
+.song-tools__cta-close, .song-tools__gift[open] .song-tools__cta-open { display: none; }
+.song-tools__gift[open] .song-tools__cta-close { display: inline; }
+.song-tools__gift[open] > summary.song-tools__card { min-height: 0; }
+.song-tools__gift[open] .song-tools__art { display: none; }
 .song-tools__gift:not([open]) > .song-tools__gift-body { display: none; }
 .song-tools__gift-body { padding-top: var(--s6); max-width: 760px; margin-inline: auto; }
 .song-tools .gift-make { background: transparent; background-image: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border: 0; padding: 0; }
@@ -37,12 +50,15 @@
 .song-tools__grid:has(> div:not([hidden])) > .song-tools__gift,
 .song-tools__grid:has(> .song-tools__gift[open]) > * { grid-column: 1 / -1; }
 .song-tools .photo-video { margin-top: 0; }
-.song-tools .photo-video--closed { min-width: 0; min-height: 170px; align-content: start; }
-.song-tools .photo-video--closed .photo-video__open { margin-top: var(--s2); }
+.song-tools .photo-video--closed.song-tools__card { display: flex; min-width: 0; min-height: 200px; }
 .song-tools .photo-video__lead { overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   .song-page .song-spread { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
   .song-page .song-spread__stagewrap { width: min(100%, 320px); margin-inline: auto; }
   .song-page .song-spread__info { padding-top: 0; }
   .song-tools__grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .song-tools__card, .song-tools .photo-video--closed.song-tools__card { min-height: 0; gap: var(--s3); }
+  .song-tools__art { flex-basis: 92px; width: 92px; }
 }
