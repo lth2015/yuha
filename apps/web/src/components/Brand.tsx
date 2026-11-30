@@ -7,6 +7,10 @@
  * sheen, ground shadow); the shadow sits OUTSIDE the rotating group so the
  * petal can tilt while its shadow stays on the ground.
  */
+import { useId } from 'react';
+
+/** The petal's colours since 蓝调时刻 (docs/design/BLUE_HOUR.md): dusk blue, mauve, horizon rose. */
+const DUSK = ['#8E9FD0', '#B48BB0', '#E39A99'] as const;
 
 /** The two petal faces from the yuha mark master. */
 const PETAL_PATHS = [
@@ -40,15 +44,15 @@ export function PetalMark({
       {shadow && <span className="petal-mark__ground" aria-hidden="true" />}
       <svg viewBox="0 0 96 96" className="petal-mark__svg" style={{ transform: `rotate(${rotate}deg)` }} aria-hidden="true">
         <defs>
-          {/* Warm light from the upper left — the faces read as folded paper. */}
+          {/* The sky after sunset across the folded faces: dusk blue into horizon rose (蓝调时刻). */}
           <linearGradient id={`${id}-a`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FF9668" />
-            <stop offset="55%" stopColor="#F46B45" />
-            <stop offset="100%" stopColor="#D8512E" />
+            <stop offset="0%" stopColor={DUSK[0]} />
+            <stop offset="55%" stopColor={DUSK[1]} />
+            <stop offset="100%" stopColor={DUSK[2]} />
           </linearGradient>
           <linearGradient id={`${id}-b`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FFB08C" />
-            <stop offset="100%" stopColor="#F4704B" />
+            <stop offset="0%" stopColor="#A3B2DA" />
+            <stop offset="100%" stopColor="#E5A3A2" />
           </linearGradient>
           {/* Specular sheen along the sweep face's top edge. */}
           <linearGradient id={`${id}-sheen`} x1="0.1" y1="0" x2="0.7" y2="1">
@@ -71,10 +75,11 @@ export function PetalMark({
  * same kerning). Inline rather than <img> for two reasons: the master's wordmark
  * is hard-coded ink #20221F, which disappears on the dark studio, and an <img>
  * is one more request that can fail (it rendered as a broken image in the
- * footer). Here the petal keeps the brand orange and the wordmark takes
+ * footer). Here the petal takes the dusk gradient and the wordmark takes
  * `currentColor`, i.e. the theme's --ink, so it reads on any surface.
  */
 export function BrandLogo({ width = 132, className }: { width?: number; className?: string }) {
+  const sky = `brand-sky-${useId().replace(/:/g, '')}`;
   return (
     <svg
       viewBox="0 0 328 100"
@@ -84,7 +89,14 @@ export function BrandLogo({ width = 132, className }: { width?: number; classNam
       aria-label="YUHA"
       className={`brand-lockup${className ? ` ${className}` : ''}`}
     >
-      <g fill="#F46B45">
+      <defs>
+        <linearGradient id={sky} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={DUSK[0]} />
+          <stop offset="55%" stopColor={DUSK[1]} />
+          <stop offset="100%" stopColor={DUSK[2]} />
+        </linearGradient>
+      </defs>
+      <g fill={`url(#${sky})`}>
         <path d={PETAL_PATHS[0]} />
         <path d={PETAL_PATHS[1]} />
       </g>

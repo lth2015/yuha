@@ -62,8 +62,8 @@ function AirVignette() {
       <defs>
         {/* The sun's warmth washes the whole sky, not just its disc. */}
         <radialGradient id="air-warmth" cx="300" cy="132" r="230" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#f46b45" stopOpacity="0.2" />
-          <stop offset="0.35" stopColor="#f6a07a" stopOpacity="0.1" />
+          <stop offset="0" stopColor="#e39a99" stopOpacity="0.2" />
+          <stop offset="0.35" stopColor="#efc0b8" stopOpacity="0.1" />
           <stop offset="1" stopColor="#f6f5f0" stopOpacity="0" />
         </radialGradient>
         <radialGradient id="air-sun" cx="300" cy="132" r="15" gradientUnits="userSpaceOnUse">

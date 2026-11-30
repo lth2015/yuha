@@ -45,9 +45,9 @@
     <link rel="icon" type="image/svg+xml" href="/brand/yuha-favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/yuha-favicon-32.png" />
     <!--
-      Type: M PLUS 2 carries Latin and Japanese; Chinese falls through to the
-      platform faces in --font. Served from this site (main.tsx imports
-      @fontsource/m-plus-2), not from Google: a font request to Google sends
+      Type: Inter carries Latin and numbers; Noto Sans JP / SC carry Japanese
+      and Chinese, each loaded only for its language (lib/i18n.tsx). Served
+      from this site (@fontsource), not from Google: a font request to Google sends
       every visitor's address there (docs/legal/PRIVACY_CHANGES_2026-11.md).
       The files are split by unicode-range, so a page downloads only the
       subsets its characters need. The brand wordmark stays SVG, never text.

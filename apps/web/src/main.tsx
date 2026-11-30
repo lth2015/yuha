@@ -5,10 +5,9 @@ import { airRedirect } from './lib/air-redirect';
 import { spaPathFor } from './lib/seo';
 import { initialLang, loadLang } from './lib/i18n';
 // The type, served from this site rather than from Google (index.html says why).
-import '@fontsource/m-plus-2/300.css';
-import '@fontsource/m-plus-2/400.css';
-import '@fontsource/m-plus-2/500.css';
-import '@fontsource/m-plus-2/700.css';
+// Latin and numbers (蓝调时刻, docs/design/BLUE_HOUR.md). Split by unicode-range:
+// a page fetches only the subsets its characters need. CJK faces load per language (lib/i18n.tsx).
+import '@fontsource-variable/inter/wght.css';
 import './styles.css';
 
 // A prerendered public page (`/ja/pricing.html`, src/prerender.tsx) stands for

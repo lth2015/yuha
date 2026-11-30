@@ -14,10 +14,24 @@
  */
 :root {
   /* the room — brand tokens (yuha-tokens.css) */
-  --bg: #f6f5f0;
-  --bg-deep: #efede6;
+  /*
+   * 蓝调时刻 — the sky after sunset (product owner's photos, 2026-11-29;
+   * docs/design/BLUE_HOUR.md). Sampled where no building stood: #aeb4c0 at the
+   * top, #dfd0c7 where it warms, #c8a39d at the horizon; lifted a little for a
+   * screen. The page background is this sky, top to bottom.
+   */
+  --sky-top: #d6deec;
+  --sky-pearl: #ebebf0;
+  --sky-warm: #f3e6e2;
+  --sky-horizon: #f1d8d2;
+  --sky: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-pearl) 34%, var(--sky-warm) 66%, var(--sky-horizon) 100%);
+  /* The deep of the sky after sunset: the one primary action, white type. */
+  --twilight: #283049;
+  --twilight-lift: #343d5c;
+  --bg: #eef0f5;
+  --bg-deep: #f3e6e2;
   --surface-solid: #ffffff;
-  --surface-soft: #eceee7;
+  --surface-soft: #eceef4;
 
   /*
    * Two depths, and the line between them is not height — it is whether the
@@ -69,12 +83,12 @@
    * on it — a song card's artist, duration and vocal tag, the section heading —
    * and were between 4.17 and 4.45:1. The change is at most 6/255 per channel.
    */
-  --ink: #20221f;
-  --muted: #5b6057;
+  --ink: #1d2233;
+  --muted: #545b6e;
   /* 11-13px text, used inside panels too — must clear 4.5:1 on --surface-soft */
-  --faint: #5b6057;
-  --line: rgba(32, 34, 31, 0.1);
-  --line-strong: rgba(32, 34, 31, 0.18);
+  --faint: #545b6e;
+  --line: rgba(29, 34, 51, 0.1);
+  --line-strong: rgba(29, 34, 51, 0.18);
   /*
    * The edge of a control, in the same material as every other edge.
    *
@@ -89,25 +103,26 @@
    * findable and these sit on white over a pale field. It is now the top of a
    * range rather than an exception to it.
    */
-  --control-line: rgba(32, 34, 31, 0.3);
+  --control-line: rgba(29, 34, 51, 0.3);
 
   /* brand */
-  --petal: #f46b45;
+  /* Dusk rose: play, chosen and playing states — with ink on it (5.6:1). */
+  --petal: #d4838f;
   /* Hover lifts rather than darkens, matching what the ink primary already did
      (#3a3d37 is lighter than #20221f). Ink on it is 6.16:1, so the lift never
      costs legibility. */
-  --petal-lift: #f87d5a;
-  --petal-deep: #d9532e;
-  --petal-soft: #ffe4d8;
-  --lavender: #e8e3f5;
-  --sage: #e1e7d9;
-  --violet: #6b5bd6;
-  --cyan: #2a98a8;
-  --link: #a33f22;
-  --focus: #5748b9;
-  --ok: #226a45;
-  --warning: #835417;
-  --danger: #af2d2d;
+  --petal-lift: #dc939e;
+  --petal-deep: #a85566;
+  --petal-soft: #f6e1e3;
+  --lavender: #e6e9f4;
+  --sage: #f4e6e2;
+  --violet: #6e7fb3;
+  --cyan: #7d97c2;
+  --link: #8c3e52;
+  --focus: #4b5a96;
+  --ok: #1e6340;
+  --warning: #794d14;
+  --danger: #a32929;
 
   /* score drawing on the page (covers override these) */
   --score-neutral: 32, 34, 31;
@@ -170,7 +185,8 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* The brand face supplies Japanese and Latin. The Chinese page opts into its own glyphs. */
-  --font: 'M PLUS 2', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+  /* Inter for Latin and numbers; Noto Sans JP / SC carry the CJK (蓝调时刻). */
+  --font: 'Inter Variable', 'Noto Sans JP Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'PingFang SC', 'Microsoft YaHei',
     'Noto Sans CJK SC', sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
@@ -179,7 +195,19 @@
 }
 
 :root:lang(zh) {
+  /*
+   * Chinese is one family, Latin and numbers included: Inter beside Noto Sans
+   * SC drew digits, Latin and the general punctuation (“ ” — …) larger and
+   * heavier than the characters around them, and a line read as uneven
+   * (product owner, 2026-11-30). Noto Sans SC's own Latin is drawn to match.
+   */
   --font: 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  /* Headings and song titles: the serif, like a sleeve or a book title (方案 C). */
+  --font-display: 'Noto Serif SC Variable', 'Songti SC', 'STSong', 'SimSun', serif;
+}
+:is(h1, h2, .hero__title, .song-spread__title):lang(zh) {
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 
 :is(h1, h2, h3, .song-spread__title):is(:lang(zh), :lang(ja)) {
@@ -195,7 +223,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  background: var(--bg) var(--sky) fixed;
   color: var(--ink);
   font-family: var(--font);
   font-size: var(--t-lead);
@@ -240,7 +268,7 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-so
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 0%, #fbfaf6 0%, var(--bg) 50%, var(--bg-deep) 100%);
+  background: var(--sky);
 }
 
 .lightfield__lobe {
@@ -257,7 +285,7 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-so
   height: 62vmax;
   top: -18vmax;
   left: -10vmax;
-  background: radial-gradient(circle, rgb(255 168 133 / 34%) 0%, rgb(255 168 133 / 12%) 38%, transparent 66%);
+  background: radial-gradient(circle, rgb(232 176 178 / 20%) 0%, rgb(232 176 178 / 7%) 38%, transparent 66%);
   animation: lobe-a 34s var(--ease-ui) infinite;
 }
 
@@ -266,7 +294,7 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-so
   height: 70vmax;
   top: 8vmax;
   right: -22vmax;
-  background: radial-gradient(circle, rgb(178 160 240 / 30%) 0%, rgb(178 160 240 / 10%) 40%, transparent 68%);
+  background: radial-gradient(circle, rgb(150 170 214 / 18%) 0%, rgb(150 170 214 / 6%) 40%, transparent 68%);
   animation: lobe-b 44s var(--ease-ui) infinite;
 }
 
@@ -275,7 +303,7 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-so
   height: 52vmax;
   bottom: -20vmax;
   left: 24vmax;
-  background: radial-gradient(circle, rgb(168 206 170 / 32%) 0%, rgb(168 206 170 / 10%) 42%, transparent 70%);
+  background: radial-gradient(circle, rgb(246 212 196 / 22%) 0%, rgb(246 212 196 / 8%) 42%, transparent 70%);
   animation: lobe-c 38s var(--ease-ui) infinite;
 }
 
@@ -575,24 +603,22 @@ html:has(.player-bar) { scroll-padding-bottom: 100px; }
 .btn:active { transform: scale(0.98); }
 .btn:disabled, .btn.is-disabled { opacity: var(--o-disabled); cursor: default; transform: none; }
 /*
- * The primary action is the brand colour, and it carries ink rather than white.
+ * The primary action is the twilight of the sky the page is painted with.
  *
- * It was near-black, in two places — here and `.text-action.is-strong` on the
- * song page — so the most important control in the product had nothing to do
- * with the product. On the warm field it read as a third visual language
- * beside the soft chips and the panels.
+ * Before the coral it was near-black and had nothing to do with the product;
+ * the coral then read as a promotion against the soft panels. The twilight is
+ * the darkest colour of the same sky, so the button belongs to the page.
  *
- * Ink on `--petal`, not white: white on #f46b45 is 2.98:1 and fails. Darkening
- * the coral until white passes reaches #b95134, which is brown — buying the
- * contrast by throwing away the thing that makes the mark alive. Dark text on
- * the untouched brand colour is 5.37:1, so the button is the actual logo
- * colour with margin to spare. check-contrast.mjs holds that number.
+ * Since 蓝调时刻 (2026-11-29, docs/design/BLUE_HOUR.md) the primary is the
+ * twilight blue with white on it (13:1): create, generate and buy share one
+ * look. The dusk rose `--petal` is for play and chosen states, with ink on it
+ * (5.6:1); white on it would be 3.5:1. check-contrast.mjs holds both.
  *
  * `--petal` keeps its other jobs — focus rings, the playing ring, marks — and
  * is still not a *text* colour on the light canvas; that is `--link`.
  */
-.btn--primary { background: var(--petal); border-color: var(--petal); color: var(--ink); font-weight: 600; }
-.btn--primary:hover:not(:disabled) { background: var(--petal-lift); border-color: var(--petal-lift); }
+.btn--primary { background: var(--twilight); border-color: var(--twilight); color: #fff; font-weight: 600; }
+.btn--primary:hover:not(:disabled) { background: var(--twilight-lift); border-color: var(--twilight-lift); }
 .btn--primary:disabled { background: var(--surface-soft); border-color: var(--surface-soft); color: var(--muted); }
 .btn--ghost { background: transparent; }
 .btn--secondary { background: transparent; }
@@ -611,8 +637,8 @@ html:has(.player-bar) { scroll-padding-bottom: 100px; }
 .btn-icon:hover:not(:disabled) { background: var(--surface-soft); }
 .btn-icon:active { transform: scale(0.96); }
 .btn-icon:disabled { opacity: var(--o-disabled); cursor: default; }
-.btn-icon--main { width: 48px; height: 48px; background: var(--petal); color: #1b0a03; }
-.btn-icon--main:hover { background: #ff8259; }
+.btn-icon--main { width: 48px; height: 48px; background: var(--petal); color: var(--ink); }
+.btn-icon--main:hover { background: var(--petal-lift); }
 
 .icon {
   display: inline-block; width: 18px; height: 18px; flex: none;
@@ -917,7 +943,8 @@ tr:last-child td { border-bottom: none; }
   font-size: clamp(44px, min(8.4vw, 10vh), 104px);
   line-height: 1.02;
   letter-spacing: -0.055em;
-  font-weight: 700;
+  font-weight: 600;
+  color: var(--twilight);
   margin: 0 0 24px;
   text-wrap: balance;
 }
@@ -1328,11 +1355,11 @@ textarea.is-full { border-color: var(--danger); }
   display: inline-flex; align-items: center; gap: 10px;
   min-height: 48px; padding: 0 22px;
   border-radius: 999px; border: none; cursor: pointer;
-  background: var(--petal); color: #1b0a03; font: inherit; font-size: var(--t-body); font-weight: 600;
-  box-shadow: 0 12px 30px rgb(244 107 69 / 30%), var(--shadow-card);
+  background: var(--petal); color: var(--ink); font: inherit; font-size: var(--t-body); font-weight: 600;
+  box-shadow: 0 12px 30px rgb(212 131 143 / 30%), var(--shadow-card);
   transition: transform var(--t-press) var(--ease-ui), background-color var(--t-ui) var(--ease-ui);
 }
-.song-spread__play:hover { background: #ff8259; }
+.song-spread__play:hover { background: var(--petal-lift); }
 .song-spread__play:active { transform: scale(0.98); }
 .song-spread__play:disabled { background: var(--surface-soft); color: var(--muted); box-shadow: none; cursor: default; }
 .song-spread__eyebrow { margin-bottom: var(--s3); }
@@ -1462,8 +1489,8 @@ textarea.is-full { border-color: var(--danger); }
 }
 .text-action.is-danger:hover:not(:disabled) { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 6%, transparent); box-shadow: none; }
 /* One primary treatment in the product, not two. See `.btn--primary`. */
-.text-action.is-strong { background: var(--petal); border-color: var(--petal); color: var(--ink); }
-.text-action.is-strong:hover:not(:disabled) { background: var(--petal-lift); border-color: var(--petal-lift); }
+.text-action.is-strong { background: var(--twilight); border-color: var(--twilight); color: #fff; }
+.text-action.is-strong:hover:not(:disabled) { background: var(--twilight-lift); border-color: var(--twilight-lift); }
 
 @media (max-width: 900px) {
   .song-spread { grid-template-columns: minmax(0, 1fr); }
@@ -1650,9 +1677,9 @@ textarea.is-full { border-color: var(--danger); }
   -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: 0 -1px 0 var(--line), 0 -18px 40px rgb(32 34 31 / 5%);
 }
-.now-playing__dock .btn-icon--main { width: 56px; height: 56px; box-shadow: 0 10px 24px rgb(244 107 69 / 35%), inset 0 1px 0 rgb(255 255 255 / 35%); }
+.now-playing__dock .btn-icon--main { width: 56px; height: 56px; box-shadow: 0 10px 24px rgb(212 131 143 / 35%), inset 0 1px 0 rgb(255 255 255 / 35%); }
 .now-playing__dock .btn-icon--main.is-playing { animation: np-pulse 2.4s var(--ease-ui) infinite; }
-@keyframes np-pulse { 0%, 100% { box-shadow: 0 10px 24px rgb(244 107 69 / 35%), 0 0 0 0 rgb(244 107 69 / 28%); } 50% { box-shadow: 0 10px 24px rgb(244 107 69 / 35%), 0 0 0 10px rgb(244 107 69 / 0%); } }
+@keyframes np-pulse { 0%, 100% { box-shadow: 0 10px 24px rgb(212 131 143 / 35%), 0 0 0 0 rgb(212 131 143 / 28%); } 50% { box-shadow: 0 10px 24px rgb(212 131 143 / 35%), 0 0 0 10px rgb(212 131 143 / 0%); } }
 .now-playing__dock-meta { display: flex; flex-direction: column; min-width: 0; }
 .now-playing__dock-meta strong, .now-playing__dock-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .now-playing__dock-meta strong { font-size: var(--t-body); font-weight: 600; }
@@ -1844,9 +1871,9 @@ textarea.is-full { border-color: var(--danger); }
 }
 .plan--highlight { border-color: color-mix(in srgb, var(--petal) 46%, transparent); box-shadow: var(--shadow-raised); }
 .plan--free { border-style: dashed; }
-.plan__badge { position: absolute; top: -12px; left: var(--s6); padding: 3px 12px; border-radius: 999px; background: var(--petal); color: #1b0a03; font-size: var(--t-caption); font-weight: 600; }
+.plan__badge { position: absolute; top: -12px; left: var(--s6); padding: 3px 12px; border-radius: 999px; background: var(--petal); color: var(--ink); font-size: var(--t-caption); font-weight: 600; }
 .plan h2 { margin: 0; font-size: var(--t-title); }
-.plan__price { font-size: 34px; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
+.plan__price { font-size: 34px; font-weight: 600; margin: 0; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .plan__per { font-size: var(--t-caption); color: var(--muted); }
 .plan__tagline { color: var(--muted); font-size: var(--t-body); margin: 0; }
 .plan__bullets { list-style: none; padding: 0; margin: var(--s2) 0 var(--s4); display: flex; flex-direction: column; gap: 8px; flex: 1; }
@@ -3000,7 +3027,7 @@ textarea.is-full { border-color: var(--danger); }
 /* A guest's trial song, offered again on the home page (Home.tsx). */
 .trial-song { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-bottom: var(--s4); padding: var(--s4) var(--s6); }
 /* Clear what was written (Home, Create): a quiet control beside the count. */
-.composer__meta-end { display: inline-flex; align-items: center; gap: var(--s3); }
+.composer__meta-end { display: inline-flex; align-items: center; gap: var(--s3); flex: none; white-space: nowrap; }
 .composer__clear { border: 0; background: none; padding: 0 var(--s1); min-height: var(--tap); color: var(--link); font: inherit; font-size: var(--t-caption); cursor: pointer; }
 .composer__clear:hover { text-decoration: underline; }
 .composer__cleared { margin: 0; font-size: var(--t-caption); color: var(--muted); }
