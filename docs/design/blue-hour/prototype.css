@@ -1,0 +1,54 @@
+/* 蓝调时刻 — prototype override, sampled from the product owner's photos (2026-11-29). */
+/* @font-face for Inter Variable: the real change imports @fontsource-variable/inter, as M PLUS 2 is imported today. */
+:root {
+  --dusk-blue: #9aa8c4;     /* the sky above (#aeb4c0, a touch more blue) */
+  --dusk-pearl: #eceaec;    /* the middle of the sky */
+  --dusk-peach: #f1d8cd;    /* where it warms (#e0c4b8, lifted) */
+  --dusk-rose: #dba9a6;     /* the horizon (#c8a39d, clearer) */
+  --twilight: #283049;      /* the ink of the sky after sunset */
+
+  --bg: #eef0f5;
+  --bg-deep: #f3e6e3;
+  --surface-soft: #eef0f6;
+  --glass-sunken: rgba(255,255,255,0.66);
+  --glass: rgba(255,255,255,0.80);
+  --ink: #1d2233;
+  --muted: #545b6e;
+  --faint: #545b6e;
+  --line: rgba(29,34,51,0.09);
+  --line-strong: rgba(29,34,51,0.16);
+  --control-line: rgba(29,34,51,0.26);
+
+  --petal: #c86f7e;          /* accent: dusk rose, deepened to carry white/ink */
+  --petal-lift: #d4828f;
+  --petal-deep: #a85566;
+  --petal-soft: #f6e1e3;
+  --lavender: #e6e9f4;
+  --sage: #f4e6e2;
+  --violet: #6e7fb3;
+  --cyan: #7d97c2;
+  --link: #8c3e52;
+  --focus: #4b5a96;
+
+  --font: 'Inter Variable', 'Noto Sans JP Variable', 'M PLUS 2', -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+}
+:root:lang(zh) { --font: 'Inter Variable', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; }
+
+/* The sky: blue above, pearl, then peach and rose toward the bottom of the screen. */
+body { background: linear-gradient(180deg, #d5dceb 0%, #e6e6ee 34%, #f2e3df 66%, #eed0ca 100%) fixed; }
+.lightfield { background: linear-gradient(180deg, #d3dbeb 0%, #e5e5ee 32%, #f2e4e0 64%, #edcdc7 100%); }
+.lightfield__lobe--petal  { background: radial-gradient(circle, rgb(236 186 184 / 34%) 0%, rgb(236 186 184 / 12%) 40%, transparent 68%); }
+.lightfield__lobe--violet { background: radial-gradient(circle, rgb(150 170 214 / 30%) 0%, rgb(150 170 214 / 10%) 40%, transparent 68%); }
+.lightfield__lobe--cyan   { background: radial-gradient(circle, rgb(248 214 196 / 34%) 0%, rgb(248 214 196 / 12%) 42%, transparent 70%); }
+
+/* One primary action: the deep twilight, white type; the gradient is for the brand, not every button. */
+.btn--primary { background: var(--twilight); border-color: var(--twilight); color: #fff; font-weight: 600; }
+.btn--primary:hover:not(:disabled) { background: #343d5c; border-color: #343d5c; }
+
+/* Type: quieter, larger headings, tighter tracking. */
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; }
+
+/* The headline carries the sky: twilight ink into dusk rose. */
+.hero__title { background: linear-gradient(100deg, #263050 0%, #4e5a8a 48%, #b76f80 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Selected states take the dusk tint rather than grey. */
+.segmented [aria-pressed="true"], .seg [aria-checked="true"] { background: #fff; box-shadow: 0 1px 3px rgb(40 48 73 / 12%); }

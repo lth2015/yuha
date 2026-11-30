@@ -123,13 +123,16 @@ importers:
       '@capacitor/ios':
         specifier: 8.5.3
         version: 8.5.3(@capacitor/core@8.5.3)
+      '@fontsource-variable/inter':
+        specifier: 5.2.5
+        version: 5.2.5
       '@fontsource-variable/noto-sans-jp':
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource-variable/noto-sans-sc':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource/m-plus-2':
+      '@fontsource-variable/noto-serif-sc':
         specifier: 5.3.1
         version: 5.3.1
       '@yuha/contracts':
@@ -1036,14 +1039,17 @@ packages:
   '@fastify/sensible@6.0.5':
     resolution: {integrity: sha512-v4mGejwT6EJA2zd2rS6XwlyUSva2ILsqzG0aGkyrlS7l2jIpUgFACclSPN3kDijX//cf8+GutRLhJVKx3ae2Cw==}
 
+  '@fontsource-variable/inter@5.2.5':
+    resolution: {integrity: sha512-TrWffUAFOnT8zroE9YmGybagoOgM/HjRqMQ8k9R0vVgXlnUh/vnpbGPAS/Caz1KIlOPnPGh6fvJbb7DHbFCncA==}
+
   '@fontsource-variable/noto-sans-jp@5.3.1':
     resolution: {integrity: sha512-/anGvJFc5y36f8DJ+3TSh2+KAvaRLA9PaLUMvneeY5s4j8m+8X4F3lE/sjTuG9YI5BX4sykvCk4TuJMG7ecMRQ==}
 
   '@fontsource-variable/noto-sans-sc@5.3.1':
     resolution: {integrity: sha512-UB96JJ17HyD5ehEU7Em0hDdh7fvTMB4B4Hzmq5c4QaNwwSLqTrdM2S+coySeBqCkXwh0DxqXT0b0wMrmzorFpQ==}
 
-  '@fontsource/m-plus-2@5.3.1':
-    resolution: {integrity: sha512-dLdQ271lEv0MgmjEupKSybg9tXNv1WDQRAWue8aB8Aw2PlZ6NljrfmJmtfZcwB+fwSyCA0ukk+RKtZiYtX8o4w==}
+  '@fontsource-variable/noto-serif-sc@5.3.1':
+    resolution: {integrity: sha512-aIHcBaL13QctVaJFeT6wqfgO9Rq/cNtD5g2ob4ze59fYPYwacGthnIrHBe83kDpMEB/k6VGtGc6fS99RImcoSQ==}
 
   '@ionic/cli-framework-output@2.2.8':
     resolution: {integrity: sha512-TshtaFQsovB4NWRBydbNFawql6yul7d5bMiW1WYYf17hd99V6xdDdk3vtF51bw6sLkxON3bDQpWsnUc9/hVo3g==}
@@ -3647,11 +3653,13 @@ snapshots:
       type-is: 2.1.0
       vary: 1.1.2
 
+  '@fontsource-variable/inter@5.2.5': {}
+
   '@fontsource-variable/noto-sans-jp@5.3.1': {}
 
   '@fontsource-variable/noto-sans-sc@5.3.1': {}
 
-  '@fontsource/m-plus-2@5.3.1': {}
+  '@fontsource-variable/noto-serif-sc@5.3.1': {}
 
   '@ionic/cli-framework-output@2.2.8':
     dependencies:

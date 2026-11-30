@@ -36,10 +36,17 @@ export async function loadLang(lang: Lang): Promise<void> {
   if (DICTS[lang]) return;
   const [dictionary] = await Promise.all([
     LOADERS[lang](),
-    // The local Simplified Chinese face is only needed when the reader uses Chinese.
+    // The local CJK face is only needed for its own language: Noto Sans SC for
+    // Chinese, Noto Sans JP for Japanese (in place of M PLUS 2, 2026-11-29).
     lang === 'zh' && !import.meta.env.SSR
-      ? import('@fontsource-variable/noto-sans-sc').catch(() => undefined)
-      : undefined,
+      ? Promise.all([
+          import('@fontsource-variable/noto-sans-sc').catch(() => undefined),
+          // Headings and song titles in Chinese are set in the serif (方案 C, 2026-11-30).
+          import('@fontsource-variable/noto-serif-sc').catch(() => undefined),
+        ])
+      : lang === 'ja' && !import.meta.env.SSR
+        ? import('@fontsource-variable/noto-sans-jp').catch(() => undefined)
+        : undefined,
   ]);
   DICTS[lang] = dictionary.default;
 }

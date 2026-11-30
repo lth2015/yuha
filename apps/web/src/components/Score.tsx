@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react';
 import { subscribeBeat } from '../lib/beat';
 import { scoreFromText, type Score as ScoreData } from '../lib/score';
 
+/** The score's two ends: low notes, high notes. */
+const CLAY = [226, 142, 114] as const;
+const LAVENDER = [158, 162, 228] as const;
+
 /**
  * Draws a piece of writing as a score.
  *
@@ -223,13 +227,14 @@ export function Score({
         const top = baseline - span * n.pitch * (1 + swell);
         const lw = 1.5 + n.weight * 1.6 + near * 1.8;
 
-        // Low notes sit in the petal, high notes lift into the violet, mixed
-        // in RGB. Interpolating the *hue* instead would travel through green,
-        // which is not a brand colour and reads as a bug.
+        // Low notes sit in a soft clay, high notes lift into a dusk lavender,
+        // mixed in RGB (蓝调时刻; the product owner: the old orange and violet a
+        // little lighter, a calm clay like a chat app's send button). Mixing the
+        // *hue* instead would travel through green, which reads as a bug.
         const t = n.pitch;
-        const r = mono ? neutralRgb[0]! : Math.round(255 + (139 - 255) * t);
-        const g = mono ? neutralRgb[1]! : Math.round(122 + (124 - 122) * t);
-        const b = mono ? neutralRgb[2]! : Math.round(77 + (255 - 77) * t);
+        const r = mono ? neutralRgb[0]! : Math.round(CLAY[0] + (LAVENDER[0] - CLAY[0]) * t);
+        const g = mono ? neutralRgb[1]! : Math.round(CLAY[1] + (LAVENDER[1] - CLAY[1]) * t);
+        const b = mono ? neutralRgb[2]! : Math.round(CLAY[2] + (LAVENDER[2] - CLAY[2]) * t);
         // Past the recording cut a note is present but not yet real. Past
         // the playhead it is real but not yet reached — a softer difference.
         const written = cut === undefined || n.x <= cut;

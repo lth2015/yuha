@@ -89,10 +89,10 @@ const PAPER = '#f6f5f0';
 const PETAL = '#F46B45';
 
 /*
- * The page's stack leads with M PLUS 2, which carries Japanese kanji but not
- * simplified Chinese: in 谢谢你那年夏天, 谢 falls back to another face while
- * 那年夏天 stays in M PLUS 2, and on a picture the two weights sit side by
- * side in one line. For Chinese, the platform's Chinese faces come first.
+ * The page's stack (Inter, then Noto Sans JP for Japanese) does not carry
+ * simplified Chinese everywhere: a Japanese face draws 那年夏天 but not 谢, and on
+ * a picture two faces would sit side by side in one line. For Chinese, the
+ * platform's Chinese faces come first.
  */
 const CHINESE_FACES = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei"';
 

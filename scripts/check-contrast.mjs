@@ -63,13 +63,17 @@ const SURFACES = ['--bg', '--surface-solid', '--surface-soft'];
  * nobody puts `--muted` on a primary button, so it would fail on combinations
  * that do not exist. Each pair here is one that does.
  *
- * The primary is the brand coral with ink on it. White on `--petal` is 2.98:1
- * and fails; darkening the coral until white passes reaches brown. This pass
- * exists so that choice cannot be undone by eye — change either token and the
+ * Since 蓝调时刻 (docs/design/BLUE_HOUR.md) the primary is the twilight with
+ * white on it; the dusk rose `--petal` carries play and chosen states with ink
+ * on it. White on the rose is 3.5:1 and fails, which is why that pair is not
+ * here and the rose never carries white. Change any of these tokens and the
  * build says so.
  */
 const FILLED = [
-  { surface: '--petal', text: '--ink', floor: 4.5, what: 'the primary button' },
+  { surface: '--twilight', text: '#ffffff', floor: 4.5, what: 'the primary button' },
+  { surface: '--twilight-lift', text: '#ffffff', floor: 4.5, what: 'the primary button, hovered' },
+  { surface: '--petal', text: '--ink', floor: 4.5, what: 'the play button and a playing mark' },
+  { surface: '--petal-lift', text: '--ink', floor: 4.5, what: 'the play button, hovered' },
   { surface: '--petal-soft', text: '--ink', floor: 4.5, what: 'a chosen chip' },
   { surface: '--petal-soft', text: '--link', floor: 4.5, what: 'the header top-up action' },
 ];
@@ -89,9 +93,9 @@ const FILLED = [
  * which is why the numbers are named and sourced rather than inlined.
  */
 const LOBES = [
-  { name: 'petal', rgb: [255, 168, 133], alpha: 0.34 },
-  { name: 'violet', rgb: [178, 160, 240], alpha: 0.3 },
-  { name: 'cyan', rgb: [168, 206, 170], alpha: 0.32 },
+  { name: 'petal', rgb: [232, 176, 178], alpha: 0.2 },
+  { name: 'violet', rgb: [150, 170, 214], alpha: 0.18 },
+  { name: 'cyan', rgb: [246, 212, 196], alpha: 0.22 },
 ];
 
 /** Source-over compositing on rgb triples (the `over` below takes hex). */
@@ -109,7 +113,10 @@ function composite(base, src, a) {
  * where a rule uses them.
  */
 function glassSurfaces() {
-  const deep = rgb(readToken('--bg-deep') ?? '#efede6');
+  // The field is the sky gradient (--sky-*); its darkest stop is where a panel's backdrop is darkest.
+  const stops = ['--sky-top', '--sky-pearl', '--sky-warm', '--sky-horizon', '--bg-deep'].map((t) => readToken(t)).filter(Boolean).map(rgb);
+  if (!stops.length) throw new Error('check-contrast: no sky tokens found in styles.css');
+  const deep = stops.reduce((a, b) => (luminance(a) <= luminance(b) ? a : b));
   /*
    * One lobe, not all three.
    *
@@ -519,7 +526,7 @@ if (!famBlock || !indexBlock) {
 console.log('\nfilled controls:');
 for (const f of FILLED) {
   const bg = readToken(f.surface);
-  const fg = readToken(f.text);
+  const fg = f.text.startsWith('#') ? f.text : readToken(f.text);
   if (!bg || !fg) {
     failures.push(`${f.what}: ${!bg ? f.surface : f.text} is not a hex token in :root`);
     continue;

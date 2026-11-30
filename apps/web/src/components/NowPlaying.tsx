@@ -183,7 +183,7 @@ export function NowPlaying({
               <g transform="rotate(38 55 293)">
                 <path d="M70 282 L82 274" stroke="url(#tonearm-metal)" strokeWidth="3" strokeLinecap="round" />
                 <rect x="40" y="276" width="30" height="34" rx="5" fill="url(#tonearm-metal)" stroke="rgb(32 34 31 / 35%)" />
-                <rect x="44" y="296" width="22" height="11" rx="2.5" fill="#F46B45" stroke="rgb(32 34 31 / 25%)" />
+                <rect x="44" y="296" width="22" height="11" rx="2.5" fill="#D4838F" stroke="rgb(32 34 31 / 25%)" />
                 <rect x="53" y="307" width="4" height="4" rx="1" fill="#20221f" />
               </g>
             </svg>
