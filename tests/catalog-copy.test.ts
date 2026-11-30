@@ -14,7 +14,10 @@ describe('catalogue words from the text model', () => {
     expect(parseCatalogCopy('```json\n' + JSON.stringify(reply) + '\n```')).toEqual(reply);
     expect(parseCatalogCopy(JSON.stringify({ ...reply, en: { title: 'x', intro: '' } }))).toBeNull();
     expect(parseCatalogCopy(JSON.stringify({ zh: reply.zh, ja: reply.ja }))).toBeNull();
-    expect(parseCatalogCopy(JSON.stringify({ ...reply, zh: { title: '长'.repeat(61), intro: 'x' } }))).toBeNull();
+    // Too long is cut back, not refused: one long field used to throw away the whole draft.
+    expect(parseCatalogCopy(JSON.stringify({ ...reply, zh: { title: '长'.repeat(61), intro: 'x' } }))!.zh.title).toBe('长'.repeat(60));
+    const longIntro = `${'很'.repeat(80)}。${'好'.repeat(80)}`;
+    expect(parseCatalogCopy(JSON.stringify({ ...reply, zh: { title: '标题', intro: longIntro } }))!.zh.intro).toBe(`${'很'.repeat(80)}。`);
     expect(parseCatalogCopy('not json')).toBeNull();
   });
 

@@ -68,14 +68,40 @@ const C3 = '#1baf7a';
 const C4 = '#eda100';
 const OTHER = '#a9aba4';
 
-const GRANULARITIES: Granularity[] = ['day', 'week', 'month', 'year'];
+/**
+ * The four buttons choose WHICH days are counted (product owner, 2026-11-30):
+ * 日 is yesterday, 周 the last 7 days, 月 the last 30, 年 this year, all in
+ * Japan time. They used to choose only how a fixed month was grouped, which
+ * read as a range and was not one. The chart's grouping follows the range.
+ */
+type Preset = 'yesterday' | 'week' | 'month' | 'year';
+const PRESETS: Preset[] = ['yesterday', 'week', 'month', 'year'];
 /** Literal keys, so `check:i18n` sees each one in use. */
-const G_LABEL: Record<Granularity, string> = {
-  day: 'admin.dash.g.day',
-  week: 'admin.dash.g.week',
-  month: 'admin.dash.g.month',
-  year: 'admin.dash.g.year',
+const PRESET_LABEL: Record<Preset, string> = {
+  yesterday: 'admin.dash.p.yesterday',
+  week: 'admin.dash.p.week',
+  month: 'admin.dash.p.month',
+  year: 'admin.dash.p.year',
 };
+
+/** Today in Japan, as YYYY-MM-DD; the server's buckets are Japan days too. */
+function jstToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+function shiftDays(ymd: string, days: number): string {
+  return new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+function presetQuery(preset: Preset): StatsQuery {
+  const today = jstToday();
+  if (preset === 'yesterday') { const y = shiftDays(today, -1); return { granularity: 'day', from: y, to: y, preset }; }
+  if (preset === 'week') return { granularity: 'day', from: shiftDays(today, -6), to: today, preset };
+  if (preset === 'month') return { granularity: 'day', from: shiftDays(today, -29), to: today, preset };
+  return { granularity: 'month', from: `${today.slice(0, 4)}-01-01`, to: today, preset };
+}
+/** A range picked by hand: by day up to about two months, by month beyond. */
+function granularityFor(from: string, to: string): Granularity {
+  return (Date.parse(to) - Date.parse(from)) / 86_400_000 > 62 ? 'month' : 'day';
+}
 
 function shortLabel(key: string, g: Granularity): string {
   if (g === 'day' || g === 'week') return key.slice(5); // MM-DD
@@ -86,6 +112,8 @@ interface StatsQuery {
   granularity: Granularity;
   from?: string;
   to?: string;
+  /** Which button chose this range; absent for dates picked by hand. */
+  preset?: Preset;
 }
 
 type StatsResult = { query: StatsQuery } & ({ report: Report; error?: never } | { report?: never; error: unknown });
@@ -93,7 +121,7 @@ type StatsResult = { query: StatsQuery } & ({ report: Report; error?: never } | 
 export function Dashboard() {
   const { t, lang } = useI18n();
   const locale = LOCALES[lang] ?? 'ja-JP';
-  const [query, setQuery] = useState<StatsQuery>({ granularity: 'day' });
+  const [query, setQuery] = useState<StatsQuery>(() => presetQuery('week'));
   const [result, setResult] = useState<StatsResult | null>(null);
   const dateToggle = useRef<HTMLButtonElement>(null);
   const [dates, setDates] = useState<{ from: string; to: string } | null>(null);
@@ -183,18 +211,18 @@ export function Dashboard() {
           <div className="dash__group">
             <span className="small muted" id="dash-granularity">{t('admin.dash.granularity')}</span>
             <div className="seg" role="group" aria-labelledby="dash-granularity">
-              {GRANULARITIES.map((granularity) => (
+              {PRESETS.map((preset) => (
                 <button
-                  key={granularity}
+                  key={preset}
                   type="button"
-                  className={`seg__btn${query.granularity === granularity ? ' is-active' : ''}`}
-                  aria-pressed={query.granularity === granularity}
+                  className={`seg__btn${query.preset === preset ? ' is-active' : ''}`}
+                  aria-pressed={query.preset === preset}
                   onClick={() => {
                     setDates(null);
-                    if (query.granularity !== granularity || query.from || query.to) setQuery({ granularity });
+                    setQuery(presetQuery(preset));
                   }}
                 >
-                  {t(G_LABEL[granularity])}
+                  {t(PRESET_LABEL[preset])}
                 </button>
               ))}
             </div>
@@ -230,7 +258,7 @@ export function Dashboard() {
           <form id="dash-range-form" className="dash__range"
             onSubmit={(e) => {
               e.preventDefault();
-              setQuery({ granularity: query.granularity, ...dates });
+              setQuery({ granularity: granularityFor(dates.from, dates.to), ...dates });
               setDates(null);
               dateToggle.current?.focus();
             }}

@@ -20,6 +20,9 @@
   color: var(--muted);
   font-size: var(--t-caption);
   text-align: center;
+  /* .chip is an inline-flex row that starts at the left: centred, so the lit
+     segment holds its label in the middle like the others (product owner). */
+  justify-content: center;
 }
 .library-songs .chip--btn.is-on { background: var(--surface-solid); color: var(--ink); box-shadow: var(--shadow-raised); }
 .library-songs .library-search { min-width: min(100%, 240px); max-width: none; }

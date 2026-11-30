@@ -16,6 +16,11 @@ import { OrdersPanel } from '../components/admin/OrdersPanel';
 import { AuditPanel } from '../components/admin/AuditPanel';
 import { OfficialBgmManager } from '../components/admin/OfficialBgmManager';
 
+/** A staff role in the reader's language; nothing for a role not yet known (still loading) or not staff. */
+function roleLabel(role: string | undefined): string | null {
+  return role === 'admin' ? 'admin.ops.role.admin' : role === 'support' ? 'admin.ops.role.support' : null;
+}
+
 interface Measured {
   value: number | null;
   n: number;
@@ -34,7 +39,8 @@ const QUALITY_ROWS = ['completion', 'playable', 'complete', 'length', 'lyricsAli
 interface Overview {
   mode: string;
   build?: { sha: string | null; startedAt: string };
-  disclaimer: string;
+  /** Which note heads the operations page: simulated data, or estimated costs. */
+  disclaimer: 'demo' | 'estimates';
   operations: {
     jobsByState: Record<string, number>;
     oldestPendingOutboxSeconds: number | null;
@@ -375,13 +381,13 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
 
       {part === 'ops' && (
       <>
-      <div className="alert alert--info small">{overview.disclaimer}</div>
-      <div className="row">
-        <Badge>{overview.mode}</Badge>
-        <Badge tone={isAdmin ? 'badge--accent' : ''}>{me?.role}</Badge>
+      <div className="alert alert--info small">{t(overview.disclaimer === 'demo' ? 'admin.ops.note.demo' : 'admin.ops.note.estimates')}</div>
+      <div className="admin-meta">
+        <Badge>{t(overview.mode === 'production' ? 'admin.ops.mode.production' : 'admin.ops.mode.other', { mode: overview.mode })}</Badge>
+        {roleLabel(me?.role) && <Badge tone={isAdmin ? 'badge--accent' : ''}>{t(roleLabel(me?.role)!)}</Badge>}
         {overview.build && (
-          <span className="small muted" style={{ fontFamily: 'var(--mono)' }}>
-            build {overview.build.sha ? overview.build.sha.slice(0, 7) : '—'} · {formatJst(overview.build.startedAt, false)}
+          <span className="small muted admin-meta__build">
+            {t('admin.ops.build', { sha: overview.build.sha ? overview.build.sha.slice(0, 7) : '—', date: formatJst(overview.build.startedAt, false) })}
           </span>
         )}
       </div>
@@ -690,7 +696,7 @@ export default function Admin() {
     <div className="stack stack--loose admin">
       <div className="row row--between">
         <h1 style={{ fontSize: 28, margin: 0 }}>{t(tab === 'marketplace' ? 'market.admin.tab' : 'admin.h1')}</h1>
-        <Badge tone={me?.role === 'admin' ? 'badge--accent' : ''}>{me?.role}</Badge>
+        {roleLabel(me?.role) && <Badge tone={me?.role === 'admin' ? 'badge--accent' : ''}>{t(roleLabel(me?.role)!)}</Badge>}
       </div>
       <nav className="admin-tabs" aria-label={t('admin.tabs.aria')}>
         {tabs.map((x) => (

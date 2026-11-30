@@ -38,6 +38,10 @@
   --dusk: linear-gradient(135deg, var(--dusk-from), var(--dusk-to));
   --dusk-lift: linear-gradient(135deg, var(--dusk-lift-from), var(--dusk-lift-to));
   --dusk-shadow: 0 6px 16px rgb(75 82 136 / 26%);
+  /* The secondary button: the same blue, quieter. */
+  --dusk-ink: #3f4778;
+  --dusk-line: rgb(75 82 136 / 32%);
+  --dusk-wash: #eef0f8;
   --bg: #eef0f5;
   --bg-deep: #f3e6e2;
   --surface-solid: #ffffff;
@@ -173,6 +177,8 @@
   --s12: 48px;
   --s16: 64px;
   --tap: 44px;
+  /* Inputs, selects and buttons share it (forms, below). */
+  --control-h: 48px;
   /* One value for "this control is off". It was 0.35/0.38/0.4/0.45/0.5
      across seven rules, so the same state read five ways. Disabled
      controls are outside the WCAG contrast requirement, which is why
@@ -595,11 +601,14 @@ html:has(.player-bar) { scroll-padding-bottom: 100px; }
 /* ---------------------------------------------------------------- buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 48px; padding: 12px 24px;
+  min-height: var(--control-h); padding: 12px 24px;
   border-radius: var(--r-control);
-  border: 1px solid var(--control-line);
-  background: var(--surface);
-  color: var(--ink);
+  /* The secondary button, tinted with the blue of the blue hour rather than
+     plain white and grey (product owner, 2026-11-30): a dusk-blue edge, a
+     whisper of blue in the fill, text in the same blue's deep shade. */
+  border: 1px solid var(--dusk-line);
+  background: linear-gradient(180deg, var(--surface), var(--dusk-wash));
+  color: var(--dusk-ink);
   font: inherit; font-size: var(--t-body); font-weight: 500;
   /* `.text-action` has always had this and `.btn` did not, so a `.btn` squeezed
      by a flex row broke its own label: the 添加 button beside the custom-style
@@ -609,7 +618,7 @@ html:has(.player-bar) { scroll-padding-bottom: 100px; }
   cursor: pointer;
   transition: transform var(--t-press) var(--ease-ui), background-color var(--t-ui) var(--ease-ui), border-color var(--t-ui) var(--ease-ui);
 }
-.btn:hover { border-color: var(--ink); }
+.btn:hover { border-color: var(--dusk-from); background: var(--dusk-wash); }
 .btn:active { transform: scale(0.98); }
 .btn:disabled, .btn.is-disabled { opacity: var(--o-disabled); cursor: default; transform: none; }
 /*
@@ -833,11 +842,16 @@ label { display: block; font-size: var(--t-body); font-weight: 600; margin-botto
    rendered at the UA default, 147x22 with a grey 2px border, in the middle
    of the dark studio. Measured, not noticed — it reads as "small field". */
 input:not([type]), input[type='text'], input[type='email'], input[type='search'], input[type='number'], input[type='url'], input[type='month'], input[type='date'], textarea, select {
-  width: 100%; min-height: var(--tap); padding: 10px 14px;
+  width: 100%; min-height: var(--control-h); padding: 10px 14px;
   border-radius: var(--r-control); border: 1px solid var(--line);
   background: var(--surface); color: var(--ink); font: inherit;
 }
 textarea { resize: vertical; line-height: 1.7; }
+/* One height for every control a row can hold: a text box, a select and a
+   button side by side used to be 44, 44 and 48px, so a filter row's bottoms
+   and its labels never quite lined up (product owner, 2026-11-30). */
+.field { display: grid; gap: 6px; margin: 0; align-content: end; }
+.field > span { font-size: var(--t-body); font-weight: 600; line-height: 1.4; }
 /* One drawn chevron for every <select>, inset like the text on the left. The
    browser's own arrow sat wherever each engine put it — in Safari jammed
    against the rounded right edge — and in each its own colour. */
@@ -2642,8 +2656,9 @@ textarea.is-full { border-color: var(--danger); }
 .pricing__methods { margin: 0; text-align: center; color: var(--muted); }
 
 /* ---- operator console --------------------------------------------------- */
-.admin-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+.admin-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; border-bottom: 1px solid var(--line); }
 .admin-tabs__tab {
+  display: inline-flex; align-items: center; white-space: nowrap; line-height: 1.4;
   padding: 10px 14px; margin-bottom: -1px; border-bottom: 2px solid transparent;
   color: var(--muted); font-size: var(--t-body); font-weight: 500;
 }
@@ -2661,7 +2676,14 @@ textarea.is-full { border-color: var(--danger); }
 .dash__group .seg { max-width: 100%; }
 .dash__group .seg__btn { padding-inline: var(--s3); }
 .dash__range-row { border-top: 1px solid var(--line); padding-top: var(--s3); }
-.dash__range-row p { margin: 0; }
+.dash__range-row p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* The four ranges on a phone: two by two, so 「Last 30 days」 never runs off a 360px screen. */
+@media (max-width: 480px) {
+  .dash__group { width: 100%; }
+  .dash__group .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .dash__group .seg__btn { padding-inline: var(--s2); }
+  .dash__range-row { justify-content: flex-start; }
+}
 .dash__range { display: grid; grid-template-columns: repeat(2, minmax(0, 10rem)) max-content; gap: var(--s2); align-items: end; }
 .dash__range label { display: grid; gap: var(--s1); margin: 0; min-width: 0; }
 .dash__range input { min-width: 0; }
@@ -3168,7 +3190,16 @@ textarea.is-full { border-color: var(--danger); }
 
 /* AI BGM (pages/Bgm.tsx): long labels in ja/en wrap rather than run off a 360 px screen. */
 .bgm { display: grid; gap: var(--s4); }
-.bgm__form { display: grid; gap: var(--s3); }
+.bgm__form { display: grid; gap: var(--s3); position: relative; isolation: isolate; }
+/* The viewfinder on the right of the form (components/PaperArt.tsx, BgmScene):
+   behind the choices, never over them, and only where the chips leave room. */
+.bgm__scene { display: none; }
+@media (min-width: 1100px) {
+  .bgm__scene {
+    display: block; position: absolute; z-index: -1; pointer-events: none;
+    top: var(--s6); right: var(--s6); width: min(38%, 420px); height: auto; opacity: .7;
+  }
+}
 .bgm__form textarea { width: 100%; }
 .bgm__actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .bgm__actions .btn { white-space: normal; max-width: 100%; text-align: center; }
@@ -3396,3 +3427,8 @@ a.market-track__buy, .market-track__buy .btn { width: fit-content; max-width: 10
 .market-source dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 5px 12px; }
 .market-source dd { margin: 0; white-space: pre-wrap; }
 .market-source__cover { display: block; width: min(240px, 100%); height: auto; border-radius: 12px; }
+
+/* The operations page's environment, role and build: one line, centred on each other. */
+.admin-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.admin-meta .badge { margin: 0; }
+.admin-meta__build { font-family: var(--mono); line-height: 1; }

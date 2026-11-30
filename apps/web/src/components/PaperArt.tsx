@@ -172,3 +172,109 @@ export function PaperEnvelope({ className = '' }: { className?: string }) {
     </svg>
   );
 }
+
+/**
+ * AI background music: the video the music is for, seen through a camera's
+ * viewfinder, with one object for the use chosen (product owner, 2026-11-30:
+ * the right of the form was bare, and a picture of the result invites making
+ * one). It follows the "use" chips, so choosing 旅行 shows a ticket and 宠物 a
+ * paw; the waveform along the bottom is the soundtrack being added.
+ */
+const SCENE_OBJECTS: Record<string, JSX.Element> = {
+  travel: (
+    <g>
+      <g transform="rotate(-8 190 170)">
+        <rect x="120" y="120" width="150" height="80" rx="8" className="pa-sheet" />
+        <path d="M228 120 V200" className="pa-perforation" />
+        <path d="M138 146 H206 M138 160 H190 M138 174 H200" className="pa-ink-line" />
+        <path d="M245 150 l14 6 -14 6 4 -6 z" className="pa-ink" />
+      </g>
+      <g transform="rotate(10 280 222)">
+        <rect x="258" y="200" width="44" height="58" rx="6" className="pa-apricot" />
+        <circle cx="280" cy="212" r="4" className="pa-sheet" />
+        <path d="M280 200 C 276 186, 262 182, 252 186" className="pa-stem" />
+      </g>
+    </g>
+  ),
+  food: (
+    <g>
+      <path d="M150 170 H250 L240 245 Q238 255 228 255 H172 Q162 255 160 245 Z" className="pa-cream" />
+      <path d="M250 185 C 275 185, 275 225, 246 222" className="pa-cable" />
+      <ellipse cx="200" cy="170" rx="50" ry="9" className="pa-mug-top" />
+      <path d="M182 150 C 172 135, 192 125, 182 108 M200 150 C 190 132, 212 122, 200 100 M218 150 C 208 135, 228 125, 218 110" className="pa-steam" />
+      <ellipse cx="200" cy="262" rx="80" ry="10" className="pa-lilac" />
+    </g>
+  ),
+  pet: (
+    <g>
+      <circle cx="190" cy="200" r="34" className="pa-lavender" />
+      {[[150, 150], [178, 132], [210, 132], [238, 150]].map(([x, y]) => <ellipse key={x} cx={x} cy={y} rx="14" ry="17" className="pa-lavender-deep" />)}
+      <circle cx="268" cy="236" r="26" className="pa-apricot" />
+      <path d="M248 226 C 262 236, 276 222, 290 236 M250 248 C 266 240, 280 252, 292 244" className="pa-ink-line" />
+      <path d="M268 262 C 268 280, 300 280, 312 268" className="pa-cable" />
+    </g>
+  ),
+  vlog: (
+    <g>
+      <path d="M232 250 L270 290" className="pa-stick" />
+      <g transform="rotate(-10 200 180)">
+        <rect x="158" y="108" width="84" height="150" rx="14" className="pa-phone" />
+        <rect x="166" y="122" width="68" height="112" rx="6" fill="url(#pa-scene-dusk)" />
+        <circle cx="200" cy="246" r="4" className="pa-sheet" />
+        <circle cx="222" cy="134" r="4" className="pa-rec" />
+      </g>
+    </g>
+  ),
+  ad: (
+    <g>
+      <path d="M150 160 H240 L232 262 H158 Z" className="pa-apricot" />
+      <path d="M172 160 C 172 130, 218 130, 218 160" className="pa-cable" />
+      <g transform="rotate(14 262 160)">
+        <path d="M240 140 H292 V176 H240 L228 158 Z" className="pa-sheet" />
+        <circle cx="240" cy="158" r="4" className="pa-lilac-solid" />
+        <path d="M252 152 H282 M252 164 H274" className="pa-ink-line" />
+      </g>
+    </g>
+  ),
+  tech: (
+    <g>
+      <rect x="140" y="130" width="140" height="92" rx="8" className="pa-phone" />
+      <rect x="150" y="140" width="120" height="72" rx="3" fill="url(#pa-scene-dusk)" />
+      <path d="M124 222 H296 L284 236 H136 Z" className="pa-cream" />
+      <path d="M176 166 h12 v20 h-12 z M196 160 h12 v26 h-12 z M216 170 h12 v16 h-12 z" className="pa-sheet" />
+    </g>
+  ),
+  holiday: (
+    <g>
+      <rect x="150" y="170" width="110" height="86" rx="6" className="pa-lavender-deep" />
+      <rect x="142" y="152" width="126" height="24" rx="5" className="pa-lavender" />
+      <path d="M205 152 V256" className="pa-ribbon" />
+      <path d="M205 152 C 180 126, 168 150, 205 152 C 242 150, 230 126, 205 152" className="pa-ribbon" />
+      {[[130, 120], [290, 136], [270, 100], [150, 96]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="4" className={i % 2 ? 'pa-apricot' : 'pa-lilac-solid'} />)}
+    </g>
+  ),
+};
+
+export function BgmScene({ scenario, className = '' }: { scenario: string; className?: string }) {
+  const corner = 'pa-viewfinder';
+  return (
+    <svg className={`paper-art bgm-scene ${className}`} viewBox="0 0 400 340" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="pa-scene-dusk" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#a99bcf" /><stop offset=".55" stopColor="#e7a7b2" /><stop offset="1" stopColor="#f6c49b" />
+        </linearGradient>
+      </defs>
+      <rect x="40" y="40" width="320" height="250" rx="22" className="pa-screen" />
+      <path d="M40 80 V60 Q40 40 60 40 H80 M320 40 H340 Q360 40 360 60 V80 M360 250 V270 Q360 290 340 290 H320 M80 290 H60 Q40 290 40 270 V250" className={corner} />
+      <circle cx="70" cy="66" r="5" className="pa-rec" />
+      <path d="M82 62 h18 M82 70 h12" className="pa-ink-line" />
+      <g key={scenario} className="bgm-scene__object">{SCENE_OBJECTS[scenario] ?? SCENE_OBJECTS.vlog}</g>
+      <g className="bgm-scene__wave">
+        {Array.from({ length: 22 }, (_, i) => {
+          const h = [10, 18, 28, 16, 34, 22, 12, 26, 38, 20, 14, 30, 24, 40, 18, 28, 12, 32, 22, 16, 26, 10][i]!;
+          return <rect key={i} x={76 + i * 11.6} y={318 - h / 2} width="5" height={h} rx="2.5" className="pa-bar" style={{ animationDelay: `${(i % 7) * 120}ms` }} />;
+        })}
+      </g>
+    </svg>
+  );
+}

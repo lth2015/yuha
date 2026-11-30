@@ -59,10 +59,20 @@ export const CATALOG_COPY_SYSTEM: string[] = [
 
 const MAX = { title: 60, intro: { zh: 120, ja: 120, en: 240 } } as const;
 
+/**
+ * The field, cleaned; too long is cut back to its last full sentence (or, with
+ * none, to the limit) rather than refused. Refusing threw away a whole
+ * three-language draft because one introduction ran a few characters over.
+ */
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
   const s = v.replace(/\s+/g, ' ').trim();
-  return s && [...s].length <= max ? s : null;
+  if (!s) return null;
+  const chars = [...s];
+  if (chars.length <= max) return s;
+  const cut = chars.slice(0, max).join('');
+  const end = Math.max(...['。', '．', '.', '！', '!', '？', '?'].map((p) => cut.lastIndexOf(p)));
+  return end > max / 3 ? cut.slice(0, end + 1) : cut;
 };
 
 /** The three languages, or null for anything that is not exactly the shape asked for. */
