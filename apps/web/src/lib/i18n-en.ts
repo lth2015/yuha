@@ -174,6 +174,8 @@ const en: Dict = {
   "sceneMv.priceStaff": "Staff test · no credit used",
   "sceneMv.endCard": "End with 1.5 seconds of the YUHA mark (optional; the small mark in the top-left corner always stays)",
   "sceneMv.failureCode": "Reason code: {code}",
+  "sceneMv.planChanged": "This storyboard was saved under the earlier video rules, so it has not started and no credit was used. Please plan it again.",
+  "sceneMv.planAgain": "Plan again",
   "sceneMv.priceUnknown": "The price could not be confirmed. Refresh before generating.",
   "sceneMv.buyCredits": "Get song credits",
   "sceneMv.checkingStart": "Checking whether generation started.",

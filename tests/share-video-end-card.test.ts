@@ -74,6 +74,26 @@ function inspect(mp4: Buffer, at: string[]) {
   }
 }
 
+/**
+ * Loudness of the soundtrack over [from, to) seconds: decoded to mono 16-bit
+ * PCM and measured as RMS (0..1). The claims below are about what is heard,
+ * not how long the stream is (Codex, PR #217).
+ */
+function rms(mp4: Buffer, from: number, to: number): number {
+  const dir = mkdtempSync(join(tmpdir(), 'pcm-'));
+  try {
+    const path = join(dir, 'v.mp4');
+    writeFileSync(path, mp4);
+    const pcm = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(from), '-t', String(to - from), '-i', path, '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', 'pipe:1'], { maxBuffer: 1 << 24 });
+    let sum = 0;
+    const n = Math.floor(pcm.length / 2);
+    for (let i = 0; i < n; i += 1) sum += (pcm.readInt16LE(i * 2) / 32768) ** 2;
+    return n ? Math.sqrt(sum / n) : 0;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const routes = [
   { path: 'share-video', extra: {} },
   { path: 'photo-video', extra: { rightsConfirmed: true } },
@@ -98,6 +118,13 @@ describe.each(routes)('the end card on POST /v1/tracks/:id/$path', ({ path, extr
     expect(v.luma[1]).toBeGreaterThan(30);
     expect(v.luma[1]).toBeLessThan(220);
     expect(v.luma[2]).toBeGreaterThan(220);
+    // The song runs on under the card, and fades: heard after the excerpt, quieter toward the end.
+    const before = rms(res.rawPayload, 5.0, 5.9);
+    const early = rms(res.rawPayload, 6.05, 6.5);
+    const late = rms(res.rawPayload, 7.0, 7.45);
+    expect(before).toBeGreaterThan(0.005);
+    expect(early).toBeGreaterThan(0.005);
+    expect(late).toBeLessThan(early);
   }, 60_000);
 
   it('pads with silence when the excerpt ends where the song does', async () => {
@@ -108,6 +135,9 @@ describe.each(routes)('the end card on POST /v1/tracks/:id/$path', ({ path, extr
     const v = inspect(res.rawPayload, []);
     expect(v.audio).toBeGreaterThan(6.35);
     expect(v.video).toBeGreaterThan(6.35);
+    // Before the song ends there is sound; after it, under the card, silence.
+    expect(rms(res.rawPayload, 3.5, 4.5)).toBeGreaterThan(0.005);
+    expect(rms(res.rawPayload, 5.3, 6.4)).toBeLessThan(0.001);
   }, 60_000);
 
   it('is not added when no card was sent, and must be a JPEG when one is', async () => {

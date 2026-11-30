@@ -174,6 +174,8 @@ const zh: Dict = {
   "sceneMv.priceStaff": "员工内测 · 不扣额度",
   "sceneMv.endCard": "结尾加 1.5 秒 YUHA 标识（可关闭；视频左上角的小标识始终保留）",
   "sceneMv.failureCode": "原因代码：{code}",
+  "sceneMv.planChanged": "这份分镜是按旧的视频规则保存的，没有开始，也没有扣额度。请重新规划一次。",
+  "sceneMv.planAgain": "重新规划",
   "sceneMv.priceUnknown": "暂时无法确认价格，请刷新后再生成。",
   "sceneMv.buyCredits": "购买歌曲额度",
   "sceneMv.checkingStart": "正在核对生成是否已开始。",

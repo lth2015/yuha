@@ -50,6 +50,36 @@ function sceneMvPlan(body: { start?: number; seconds?: number; clipStart?: numbe
   return { start, seconds };
 }
 
+/**
+ * The span an MV draws: `seconds` from `start`; or, for the two-shot plan on a
+ * song of 8 to 15 seconds, the whole song (docs/AI_SCENE_MV_VEO_SPEC.md §1:
+ * two eight-second shots, the output capped to the song). Shorter than one
+ * shot is too short for either.
+ */
+function sceneMvSpan(start: number, seconds: SceneMvLength, songSeconds: number): { start: number; end: number } {
+  if (songSeconds + 0.5 < 8) throw new AppError('VALIDATION_FAILED', 'the song is shorter than this length', { reason: 'too_short' });
+  if (seconds === 15 && songSeconds + 0.5 < 15) return { start: 0, end: Math.round(songSeconds * 1000) / 1000 };
+  if (songSeconds + 0.5 < seconds) throw new AppError('VALIDATION_FAILED', 'the song is shorter than this length', { reason: 'too_short' });
+  if (start + seconds > songSeconds + 0.5) throw new AppError('VALIDATION_FAILED', 'the span runs past the end of the song');
+  return { start, end: start + seconds };
+}
+
+/**
+ * Whether a saved draft is a plan the current rules would make: one shot over
+ * 8 seconds, two over 15, or two over the whole of a song of 8 to 15. A draft
+ * saved under an earlier plan (four shots over sixteen, say) is not started —
+ * not charged, not sent — until it is planned again (Codex, PR #206).
+ */
+function planIsCurrent(mv: { clip_start: number; clip_end: number; shots: unknown[] }, songSeconds: number): boolean {
+  const start = Number(mv.clip_start);
+  const span = Number(mv.clip_end) - start;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
+  if (mv.shots.length === 1) return near(span, 8);
+  if (mv.shots.length !== 2) return false;
+  if (near(span, 15)) return true;
+  return songSeconds + 0.5 < 15 && span >= 7.95 && near(start, 0) && Math.abs(span - songSeconds) < 0.6;
+}
+
 export interface SceneMvView {
   id: string;
   trackId: string;
@@ -99,10 +129,11 @@ export async function draftSceneMv(
   const track = await getTrack(trackId);
   if (!track || track.deleted_at || track.owner_id !== ownerId) throw new AppError('NOT_FOUND', 'no such song');
   if (track.state !== 'deliverable') throw new AppError('TRACK_NOT_DELIVERABLE', 'the song is not playable');
-  const { start, seconds } = sceneMvPlan(body);
+  const plan = sceneMvPlan(body);
+  const { seconds } = plan;
   const songSeconds = track.duration_ms / 1000;
-  if (songSeconds + 0.5 < seconds) throw new AppError('VALIDATION_FAILED', 'the song is shorter than this length', { reason: 'too_short' });
-  if (start + seconds > songSeconds + 0.5) throw new AppError('VALIDATION_FAILED', 'the span runs past the end of the song');
+  const span = sceneMvSpan(plan.start, seconds, songSeconds);
+  const start = span.start;
   const description = body.description?.trim() || null;
   if (description) screen(description, 'description');
   const shots = SCENE_MV_LENGTHS[seconds];
@@ -110,7 +141,7 @@ export async function draftSceneMv(
     look: body.style,
     description,
     start,
-    seconds,
+    seconds: span.end - start,
     shots,
     shotSeconds: shotSecondsFor(seconds, shots, ctx.video?.durations),
   });
@@ -122,7 +153,7 @@ export async function draftSceneMv(
     style: body.style,
     description,
     clipStart: start,
-    clipEnd: start + seconds,
+    clipEnd: span.end,
     timingsSha: null,
     shots: board.shots,
     endCard: body.endCard !== false,
@@ -204,6 +235,11 @@ const BUDGET_MESSAGES = {
 
 export async function startSceneMv(ctx: AppContext, id: string, ownerId: string, role?: string): Promise<SceneMvView> {
   const mv = await ownMv(id, ownerId);
+  // Checked before anything is held: a credit, or the video budget.
+  const track = await getTrack(mv.track_id);
+  if (mv.status === 'draft' && (!track || !planIsCurrent(mv, track.duration_ms / 1000))) {
+    throw new AppError('CONFLICT', 'this draft was planned under earlier rules; plan it again', { reason: 'plan_changed' });
+  }
   const seconds = shotSecondsFor(mv.clip_end - mv.clip_start, mv.shots.length, ctx.video?.durations);
   const budget = sceneMvBudget(ctx, seconds);
   // Two a day guards customers' credits; staff pay none and test more than twice

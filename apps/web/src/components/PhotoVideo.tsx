@@ -113,8 +113,16 @@ export function PhotoVideo({
   }, [lines, song.durationSeconds]);
   // A finished video is of the excerpt it was made from: once the excerpt
   // moves (a new length, a re-pick from a late timeline), it is not offered.
+  //
+  // An encode already under way is for the excerpt it started with: each one
+  // takes a ticket, a moved excerpt takes a new one, and a result whose ticket
+  // is no longer current is dropped when it arrives — not shown, not kept.
+  // Clearing `ready` alone let a 30-second video that finished after the owner
+  // picked the whole song appear under "0:00–1:00" (Codex, PR #217).
+  const encoding = useRef(0);
   useEffect(() => {
-    setResult((r) => (r.state === 'ready' ? { state: 'idle' } : r));
+    encoding.current += 1;
+    setResult((r) => (r.state === 'ready' || r.state === 'making' ? { state: 'idle' } : r));
   }, [excerpt.start, excerpt.duration]);
   /*
    * One way open at a time. The AI draws 15 seconds (8 for a shorter song); the
@@ -218,6 +226,7 @@ export function PhotoVideo({
 
   const make = async () => {
     if (photos.length < MIN_PHOTOS || !rights) return;
+    const ticket = encoding.current;
     setError(null);
     setKept(null);
     setResult({ state: 'making' });
@@ -240,26 +249,31 @@ export function PhotoVideo({
         ending,
         rightsConfirmed: true,
       });
+      if (ticket !== encoding.current) return;
       const name = `${song.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'yuha'}.mp4`;
       const file = new File([blob], name, { type: 'video/mp4' });
       setResult({ state: 'ready', file, url: URL.createObjectURL(file), timings: JSON.stringify(lyricTimings ?? null), kind: 'photo' });
       void keep(file, 'photo', plan.duration + 1.5); // the excerpt and the end card
     } catch (err) {
+      if (ticket !== encoding.current) return;
       setError(err);
       setResult({ state: 'idle' });
     }
   };
 
   const makeFromCover = async () => {
+    const ticket = encoding.current;
     setError(null);
     setKept(null);
     setResult({ state: 'making' });
     try {
       saveExcerptStart(song.trackId, excerpt.start);
       const file = await makeCoverVideo(excerpt);
+      if (ticket !== encoding.current) return;
       setResult({ state: 'ready', file, url: URL.createObjectURL(file), timings: JSON.stringify(lyricTimings ?? null), kind: 'cover' });
       void keep(file, 'cover', excerpt.duration + 1.5); // the excerpt and the end card
     } catch (err) {
+      if (ticket !== encoding.current) return;
       setError(err);
       setResult({ state: 'idle' });
     }

@@ -174,6 +174,8 @@ const ja: Dict = {
   "sceneMv.priceStaff": "スタッフテスト · クレジットは使いません",
   "sceneMv.endCard": "最後に 1.5 秒の YUHA ロゴを入れる（オフにできます。左上の小さなロゴは常に表示されます）",
   "sceneMv.failureCode": "原因コード：{code}",
+  "sceneMv.planChanged": "この絵コンテは以前のルールで保存されたため、開始していません（クレジットは使われていません）。もう一度プランを作成してください。",
+  "sceneMv.planAgain": "プランを作り直す",
   "sceneMv.priceUnknown": "料金を確認できませんでした。更新してから生成してください。",
   "sceneMv.buyCredits": "楽曲クレジットを購入",
   "sceneMv.checkingStart": "生成が開始されたか確認しています。",
