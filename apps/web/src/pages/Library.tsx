@@ -9,6 +9,7 @@ import { formatJst } from '../lib/session';
 import { SongCard } from '../components/SongCard';
 import { LocalVideos } from '../components/LocalVideos';
 import './Library.css';
+import { PaperCassette } from '../components/PaperArt';
 
 type Filter = 'all' | 'processing' | 'deliverable' | 'suspended';
 
@@ -149,7 +150,7 @@ export default function Library() {
     <div className="stack">
       <OpenGenerations onResume={(job) => navigate(`/create?job=${encodeURIComponent(job.jobId)}`)} />
       <div className="section-head">
-        <h1>{t('lib.title')}</h1>
+        <h1>{t('lib.title')}<PaperCassette className="title-art" /></h1>
         <Link to="/create" className="btn btn--primary btn--sm">
           <span className="icon icon--create" aria-hidden="true" />
           {t('lib.new')}

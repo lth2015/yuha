@@ -15,6 +15,7 @@ import { Score } from '../components/Score';
 import { NewYearCountdown } from '../components/HolidayMoments';
 import { styleLabel } from '../lib/style-label';
 import { JOB_PHASES, fractionOfPhase, phaseKey } from '../lib/phases';
+import { PaperHeadphones } from '../components/PaperArt';
 
 const DRAFT_KEY = 'yuha.home-draft';
 /** The one choice the home composer makes, kept with the words (Codex audit UX-04). */
@@ -503,6 +504,7 @@ export default function Home() {
       <NewYearCountdown />
       {!IOS_BUILD && season && <GiftEntry season={season} />}
       <section className="hero">
+        <PaperHeadphones className="hero__art" />
         <div className="hero__copy">
           <h1 className="hero__title">
             {t('hero.slogan1')}

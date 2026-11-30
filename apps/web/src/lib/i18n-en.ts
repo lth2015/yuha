@@ -91,6 +91,7 @@ const en: Dict = {
   "market.source.coverError": "The cover could not load. Try again.",
   "nav.marketplace": "BGM Library",
   "market.catalog": "Official BGM library",
+  "market.kicker": "Official Library · YUHA",
   "market.lede": "Find instrumental tracks for vlogs, short films and product videos.",
   "market.intro.template": "{genre} instrumental, {mood} in mood, made for {scenario} videos.",
   "market.rating": "YUHA recommendation {score}",

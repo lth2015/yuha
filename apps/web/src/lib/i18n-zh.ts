@@ -91,6 +91,7 @@ const zh: Dict = {
   "market.source.coverError": "封面加载失败，请重试。",
   "nav.marketplace": "BGM 曲库",
   "market.catalog": "官方 BGM 曲库",
+  "market.kicker": "Official Library · YUHA",
   "market.lede": "为 Vlog、短片和产品视频挑选合适的纯音乐。",
   "market.intro.template": "{genre}风格的纯音乐，情绪{mood}，适合{scenario}视频。",
   "market.rating": "YUHA 推荐指数 {score}",

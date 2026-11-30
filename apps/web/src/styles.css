@@ -25,9 +25,19 @@
   --sky-warm: #f3e6e2;
   --sky-horizon: #f1d8d2;
   --sky: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-pearl) 34%, var(--sky-warm) 66%, var(--sky-horizon) 100%);
-  /* The deep of the sky after sunset: the one primary action, white type. */
+  /* The deep of the sky after sunset: headings and dark type. */
   --twilight: #283049;
   --twilight-lift: #343d5c;
+  /* The primary action (product owner, 2026-11-30, option A): the sky between
+     blue and violet, white type on it. Each stop is checked for contrast
+     with white (scripts/check-contrast.mjs). */
+  --dusk-from: #4b5288;
+  --dusk-to: #6b5a8e;
+  --dusk-lift-from: #555d96;
+  --dusk-lift-to: #77679c;
+  --dusk: linear-gradient(135deg, var(--dusk-from), var(--dusk-to));
+  --dusk-lift: linear-gradient(135deg, var(--dusk-lift-from), var(--dusk-lift-to));
+  --dusk-shadow: 0 6px 16px rgb(75 82 136 / 26%);
   --bg: #eef0f5;
   --bg-deep: #f3e6e2;
   --surface-solid: #ffffff;
@@ -617,8 +627,8 @@ html:has(.player-bar) { scroll-padding-bottom: 100px; }
  * `--petal` keeps its other jobs — focus rings, the playing ring, marks — and
  * is still not a *text* colour on the light canvas; that is `--link`.
  */
-.btn--primary { background: var(--twilight); border-color: var(--twilight); color: #fff; font-weight: 600; }
-.btn--primary:hover:not(:disabled) { background: var(--twilight-lift); border-color: var(--twilight-lift); }
+.btn--primary { background: var(--dusk-from) var(--dusk); border-color: transparent; color: #fff; font-weight: 600; box-shadow: var(--dusk-shadow); }
+.btn--primary:hover:not(:disabled) { background: var(--dusk-lift-from) var(--dusk-lift); border-color: transparent; }
 .btn--primary:disabled { background: var(--surface-soft); border-color: var(--surface-soft); color: var(--muted); }
 .btn--ghost { background: transparent; }
 .btn--secondary { background: transparent; }
@@ -751,6 +761,13 @@ html:has(.player-bar) { scroll-padding-bottom: 100px; }
 
 .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s6); flex-wrap: wrap; }
 .section-head h1, .section-head h2 { margin: 0; display: inline-flex; align-items: center; gap: 10px; }
+/* Paper-collage art beside a page title (components/PaperArt.tsx): small, and
+   gone on the narrowest phones where the title needs the room. */
+.title-art { width: 64px; height: auto; flex: none; margin-left: 4px; }
+@media (max-width: 380px) { .title-art { display: none; } }
+.studio__head h1 { display: inline-flex; align-items: center; gap: 10px; }
+.pricing__art { width: 150px; height: auto; margin: 0 auto var(--s2); }
+.empty__art { width: 130px; height: auto; margin: 0 auto var(--s3); }
 .section-head__more { font-size: var(--t-body); font-weight: 500; color: var(--muted); }
 .section-head__more:hover { color: var(--link); }
 
@@ -932,7 +949,18 @@ th { color: var(--muted); font-weight: 500; font-size: var(--t-caption); }
 tr:last-child td { border-bottom: none; }
 
 /* ---------------------------------------------------------------- hero / composer */
-.hero { display: block; padding: clamp(24px, min(7vw, 6vh), 88px) 0 64px; }
+.hero { display: block; position: relative; padding: clamp(24px, min(7vw, 6vh), 88px) 0 64px; }
+/* Headphones on a torn sheet (components/PaperArt.tsx), in the empty right of
+   the slogan. Only where there is room beside it; behind nothing it could hide. */
+.hero__art { display: none; }
+@media (min-width: 1024px) {
+  .hero__art {
+    display: block; position: absolute; z-index: 0;
+    right: 2%; top: clamp(8px, min(4vw, 4vh), 48px);
+    width: min(28vw, 330px); height: auto;
+  }
+  .hero__copy { position: relative; z-index: 1; }
+}
 /* Full width of the content column, so the composer and score line up with
    the nav above and the cards below instead of standing inset between them. */
 .hero__copy { margin: 0 auto; }
@@ -1489,8 +1517,8 @@ textarea.is-full { border-color: var(--danger); }
 }
 .text-action.is-danger:hover:not(:disabled) { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 6%, transparent); box-shadow: none; }
 /* One primary treatment in the product, not two. See `.btn--primary`. */
-.text-action.is-strong { background: var(--twilight); border-color: var(--twilight); color: #fff; }
-.text-action.is-strong:hover:not(:disabled) { background: var(--twilight-lift); border-color: var(--twilight-lift); }
+.text-action.is-strong { background: var(--dusk-from) var(--dusk); border-color: transparent; color: #fff; }
+.text-action.is-strong:hover:not(:disabled) { background: var(--dusk-lift-from) var(--dusk-lift); border-color: transparent; }
 
 @media (max-width: 900px) {
   .song-spread { grid-template-columns: minmax(0, 1fr); }
@@ -3058,6 +3086,14 @@ textarea.is-full { border-color: var(--danger); }
 /* In-page confirmation (components/ConfirmDialog.tsx). */
 .confirm-dialog { max-width: min(420px, calc(100vw - 32px)); padding: var(--s6); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--bg); color: var(--ink); }
 .confirm-dialog::backdrop { background: rgb(0 0 0 / 35%); }
+/* One strip of lilac washi tape across the top corner: the paper-collage detail,
+   on dialogs only, so it stays a detail (product owner: "注意不要过度"). */
+.confirm-dialog { overflow: visible; }
+.confirm-dialog::before {
+  content: ''; position: absolute; top: -9px; right: 22px; width: 64px; height: 18px;
+  background: rgb(201 182 220 / 78%); transform: rotate(6deg); pointer-events: none;
+  clip-path: polygon(3% 0, 97% 4%, 100% 50%, 96% 100%, 2% 96%, 0 50%);
+}
 .confirm-dialog p { margin: 0 0 var(--s4); line-height: 1.6; }
 .confirm-dialog__actions { display: flex; justify-content: flex-end; gap: var(--s3); flex-wrap: wrap; }
 
@@ -3140,19 +3176,64 @@ textarea.is-full { border-color: var(--danger); }
 /* Official instrumental catalogue */
 .market { max-width: 1060px; margin-inline: auto; }
 .market-hero {
-  padding: clamp(24px, 5vw, 52px);
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  background: linear-gradient(135deg, var(--sage), var(--bg) 68%, var(--lavender));
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  align-items: center;
+  gap: var(--s3);
+  padding: clamp(24px, 5vw, 56px) clamp(24px, 5vw, 56px) clamp(40px, 6vw, 64px);
+  border: 1px solid rgb(58 47 69 / 8%);
+  border-radius: 28px;
+  /* Warm paper with lilac and apricot washes bleeding in from two corners (the poster's palette). */
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgb(201 182 220 / 55%), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgb(242 180 142 / 32%), transparent 60%),
+    #f8efe4;
+}
+/* Paper grain, as an inline SVG noise tile. */
+.market-hero::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: .35; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .47  0 0 0 0 .40  0 0 0 .35 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+/* A torn strip of lilac paper along the bottom edge. */
+.market-hero::after {
+  content: ''; position: absolute; left: -2%; right: -2%; bottom: -1px; height: 34px; z-index: -1; opacity: .8;
+  background: linear-gradient(180deg, #d9c9e6, #c7b2dc);
+  clip-path: polygon(0 42%, 4% 30%, 9% 46%, 15% 28%, 22% 40%, 28% 24%, 35% 44%, 41% 30%, 48% 46%, 55% 26%, 61% 40%, 68% 22%, 74% 42%, 81% 30%, 87% 46%, 93% 28%, 100% 40%, 100% 100%, 0 100%);
+}
+.market-hero__text { min-width: 0; }
+.market-hero__kicker {
+  margin: 0 0 14px;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  color: var(--petal-deep);
 }
 .market-hero h1 {
+  position: relative;
+  display: inline-block;
   margin: 0;
   font-size: clamp(2rem, 5.4vw, 3.6rem);
   line-height: 1.07;
   letter-spacing: -.035em;
+  color: #3a2f45;
   overflow-wrap: anywhere;
 }
+/* An apricot brush stroke under the title. */
+.market-hero h1::after {
+  content: ''; position: absolute; left: 2%; right: 8%; bottom: -8px; height: 11px; z-index: -1;
+  background: #f2b48e; opacity: .7; border-radius: 40% 60% 55% 45% / 60% 40% 60% 40%; transform: rotate(-1.2deg);
+}
 .market-hero p { margin: 12px 0 0; max-width: 56ch; }
+.market-hero h1 + p { margin-top: 22px; }
+.market-hero__art { width: 100%; max-width: 380px; justify-self: end; height: auto; }
+@media (max-width: 720px) {
+  .market-hero { grid-template-columns: 1fr; }
+  .market-hero__art { max-width: 240px; justify-self: center; }
+}
 .market-hero .market-hero__note { margin-top: 20px; color: var(--muted); font-size: var(--t-body); }
 .market-filters {
   display: grid;

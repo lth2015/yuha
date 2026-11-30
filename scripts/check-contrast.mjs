@@ -63,15 +63,18 @@ const SURFACES = ['--bg', '--surface-solid', '--surface-soft'];
  * nobody puts `--muted` on a primary button, so it would fail on combinations
  * that do not exist. Each pair here is one that does.
  *
- * Since 蓝调时刻 (docs/design/BLUE_HOUR.md) the primary is the twilight with
- * white on it; the dusk rose `--petal` carries play and chosen states with ink
+ * Since 蓝调时刻 (docs/design/BLUE_HOUR.md) the primary is the dusk gradient
+ * (2026-11-30, blue to violet) with white on it; the dusk rose `--petal` carries play and chosen states with ink
  * on it. White on the rose is 3.5:1 and fails, which is why that pair is not
  * here and the rose never carries white. Change any of these tokens and the
  * build says so.
  */
 const FILLED = [
-  { surface: '--twilight', text: '#ffffff', floor: 4.5, what: 'the primary button' },
-  { surface: '--twilight-lift', text: '#ffffff', floor: 4.5, what: 'the primary button, hovered' },
+  // The primary is a gradient: each end is checked, since text can sit over either.
+  { surface: '--dusk-from', text: '#ffffff', floor: 4.5, what: 'the primary button, at its blue end' },
+  { surface: '--dusk-to', text: '#ffffff', floor: 4.5, what: 'the primary button, at its violet end' },
+  { surface: '--dusk-lift-from', text: '#ffffff', floor: 4.5, what: 'the primary button hovered, blue end' },
+  { surface: '--dusk-lift-to', text: '#ffffff', floor: 4.5, what: 'the primary button hovered, violet end' },
   { surface: '--petal', text: '--ink', floor: 4.5, what: 'the play button and a playing mark' },
   { surface: '--petal-lift', text: '--ink', floor: 4.5, what: 'the play button, hovered' },
   { surface: '--petal-soft', text: '--ink', floor: 4.5, what: 'a chosen chip' },
@@ -299,6 +302,11 @@ const DECORATIVE = [
   '.now-playing__halo-art',
   '.app__drift-petal',
   '.vinyl__sheen',
+  // The BGM library's paper: its grain, the torn lilac strip and the brush
+  // stroke under the title. Shapes behind the type, never type.
+  '.market-hero::before',
+  '.market-hero::after',
+  '.market-hero h1::after',
 ];
 
 /** Comments out, so a prose comment above a rule is never read as a selector. */
