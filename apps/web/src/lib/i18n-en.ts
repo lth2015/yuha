@@ -190,6 +190,7 @@ const en: Dict = {
   "sceneMv.seconds": "{n} seconds",
   "sceneMv.start": "Start position",
   "sceneMv.length.15": "15 seconds · two scenes",
+  "sceneMv.length.whole": "Whole song · two scenes",
   "sceneMv.length.8": "8 seconds · one scene",
   "sceneMv.tooShort": "This song is under 8 seconds, so it cannot have an AI scene video. You can still make one from the cover or your photos.",
   "sceneMv.price": "Uses {n} song credit · spent only once the video is ready to download; nothing if it fails or is cancelled",
