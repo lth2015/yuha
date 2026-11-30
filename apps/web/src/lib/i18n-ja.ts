@@ -190,6 +190,7 @@ const ja: Dict = {
   "sceneMv.seconds": "{n} 秒",
   "sceneMv.start": "開始位置",
   "sceneMv.length.15": "15秒・2シーン",
+  "sceneMv.length.whole": "曲全体・2シーン",
   "sceneMv.length.8": "8秒・1シーン",
   "sceneMv.tooShort": "この曲は 8 秒未満のため、AI シーン動画は作れません。ジャケットや写真で動画を作れます。",
   "sceneMv.price": "曲のクレジットを {n} 使用 · 動画をダウンロードできる状態になった時点で消費し、失敗・キャンセル時は消費しません",

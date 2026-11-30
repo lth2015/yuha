@@ -190,6 +190,7 @@ const zh: Dict = {
   "sceneMv.seconds": "{n} 秒",
   "sceneMv.start": "片段起点",
   "sceneMv.length.15": "15 秒 · 2 个镜头",
+  "sceneMv.length.whole": "整首 · 2 个镜头",
   "sceneMv.length.8": "8 秒 · 1 个镜头",
   "sceneMv.tooShort": "这首歌不足 8 秒，暂时不能做 AI 场景视频。可以用封面或照片做视频。",
   "sceneMv.price": "使用 {n} 首额度 · 成片可下载时才扣，失败或取消不扣",
