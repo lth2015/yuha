@@ -1,5 +1,6 @@
 import { musicIntent, type MusicIntent } from '@yuha/contracts';
 import { LINE_REWRITE_SYSTEM, LYRIC_CRAFT, angleDirection, parseLineAlternatives } from './lyric-craft.js';
+import { CATALOG_COPY_SYSTEM, catalogCopyMessage, parseCatalogCopy, type CatalogCopyRequest, type CatalogCopyResult } from './catalog-copy.js';
 import { STORYBOARD_SYSTEM, parseStoryboard, storyboardMessage, type StoryboardRequest, type StoryboardResult } from './storyboard.js';
 import type { IntentRequest, IntentResult, LineRewriteRequest, LineRewriteResult, LyricsRequest, LyricsResult, ReviseRequest, ReviseResult, TextProvider, TextUsage } from './types.js';
 
@@ -405,6 +406,31 @@ export class TokenStarsTextProvider implements TextProvider {
     const plan = parseStoryboard(TokenStarsTextProvider.content(res.json) ?? '', req.shots);
     if (!plan) return { status: 'failed', reason: finish === 'length' ? 'storyboard_truncated' : 'storyboard_shape', requestId, usage };
     return { status: 'ok', plan, requestId, usage };
+  }
+
+  /** An official BGM track's words in three languages (text/catalog-copy.ts). */
+  async writeCatalogCopy(req: CatalogCopyRequest): Promise<CatalogCopyResult> {
+    const empty: TextUsage = { costMinor: this.cfg.estimatedCostMinorPerRequest, costIsEstimate: true };
+    let res;
+    try {
+      res = await this.call(
+        [
+          { role: 'system', content: CATALOG_COPY_SYSTEM.join('\n') },
+          { role: 'user', content: catalogCopyMessage(req) },
+        ],
+        { responseFormat: true, maxTokens: 700, temperature: 0.7 },
+      );
+    } catch (err) {
+      return { status: 'failed', reason: (err as Error).message, requestId: null, usage: empty };
+    }
+    const usage = this.usage(res.json);
+    const requestId = res.requestId;
+    if (!res.ok) return { status: 'failed', reason: `tokenstars_${res.status}`, requestId, usage };
+    const finish = TokenStarsTextProvider.finishReason(res.json);
+    if (finish === 'content_filter') return { status: 'refused', reason: 'content_filter', requestId, usage };
+    const copy = parseCatalogCopy(TokenStarsTextProvider.content(res.json) ?? '');
+    if (!copy) return { status: 'failed', reason: finish === 'length' ? 'catalog_copy_truncated' : 'catalog_copy_shape', requestId, usage };
+    return { status: 'ok', copy, requestId, usage };
   }
 
   /** `finish_reason` is in the documented response body and was never read. */

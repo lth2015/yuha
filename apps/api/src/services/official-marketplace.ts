@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import {
   AppError, OFFICIAL_BGM_TRANSITIONS, type OfficialBgmAction, type OfficialBgmAdminItem, type OfficialBgmCatalogEdit,
-  type OfficialBgmBulkChange, type OfficialBgmBulkResult, type OfficialBgmItem, type OfficialBgmSaleRights, type OfficialBgmState,
+  officialBgmCopyGaps, type OfficialBgmBulkChange, type OfficialBgmCopy, type OfficialBgmCopyGaps, type OfficialBgmLang, type OfficialBgmBulkResult, type OfficialBgmItem, type OfficialBgmSaleRights, type OfficialBgmState,
 } from '@yuha/contracts';
 import {
-  getOfficialBgm, pendingOfficialBgmPublication, setOfficialBgmCatalog, setOfficialBgmSaleRights, setOfficialBgmState, withTx, writeAuditLog,
+  getOfficialBgm, officialBgmCopyIndex, pendingOfficialBgmPublication, setOfficialBgmCatalog, setOfficialBgmSaleRights, setOfficialBgmState, withTx, writeAuditLog,
   type OfficialBgmRow, type Tx,
 } from '@yuha/db';
 import type { AppContext } from '../context.js';
@@ -98,6 +98,69 @@ export async function editOfficialBgmCatalog(id: string, actorId: string, edit: 
       after: { copy, tags: edit.tags, rating },
     }, tx);
     return officialBgmAdminItem({ ...row, copy, tags: edit.tags, rating });
+  });
+}
+
+export async function officialBgmCopyMissing(ctx: AppContext): Promise<OfficialBgmCopyGaps> {
+  const items = (await officialBgmCopyIndex())
+    .map((r) => ({ id: r.id, title: r.title, missing: officialBgmCopyGaps(r.copy) }))
+    .filter((r) => r.missing.length);
+  return { available: Boolean(ctx.text.writeCatalogCopy), items };
+}
+
+/** The language a title is written in, when the script says so plainly; it is kept verbatim there. */
+export function titleLanguage(title: string): OfficialBgmLang | null {
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(title)) return 'ja';
+  if (/\p{Script=Han}/u.test(title) && !/[A-Za-z]/.test(title)) return 'zh';
+  if (/^[\x20-\x7e]+$/.test(title) && /[A-Za-z]/.test(title)) return 'en';
+  return null;
+}
+
+/** Only what is empty is filled: an editor's words are never replaced by the model's. */
+export function fillCopy(current: OfficialBgmCopy | null, drafted: Record<OfficialBgmLang, { title: string; intro: string }>, title: string): OfficialBgmCopy {
+  const own = titleLanguage(title);
+  const out: OfficialBgmCopy = { ...(current ?? {}) };
+  for (const lang of ['zh', 'ja', 'en'] as const) {
+    const have = current?.[lang];
+    out[lang] = {
+      title: have?.title?.trim() || (lang === own ? title : drafted[lang].title),
+      intro: have?.intro?.trim() || drafted[lang].intro,
+    };
+  }
+  return out;
+}
+
+/**
+ * Drafts the languages one track is missing with the text model (product
+ * owner, 2026-11-30: the catalogue showed Chinese titles to every reader).
+ * One track per request, so thirty never sit behind one proxy timeout; the
+ * page walks the list. Audited like an editor's change, under its own action.
+ */
+export async function draftOfficialBgmCopy(ctx: AppContext, id: string, actorId: string) {
+  const write = ctx.text.writeCatalogCopy?.bind(ctx.text);
+  if (!write) throw new AppError('SERVICE_DISABLED', 'no text model can draft catalogue words', { reason: 'no_model' });
+  const row = await withTx((tx) => getOfficialBgm(id, tx, 'share'));
+  if (!row) throw new AppError('NOT_FOUND', 'BGM item not found');
+  if (!officialBgmCopyGaps(row.copy).length) return officialBgmAdminItem(row);
+  const res = await write({
+    title: row.title, genre: row.genre, mood: row.mood, scenario: row.scenario,
+    tags: row.tags ?? [], prompt: row.provenance?.prompt?.trim() || null,
+  });
+  if (res.status !== 'ok') {
+    throw new AppError('UPSTREAM_REJECTED', 'the text model did not draft the words', { reason: `model_${res.status}`, detail: res.reason });
+  }
+  return withTx(async (tx) => {
+    const cur = await getOfficialBgm(id, tx, 'update');
+    if (!cur) throw new AppError('NOT_FOUND', 'BGM item not found');
+    const copy = fillCopy(cur.copy, res.copy, cur.title);
+    const rating = cur.rating === null || cur.rating === undefined ? null : Number(cur.rating);
+    await setOfficialBgmCatalog(id, { copy, tags: cur.tags ?? [], rating }, tx);
+    await writeAuditLog({
+      actorId, actorRole: 'admin', subjectType: 'official_bgm', subjectId: id, action: 'official_bgm.catalog_draft',
+      reason: `Missing languages drafted by ${ctx.text.providerId}/${ctx.text.model}`,
+      before: { copy: cur.copy }, after: { copy },
+    }, tx);
+    return officialBgmAdminItem({ ...cur, copy });
   });
 }
 

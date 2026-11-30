@@ -85,6 +85,14 @@ export function pendingOfficialBgmPublication(tx?: PoolConnection) {
   );
 }
 
+/** Every track not archived, with its words, for finding which still lack a language. */
+export async function officialBgmCopyIndex(tx?: PoolConnection) {
+  const rows = await query<Pick<OfficialBgmRow, 'id' | 'title' | 'copy'>>(
+    `SELECT id, title, copy FROM official_bgm WHERE state <> 'archived' ORDER BY created_at, id`, [], tx,
+  );
+  return rows.map((r) => ({ ...r, copy: typeof r.copy === 'string' ? JSON.parse(r.copy) as OfficialBgmCopy : r.copy }));
+}
+
 export function findOfficialBgmImport(sourceKey: string, sha256: string) {
   return query<OfficialBgmRow>('SELECT * FROM official_bgm WHERE source_key = ? OR sha256 = ?', [sourceKey, sha256]);
 }

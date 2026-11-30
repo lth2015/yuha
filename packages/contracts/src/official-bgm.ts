@@ -50,6 +50,13 @@ export const officialBgmCatalogEdit = z.object({
 export type OfficialBgmCatalogEdit = z.infer<typeof officialBgmCatalogEdit>;
 export type OfficialBgmCopy = Partial<Record<OfficialBgmLang, { title: string; intro: string }>>;
 
+/** The languages a track still shows a fallback in: no title, or no intro, written for it. */
+export function officialBgmCopyGaps(copy: OfficialBgmCopy | null | undefined): OfficialBgmLang[] {
+  return OFFICIAL_BGM_LANGS.filter((lang) => !copy?.[lang]?.title?.trim() || !copy?.[lang]?.intro?.trim());
+}
+/** Tracks whose words are incomplete, and whether a text model is there to draft them. */
+export type OfficialBgmCopyGaps = { available: boolean; items: Array<{ id: string; title: string; missing: OfficialBgmLang[] }> };
+
 /** A sale-rights decision for one track (migration 0045): the basis is what the decision rests on. */
 export const OFFICIAL_BGM_SALE_RIGHTS = ['unreviewed', 'cleared', 'refused'] as const;
 export type OfficialBgmSaleRights = (typeof OFFICIAL_BGM_SALE_RIGHTS)[number];
