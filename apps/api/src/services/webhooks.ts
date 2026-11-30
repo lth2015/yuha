@@ -16,6 +16,7 @@ import {
   markEntitlementGranted,
   markOrderPaid,
   recordPayment,
+  revokeLicencesForOrder,
   revokeUnusedUnits,
   setOrderStatus,
   trackEvent,
@@ -617,7 +618,7 @@ type RefundSubject = {
   userId: string;
   amountMinor: number;
   /** Set for a one-time pack; a renewal genuinely has none. */
-  order: { id: string; user_id: string; amount_minor: number } | null;
+  order: { id: string; user_id: string; amount_minor: number; price_key: string } | null;
   /** Set for a subscription period. */
   invoiceId: string | null;
 };
@@ -641,8 +642,8 @@ async function refundSubject(
     invoiceId ??= paid?.stripe_invoice_id ?? null;
   }
 
-  const orders = await query<{ id: string; user_id: string; amount_minor: number }>(
-    `SELECT id, user_id, amount_minor FROM orders
+  const orders = await query<{ id: string; user_id: string; amount_minor: number; price_key: string }>(
+    `SELECT id, user_id, amount_minor, price_key FROM orders
       WHERE stripe_payment_intent_id = ? OR id = ?
       LIMIT 1`,
     [typeof paymentIntent === 'string' ? paymentIntent : '', metaString(obj, 'order_id') ?? null],
@@ -707,6 +708,17 @@ async function reverseEntitlements(
   params: { subject: RefundSubject; reversedMinor: number; reasonTag: 'refund' | 'dispute_lost' },
   tx: Tx,
 ): Promise<void> {
+  /*
+   * A licence, song or official BGM, closes on a full refund (product owner,
+   * 2026-11-30): its download stops and the row stays as the record of what
+   * was sold. A partial refund leaves it standing; whether it was downloaded
+   * is not known here and is not asked (the API only signs links).
+   */
+  const order = params.subject.order;
+  if (order && (order.price_key === 'market_license' || order.price_key === 'official_bgm_license')
+    && params.subject.amountMinor > 0 && params.reversedMinor >= params.subject.amountMinor) {
+    await revokeLicencesForOrder(order.id, `${params.reasonTag}:${order.id}`, tx);
+  }
   /*
    * The batch this refund reverses.
    *

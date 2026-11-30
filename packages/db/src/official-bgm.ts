@@ -155,7 +155,7 @@ export async function grantOfficialBgmLicense(
     tx,
   );
   const row = await queryOne<{ order_id: string }>(
-    `SELECT order_id FROM official_bgm_licenses WHERE bgm_id = ? AND buyer_id = ?`, [params.bgmId, params.buyerId], tx,
+    `SELECT order_id FROM official_bgm_licenses WHERE bgm_id = ? AND buyer_id = ? AND revoked_at IS NULL`, [params.bgmId, params.buyerId], tx,
   );
   if (!row) throw new Error('official BGM licence insert failed to read back');
   return { created: row.order_id === params.orderId, heldByOrderId: row.order_id };
@@ -163,7 +163,7 @@ export async function grantOfficialBgmLicense(
 
 export async function hasOfficialBgmLicense(bgmId: string, buyerId: string, tx?: PoolConnection): Promise<boolean> {
   return Boolean(await queryOne<{ id: string }>(
-    `SELECT id FROM official_bgm_licenses WHERE bgm_id = ? AND buyer_id = ?`, [bgmId, buyerId], tx,
+    `SELECT id FROM official_bgm_licenses WHERE bgm_id = ? AND buyer_id = ? AND revoked_at IS NULL`, [bgmId, buyerId], tx,
   ));
 }
 
@@ -171,8 +171,20 @@ export async function hasOfficialBgmLicense(bgmId: string, buyerId: string, tx?:
 export async function officialBgmLicensedIds(buyerId: string, bgmIds: string[]): Promise<Set<string>> {
   if (!bgmIds.length) return new Set();
   const rows = await query<{ bgm_id: string }>(
-    `SELECT bgm_id FROM official_bgm_licenses WHERE buyer_id = ? AND bgm_id IN (${bgmIds.map(() => '?').join(',')})`,
+    `SELECT bgm_id FROM official_bgm_licenses WHERE buyer_id = ? AND revoked_at IS NULL AND bgm_id IN (${bgmIds.map(() => '?').join(',')})`,
     [buyerId, ...bgmIds],
   );
   return new Set(rows.map((r) => r.bgm_id));
+}
+
+/** Every licence this buyer holds, newest first, whatever state its track is in now. */
+export async function officialBgmLicencesOf(buyerId: string) {
+  const rows = await query<OfficialBgmRow & { licence_id: string; licensed_at: Date; order_id: string }>(
+    `SELECT b.*, l.id AS licence_id, l.created_at AS licensed_at, l.order_id
+       FROM official_bgm_licenses l JOIN official_bgm b ON b.id = l.bgm_id
+      WHERE l.buyer_id = ? AND l.revoked_at IS NULL
+      ORDER BY l.created_at DESC`,
+    [buyerId],
+  );
+  return rows.map((r) => normalise(r));
 }

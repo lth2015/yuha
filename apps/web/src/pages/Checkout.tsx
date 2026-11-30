@@ -38,8 +38,10 @@ const METHOD_COPY: Record<PaymentMethodKey, { name: string; note: string }> = {
 
 /** What a licence purchase says it is, in place of the credit-pack rows. Literal keys, as above. */
 const LICENCE_COPY = {
-  bgm: { name: 'checkout.bgm.name', contents: 'checkout.bgm.contents', delivery: 'checkout.bgm.delivery', validity: 'checkout.bgm.validity' },
-  song: { name: 'checkout.song.name', contents: 'checkout.song.contents', delivery: 'checkout.song.delivery', validity: 'checkout.song.validity' },
+  bgm: { name: 'checkout.bgm.name', contents: 'checkout.bgm.contents', delivery: 'checkout.bgm.delivery', validity: 'checkout.bgm.validity',
+    terms: 'checkout.bgm.terms', refund: 'checkout.licence.refund' },
+  song: { name: 'checkout.song.name', contents: 'checkout.song.contents', delivery: 'checkout.song.delivery', validity: 'checkout.song.validity',
+    terms: 'checkout.song.terms', refund: 'checkout.licence.refund' },
 } as const;
 
 export function CheckoutConfirm() {
@@ -262,9 +264,16 @@ export function CheckoutConfirm() {
                     : t('checkout.cancel.oneTime')}
                 </td>
               </tr>
+              {/* A licence says which conditions of use it carries: they differ by kind. */}
+              {licence && (
+                <tr>
+                  <th>{t('checkout.label.terms')}</th>
+                  <td className="small">{t(LICENCE_COPY[licence].terms)}</td>
+                </tr>
+              )}
               <tr>
                 <th>{t('checkout.label.refund')}</th>
-                <td className="small">{t('checkout.refund')}</td>
+                <td className="small">{t(licence ? LICENCE_COPY[licence].refund : 'checkout.refund')}</td>
               </tr>
             </tbody>
           </table>

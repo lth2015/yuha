@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { claimWebhookEvents, getBalance, query, withTx, type OrderRow } from '@yuha/db';
+import { claimWebhookEvents, getBalance, query, recordWebhookEvent, withTx, type OrderRow } from '@yuha/db';
 import { processWebhookEvent } from '../apps/api/src/services/webhooks.js';
 import { grantEntitlementForOrder } from '../apps/api/src/services/fulfilment.js';
 import { importOfficialBgm } from '../apps/api/src/services/official-bgm-import.js';
@@ -191,5 +191,68 @@ describe('paying for an official BGM licence in stablecoin', () => {
     await withTx(async (tx) => { await grantEntitlementForOrder((await getOrder(q.orderId, tx))!, tx); });
     expect(await query(`SELECT bgm_id FROM official_bgm_licenses WHERE order_id = ?`, [q.orderId])).toEqual([{ bgm_id: a.id }]);
     expect((await getBalance(staff.id)).available).toBe(0);
+  }, 120_000);
+});
+
+/** A refund as Stripe sends it, through the same queue the worker drains. */
+async function refund(orderId: string, amountRefunded: number, tag: string) {
+  await recordWebhookEvent({
+    provider: 'stripe', eventId: `evt_ch_${tag}`, eventType: 'charge.refunded', signatureVerified: true,
+    payload: { id: `evt_ch_${tag}`, type: 'charge.refunded', created: Math.floor(Date.now() / 1000),
+      data: { object: { id: `ch_${tag}`, object: 'charge', currency: 'jpy', amount: 980, amount_refunded: amountRefunded, metadata: { order_id: orderId } } } },
+  });
+  const events = await withTx(async (tx) => claimWebhookEvents(10, tx));
+  for (const ev of events) await processWebhookEvent(h.ctx, ev);
+}
+
+describe('after the purchase', () => {
+  it('a full refund closes the licence and its download, keeps the order, and lets the buyer buy again; a withdrawn track stays downloadable', async () => {
+    const admin = await h.createUser({ role: 'admin' });
+    const staff = await h.createUser({ role: 'support', credits: 0 });
+    const a = await importOfficialBgm(h.ctx, { sourceKey: 'after-01', title: '海岸晨风', genre: 'japanese_healing', scenario: 'travel', mood: 'calm' }, tone(300));
+    const base = '/v1/admin/marketplace/bgm';
+    const { revision } = (await h.app.inject({ url: base, headers: admin.authHeader })).json().pendingPublication;
+    await h.app.inject({ method: 'POST', url: `${base}/publish-all`, headers: admin.authHeader, payload: { reason: 'All checked by ear', revision } });
+    await h.app.inject({ method: 'POST', url: `${base}/${a.id}/sale-rights`, headers: admin.authHeader,
+      payload: { status: 'cleared', basis: 'Generated in-house on ACE-Step 1.5 (MIT)' } });
+    let n = 0;
+    const buy = async () => {
+      const started = await h.app.inject({ method: 'POST', url: `/v1/marketplace/bgm/${a.id}/purchase`,
+        headers: { ...staff.authHeader, 'idempotency-key': `idem_${Date.now()}_${n++}_after` } });
+      expect(started.statusCode, started.body).toBe(202);
+      await pay(started.json().checkoutUrl, staff.authHeader);
+      return started.json().orderId as string;
+    };
+    const master = () => h.app.inject({ url: `/v1/marketplace/bgm/${a.id}/master`, headers: staff.authHeader });
+    const mine = async () => (await h.app.inject({ url: '/v1/me/bgm-licences', headers: staff.authHeader })).json().items as Array<{ id: string; listed: boolean }>;
+
+    const first = await buy();
+    expect(await mine()).toMatchObject([{ id: a.id, listed: true }]);
+    // A partial refund leaves the licence standing.
+    await refund(first, 300, 'part');
+    expect((await master()).statusCode).toBe(200);
+    // A full refund closes it: no download, not in the account, the row kept as the record.
+    await refund(first, 980, 'full');
+    expect((await master()).statusCode).toBe(404);
+    expect(await mine()).toEqual([]);
+    const rows = await query<{ order_id: string; revoked_at: Date | null; revoke_reason: string | null }>(
+      `SELECT order_id, revoked_at, revoke_reason FROM official_bgm_licenses WHERE buyer_id = ?`, [staff.id]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.revoked_at).not.toBeNull();
+    expect(rows[0]!.revoke_reason).toBe(`refund:${first}`);
+    expect(await query(`SELECT id FROM orders WHERE id = ?`, [first])).toHaveLength(1);
+
+    // Buying again after a refund works and is a new licence.
+    const second = await buy();
+    expect(second).not.toBe(first);
+    expect((await master()).statusCode).toBe(200);
+
+    // Taken out of the library: the licence and the download stand, and the account still lists it.
+    const archived = await h.app.inject({ method: 'POST', url: `${base}/${a.id}/state`, headers: admin.authHeader,
+      payload: { action: 'archive', reason: 'Withdrawn from the library' } });
+    expect(archived.json().state).toBe('archived');
+    expect((await h.app.inject({ url: '/v1/marketplace/bgm' })).json().items).toEqual([]);
+    expect((await master()).statusCode).toBe(200);
+    expect(await mine()).toMatchObject([{ id: a.id, listed: false }]);
   }, 120_000);
 });

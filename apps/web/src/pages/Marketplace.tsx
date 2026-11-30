@@ -5,6 +5,7 @@ import { apiFetch } from '../lib/api';
 import { LOCALES, formatMoney } from '../lib/money';
 import { CoverArt } from '../components/CoverArt';
 import { PaperRecord } from '../components/PaperArt';
+import { BgmMasterDownload } from '../components/BgmLicences';
 import { Loading } from '../components/common';
 import { OfficialBgmPreview } from '../components/OfficialBgmPreview';
 import { useI18n } from '../lib/i18n';
@@ -20,24 +21,7 @@ import { catalogIntro, catalogRating, catalogTitle } from '../lib/official-bgm-c
  */
 function TrackPurchase({ track, title, price }: { track: OfficialBgmShopItem; title: string; price: string | null }) {
   const { t } = useI18n();
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-  if (track.licensed) {
-    return (
-      <div className="market-track__buy">
-        <button type="button" className="btn btn--primary" disabled={state === 'busy'} onClick={async () => {
-          setState('busy');
-          try {
-            const { url } = await apiFetch<{ url: string }>(`${OFFICIAL_BGM_CATALOG}/${track.id}/master`);
-            window.location.assign(url);
-            setState('idle');
-          } catch {
-            setState('failed');
-          }
-        }}>{t(state === 'busy' ? 'market.downloading' : 'market.download')}</button>
-        {state === 'failed' && <p className="small market-admin__problem" role="alert">{t('market.downloadError')}</p>}
-      </div>
-    );
-  }
+  if (track.licensed) return <BgmMasterDownload bgmId={track.id} title={title} />;
   if (!track.onSale || !price) return null;
   return (
     <Link className="btn btn--primary market-track__buy"

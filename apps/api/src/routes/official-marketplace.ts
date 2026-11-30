@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { AppError, BGM_GENRES, IDEMPOTENCY_HEADER, idempotencyKeySchema, type OfficialBgmShopItem, officialBgmAction, officialBgmCatalogEdit, officialBgmPublishAll, officialBgmSaleRightsDecision } from '@yuha/contracts';
-import { getOfficialBgm, listOfficialBgm, officialBgmLicensedIds, withTx } from '@yuha/db';
+import { AppError, BGM_GENRES, IDEMPOTENCY_HEADER, idempotencyKeySchema, type OfficialBgmLicenceView, type OfficialBgmShopItem, officialBgmAction, officialBgmCatalogEdit, officialBgmPublishAll, officialBgmSaleRightsDecision } from '@yuha/contracts';
+import { getOfficialBgm, listOfficialBgm, officialBgmLicencesOf, officialBgmLicensedIds, withTx } from '@yuha/db';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import {
@@ -71,6 +71,16 @@ export default async function officialMarketplaceRoutes(app: FastifyInstance, { 
     return reply.status(202).send(await createOfficialBgmCheckout(ctx, {
       userId: req.user!.id, role: req.user!.role, bgmId: idParam.parse(req.params).id, idempotencyKey: key.data,
     }));
+  });
+
+  // Every official BGM licence this person holds, including tracks since taken
+  // out of the library, so a purchase can always be found and downloaded again.
+  app.get('/v1/me/bgm-licences', { preHandler: app.requireAuth }, async (req, reply) => {
+    const rows = await officialBgmLicencesOf(req.user!.id);
+    const items: OfficialBgmLicenceView[] = rows.map((r) => ({
+      ...officialBgmItem(r), licensedAt: new Date(r.licensed_at).toISOString(), listed: r.state === 'published',
+    }));
+    return reply.header('cache-control', 'no-store').send({ items });
   });
 
   // The full master, for a licence holder only; a licence outlives the track being taken down.

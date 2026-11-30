@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { processWebhookEvent } from '../apps/api/src/services/webhooks.js';
-import { claimWebhookEvents, query, withTx } from '@yuha/db';
+import { claimWebhookEvents, query, recordWebhookEvent, withTx } from '@yuha/db';
 import {
   balanceOf,
   createHarness,
@@ -534,6 +534,45 @@ describe('market licensing', () => {
    * "unpublishing revokes the shared link immediately", which is true of the
    * link and must not be true of a purchase.
    */
+  /*
+   * Product owner, 2026-11-30: a full refund closes the licence and its
+   * downloads and keeps the order; the buyer may license the song again.
+   * A partial refund leaves it standing.
+   */
+  it('a full refund closes a song licence and its downloads, keeps the record, and allows a new licence', async () => {
+    const creator = await h.createUser({ credits: 2 });
+    const buyer = await h.createUser();
+    const { trackId } = await deliverSong(creator, 'market-refund', true);
+    const exportId = await licenceAndExport(buyer, trackId, 'market-key-0020');
+    const [order] = await query<{ id: string; amount_minor: number }>(
+      `SELECT id, amount_minor FROM orders WHERE user_id = ? AND price_key = 'market_license'`, [buyer.id]);
+    const refund = async (amount: number, tag: string) => {
+      await recordWebhookEvent({ provider: 'stripe', eventId: `evt_ml_${tag}`, eventType: 'charge.refunded', signatureVerified: true,
+        payload: { id: `evt_ml_${tag}`, type: 'charge.refunded', created: Math.floor(Date.now() / 1000),
+          data: { object: { id: `ch_ml_${tag}`, object: 'charge', currency: 'jpy', amount: order!.amount_minor, amount_refunded: amount, metadata: { order_id: order!.id } } } } });
+      const events = await withTx(async (tx) => claimWebhookEvents(10, tx));
+      for (const ev of events) await processWebhookEvent(h.ctx, ev);
+    };
+    const reissue = () => h.app.inject({ method: 'POST', url: `/v1/exports/${exportId}/download-url`, headers: buyer.authHeader });
+
+    await refund(Math.floor(order!.amount_minor / 2), 'half');
+    expect((await reissue()).statusCode).toBe(200);
+    await refund(order!.amount_minor, 'full');
+    expect((await reissue()).statusCode).not.toBe(200);
+    const fresh = await h.app.inject({ method: 'POST', url: `/v1/tracks/${trackId}/exports`, headers: buyer.authHeader,
+      payload: { clipStartSeconds: 0, clipDurationSeconds: 30, fadeOut: false } as never });
+    expect(fresh.statusCode).not.toBe(200);
+    const rows = await query<{ revoked_at: Date | null; creator_id: string }>(
+      `SELECT revoked_at, creator_id FROM track_licenses WHERE track_id = ? AND buyer_id = ?`, [trackId, buyer.id]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.revoked_at).not.toBeNull();
+    expect(rows[0]!.creator_id).toBe(creator.id);
+
+    // Licensing it again is a new licence on a new order.
+    await licenceAndExport(buyer, trackId, 'market-key-0021');
+    expect(await query(`SELECT id FROM track_licenses WHERE track_id = ? AND buyer_id = ?`, [trackId, buyer.id])).toHaveLength(2);
+  });
+
   it('a paid licence survives the seller unpublishing the song', async () => {
     const creator = await h.createUser({ credits: 2 });
     const buyer = await h.createUser();
