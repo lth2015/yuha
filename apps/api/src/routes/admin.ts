@@ -45,6 +45,7 @@ import { compensateAsOperator, findCustomers, getCustomer, giftCredits } from '.
 import { creditResetOverview, getCreditResetView, startCreditReset } from '../services/credit-reset.js';
 import { getLyricRealignView, lyricRealignOverview, startLyricRealign } from '../services/lyric-realign.js';
 import { changeRole, reactivateAccount, suspendAccount } from '../services/account-admin.js';
+import { recordManualRefund } from '../services/manual-refund.js';
 
 /**
  * Operations console API (UI-15).
@@ -215,6 +216,25 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       ...(q.to ? { to: new Date(jstDayStartUtc(q.to).getTime() + 86_400_000) } : {}),
       ...(q.before ? { before: new Date(q.before) } : {}),
       limit: q.limit,
+    });
+  });
+
+  /**
+   * A refund sent outside Stripe (a stablecoin transfer back), recorded so the
+   * system takes back what the money bought: unused credits, or the licence on
+   * a full refund (services/manual-refund.ts). Admin-only, reason required,
+   * like every other decision about money.
+   */
+  app.post('/v1/admin/orders/:id/manual-refund', { preHandler: adminOnly }, async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const body = z.object({
+      totalRefundedMinor: z.number().int().positive(),
+      evidence: z.string().trim().min(3).max(200),
+      reason: z.string().trim().min(3).max(500),
+    }).parse(req.body);
+    return recordManualRefund(ctx, {
+      orderId: id, totalRefundedMinor: body.totalRefundedMinor, evidence: body.evidence, reason: body.reason,
+      actorId: req.user!.id, actorRole: req.user!.role,
     });
   });
 

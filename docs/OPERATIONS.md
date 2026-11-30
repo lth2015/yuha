@@ -167,10 +167,43 @@ A refund arrives as a Stripe webhook and is processed automatically:
   **not** clawed back;
 - a `refund_partial_fulfilment` event is recorded when either remains, for a
   human to look at;
+- a licence (a song licence or an official BGM licence) closes on a **full**
+  refund: its download and exports stop, and the order and the licence row stay
+  as the record. A partial refund leaves it standing;
 - the order becomes `refunded` or `partially_refunded`.
 
 Refunds are idempotent on the refund object id, so a redelivered event revokes
 nothing further.
+
+**A refund made outside Stripe** (stablecoin: JPYC / USDC / NETX sent back from
+the operator's wallet) is invisible to the system until it is recorded:
+
+1. Send the refund from the wallet.
+2. In the console, go to **订单 / Orders** and find the stablecoin order. Choose
+   「记录站外退款」 and fill in three things:
+   - the **running total refunded** (yen, as the order shows it);
+   - the transfer hash as evidence;
+   - a reason.
+3. The same code as a card refund then runs:
+   - unused credits are withdrawn, or the licence is closed on a full refund;
+   - the order status moves;
+   - an `order.manual_refund` audit row is written;
+   - the buyer gets the refund notice ("sent to your wallet").
+
+   Entering the same total twice adds nothing.
+
+Card orders do not offer this: their refund is made in Stripe, whose webhook
+records it, and recording it twice would double it.
+
+**Licence refunds** (product owner, 2026-11-30):
+- Within 7 days of payment, before a successful download, the buyer can have a
+  full refund.
+- After the first successful download, a change of mind is not refunded.
+- Non-delivery, a damaged file, a duplicate charge or a refund the law requires
+  is handled separately. Anything else is reviewed by a person.
+- The system never records a successful download, because it only signs links.
+  If support cannot confirm a download, "already downloaded" is not grounds to
+  refuse.
 
 **Manual decision needed** when a user requests a refund for credits they have
 already spent. The system will not revoke delivered work automatically. The

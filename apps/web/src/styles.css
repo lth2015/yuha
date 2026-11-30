@@ -3083,6 +3083,10 @@ textarea.is-full { border-color: var(--danger); }
   .studio__balance .credit-pill { display: none; }
 }
 
+/* Recording a refund made outside Stripe (admin orders): a row of its own under the order. */
+.admin-refund { max-width: 560px; white-space: normal; padding: var(--s2) 0; }
+.admin-refund .field input { width: 100%; }
+
 /* In-page confirmation (components/ConfirmDialog.tsx). */
 .confirm-dialog { max-width: min(420px, calc(100vw - 32px)); padding: var(--s6); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--bg); color: var(--ink); }
 .confirm-dialog::backdrop { background: rgb(0 0 0 / 35%); }
