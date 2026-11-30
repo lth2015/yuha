@@ -4,6 +4,7 @@ import { BGM_GENRES, type OfficialBgmItem, type OfficialBgmShopItem, type Produc
 import { apiFetch } from '../lib/api';
 import { LOCALES, formatMoney } from '../lib/money';
 import { CoverArt } from '../components/CoverArt';
+import { PaperRecord } from '../components/PaperArt';
 import { Loading } from '../components/common';
 import { OfficialBgmPreview } from '../components/OfficialBgmPreview';
 import { useI18n } from '../lib/i18n';
@@ -138,11 +139,17 @@ export default function Marketplace() {
 
   return (
     <div className="market stack stack--loose">
+      {/* Paper collage (product owner, 2026-11-30): a taped dusk photograph and a
+          record half out of a torn sleeve, on warm paper (components/PaperArt.tsx). */}
       <header className="market-hero">
-        <h1>{t('market.catalog')}</h1>
-        <p>{t('market.lede')}</p>
-        {runtime?.features?.officialBgmMarketplace &&
-          <p className="market-hero__note">{t(selling && price ? 'market.onSaleNote' : 'market.listeningOnly')}</p>}
+        <div className="market-hero__text">
+          <p className="market-hero__kicker">{t('market.kicker')}</p>
+          <h1>{t('market.catalog')}</h1>
+          <p>{t('market.lede')}</p>
+          {runtime?.features?.officialBgmMarketplace &&
+            <p className="market-hero__note">{t(selling && price ? 'market.onSaleNote' : 'market.listeningOnly')}</p>}
+        </div>
+        <PaperRecord className="market-hero__art" />
       </header>
       {runtime?.features?.officialBgmMarketplace ? (
         <>

@@ -9,6 +9,7 @@ import { safeInternalPath } from '../lib/paths';
 import { canBePaid, methodsOpenAnywhere, unavailableReason } from '../lib/purchase';
 import { ErrorNotice } from '../components/common';
 import { CHECKOUT_RETURN_KEY } from '../lib/checkout-return';
+import { PaperTickets } from '../components/PaperArt';
 
 /** Copy keys per catalogue entry; the amounts always come from the server. */
 const PLAN_COPY: Record<string, { tag: string; bullets: string[]; highlight?: boolean }> = {
@@ -115,6 +116,7 @@ export default function Pricing() {
   return (
     <div className="stack stack--loose pricing">
       <div className="pricing__head">
+        <PaperTickets className="pricing__art" />
         <h1>{t('price.h1')}</h1>
         <p>
           {t('price.sub')}
