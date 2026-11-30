@@ -174,6 +174,65 @@ export function PaperEnvelope({ className = '' }: { className?: string }) {
 }
 
 /**
+ * The song page's invitation: a folded card tied with a ribbon and sealed,
+ * a sheet of music tucked behind it. Not the stray envelope of the 404 page:
+ * this one is on its way to somebody.
+ */
+export function PaperInvite({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`paper-art ${className}`} viewBox="0 0 160 130" aria-hidden="true" focusable="false">
+      <g transform="rotate(8 104 52)">
+        <rect x="70" y="10" width="66" height="84" rx="3" className="pa-photo" />
+        <g className="pa-staff">{[30, 38, 46, 54, 62].map((y) => <path key={y} d={`M78 ${y} H128`} />)}</g>
+        <path d="M96 52 V34 L110 30 V48" className="pa-ink-line" />
+        <circle cx="93" cy="52" r="3.4" className="pa-ink" />
+        <circle cx="107" cy="48" r="3.4" className="pa-ink" />
+      </g>
+      <g transform="rotate(-6 70 80)">
+        <rect x="18" y="38" width="104" height="80" rx="5" className="pa-sheet" />
+        <rect x="18" y="38" width="104" height="80" rx="5" className="pa-lilac" opacity=".35" />
+        <path d="M18 74 H122" className="pa-ribbon" />
+        <path d="M64 38 V118" className="pa-ribbon" />
+        <path d="M64 74 C 52 60, 40 66, 50 76 C 40 86, 54 90, 64 74 Z" className="pa-apricot" />
+        <path d="M64 74 C 76 60, 88 66, 78 76 C 88 86, 74 90, 64 74 Z" className="pa-apricot" />
+        <path d="M64 77 c -3 -4 -8 -1 -5 3 l5 5 5 -5 c 3 -4 -2 -7 -5 -3 z" className="pa-seal" />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * The song page's video: a portrait frame with a dusk scene, a line of lyric
+ * along the bottom and the waveform under it — what the person will hold in
+ * their hand once it is made.
+ */
+export function PaperClip({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`paper-art ${className}`} viewBox="0 0 160 130" aria-hidden="true" focusable="false">
+      <g transform="rotate(6 92 66)">
+        <rect x="58" y="6" width="68" height="118" rx="12" className="pa-phone" />
+        <rect x="63" y="12" width="58" height="106" rx="8" className="pa-sheet" />
+        <rect x="63" y="12" width="58" height="62" rx="8" className="pa-lilac" />
+        <circle cx="98" cy="52" r="12" className="pa-sun" />
+        <path d="M63 66 C 78 56, 90 62, 100 58 S 116 56, 121 60 V74 H63 Z" className="pa-apricot" />
+        <path d="M70 86 H112 M76 94 H106" className="pa-ink-line" />
+        <g className="clip-wave">
+          {[6, 10, 14, 8, 12, 16, 9, 13, 7].map((h, i) => (
+            <rect key={i} x={70 + i * 5} y={108 - h / 2} width="2.6" height={h} rx="1.3" className="pa-bar" />
+          ))}
+        </g>
+      </g>
+      <g transform="rotate(-10 40 96)">
+        <rect x="16" y="74" width="42" height="42" rx="4" className="pa-photo" />
+        <rect x="20" y="78" width="34" height="27" className="pa-cream" />
+        <circle cx="31" cy="88" r="5" className="pa-sun" />
+      </g>
+      <path d="M140 30 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1 z" className="pa-star" />
+    </svg>
+  );
+}
+
+/**
  * AI background music: the video the music is for, seen through a camera's
  * viewfinder, with one object for the use chosen (product owner, 2026-11-30:
  * the right of the form was bare, and a picture of the result invites making

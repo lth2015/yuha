@@ -29,6 +29,7 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { SyncedLyrics } from '../components/SyncedLyrics';
 import { LyricAutoSync } from '../components/LyricAutoSync';
 import { GiftInvitations } from '../components/GiftInvitations';
+import { PaperInvite } from '../components/PaperArt';
 import { scoreFromSeed } from '../lib/score';
 import { usePageTitle } from '../lib/title';
 import { shareCreateHref } from '../lib/create-link';
@@ -1028,7 +1029,18 @@ export default function SongDetail() {
           {/* A music gift invitation (docs/GIFT_INVITATION_PLAN.md): a link of its
               own, revocable, and no need to make the song public. */}
           <details className="song-tools__gift panel" key={song.trackId}>
-            <summary><span className="song-tools__icon icon icon--heart" aria-hidden="true" /><strong>{t('giftInvite.title')}</strong><span className="small muted">{t('song.tools.giftLead')}</span></summary>
+            <summary className="song-tools__card">
+              <span className="song-tools__text">
+                <strong className="song-tools__title">{t('song.tools.giftTitle')}</strong>
+                <span className="song-tools__lead">{t('song.tools.giftLead')}</span>
+                {/* The summary is the control; this only looks like the video card's button. */}
+                <span className="btn btn--primary btn--sm song-tools__cta" aria-hidden="true">
+                  <span className="song-tools__cta-open">{t('song.tools.giftCta')}</span>
+                  <span className="song-tools__cta-close">{t('song.tools.close')}</span>
+                </span>
+              </span>
+              <PaperInvite className="song-tools__art" />
+            </summary>
             <div className="song-tools__gift-body">
               <GiftInvitations key={song.trackId} trackId={song.trackId} title={song.title} coverSeed={song.coverSeed} styles={song.styles} />
             </div>
