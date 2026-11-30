@@ -151,6 +151,13 @@ jobs:
         # this makes it a gate.
         run: pnpm check:contrast
 
+      - name: CSS custom properties
+        # A var() naming an undefined property, with no fallback, drops its
+        # whole declaration without a sound: the home waveform's margin read
+        # --s5, which the spacing scale does not have, and sat flush against
+        # the card above while every other check passed.
+        run: pnpm check:css-vars
+
       - name: Stewardship
         # The code is Apache-2.0 and stewarded by the NETX community; the
         # service is operated by someone else, and the 特定商取引法 block names
