@@ -24,7 +24,11 @@ Writes, under the batch folder, the layout the import page reads
     manifest.csv      the inventory columns plus genre / catalog_scenario / catalog_mood, filled from the plan
     masters/<id>.mp3  the service's own master, as delivered
     generation/<id>.json  the request sent and the job the service reported
-Resumable: a track whose master exists is not asked for again.
+Resumable: a track whose master exists is not asked for again. A track that
+fails is asked for once more after a minute; five failed tracks in a row stop
+the run (2026-12-01: ACE-Step failed eight in a row for four minutes, then
+recovered). Each attempt has its own idempotency key — the service remembers
+keys, and a fixed one per track answered every retry with the old failure.
 
 Runs on the Spark's host (stdlib only), not in a container:
     python3 make_official_batch.py ~/yuha-official-bgm/batch-02            # generate
@@ -40,6 +44,7 @@ import json
 import os
 import sys
 import time
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -47,7 +52,10 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-DURATION = 72  # seconds; the import takes 60 s and up, and the preview is the first 60
+DURATION = 72
+ATTEMPTS = 2        # a track that fails is asked for once more before it counts as failed
+RETRY_WAIT = 60     # seconds between those attempts: the engine's bad spells have been minutes long
+STOP_AFTER = 5      # this many failed tracks in a row stops the run  # seconds; the import takes 60 s and up, and the preview is the first 60
 
 # ---- the words YUHA's AI BGM sends (packages/contracts/src/bgm.ts), held to it by the test
 SCENARIO_WORDS = {
@@ -240,24 +248,41 @@ def main(argv: list[str]) -> int:
         if (folder / "masters" / f"{rec['id']}.mp3").exists():
             done[rec["id"]] = rec
     failed = []
+    run = uuid.uuid4().hex  # per run: two runs in the same second must not share keys
+    in_a_row = 0
     for n, r in enumerate(rows, 1):
         if r["id"] in done:
             continue
-        # The same key for the same track and request: a rerun after a dropped connection
-        # picks up the job already queued instead of asking for it twice.
-        key = "official-" + hashlib.sha256((r["id"] + json.dumps(r["request"], sort_keys=True)).encode()).hexdigest()[:32]
         t0 = time.time()
         print(f"[{n}/{len(rows)}] {r['id']} {r['title']} ({r['genre']}, {r['mood']}, {r['use']})", flush=True)
-        try:
-            job = svc.wait(svc.submit(r["request"], key)["id"])
-        except Exception as err:  # one bad track is a finding, not the end of the batch
-            failed.append(f"{r['id']}: {type(err).__name__}: {str(err)[:160]}")
+        job, reason = None, ""
+        for attempt in range(1, ATTEMPTS + 1):
+            # A key per run and attempt. One key per track made the service answer a rerun with
+            # the job that had already failed (it remembers keys), so nothing was ever retried.
+            key = "official-" + hashlib.sha256(f"{r['id']}:{run}:{attempt}".encode()).hexdigest()[:32]
+            try:
+                job = svc.wait(svc.submit(r["request"], key)["id"])
+                if job["status"] == "succeeded" and job.get("audio_url"):
+                    break
+                reason = f"{job['status']} {job.get('error') or ''}".strip()
+            except Exception as err:  # one bad track is a finding, not the end of the batch
+                reason = f"{type(err).__name__}: {str(err)[:160]}"
+            job = None
+            if attempt < ATTEMPTS:
+                print(f"   attempt {attempt} failed ({reason[:120]}); retrying in {RETRY_WAIT}s", flush=True)
+                time.sleep(RETRY_WAIT)
+        if job is None:
+            failed.append(f"{r['id']}: {reason}")
             print(f"   failed: {failed[-1]}", flush=True)
+            in_a_row += 1
+            if in_a_row >= STOP_AFTER:
+                # 2026-12-01: eight tracks in a row failed inside ACE-Step within four minutes, then
+                # it recovered. Thirty fast failures help nobody; stop and say so.
+                print(f"\n!! {STOP_AFTER} tracks in a row failed: the music engine looks unwell. "
+                      "Check `docker logs yuha-acestep15` on the Spark, then run the same command again.", flush=True)
+                break
             continue
-        if job["status"] != "succeeded" or not job.get("audio_url"):
-            failed.append(f"{r['id']}: {job['status']} {job.get('error') or ''}".strip())
-            print(f"   {failed[-1]}", flush=True)
-            continue
+        in_a_row = 0
         svc.download(job["audio_url"], folder / "masters" / f"{r['id']}.mp3")
         rec = {"id": r["id"], "request": r["request"], "job": {k: v for k, v in job.items() if k != "audio_url"},
                "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": ""}
