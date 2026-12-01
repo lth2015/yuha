@@ -174,6 +174,40 @@ export function PaperEnvelope({ className = '' }: { className?: string }) {
 }
 
 /**
+ * Beside the song page's lyrics: an old ribbon microphone in front of a torn
+ * lilac sheet of handwritten lines, notes drifting off it (product owner,
+ * 2026-12-01: the right of the lyrics panel was bare). Wide screens only.
+ */
+export function PaperMic({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`paper-art ${className}`} viewBox="0 0 240 300" aria-hidden="true" focusable="false">
+      <g transform="rotate(-7 120 140)">
+        <path d="M40 30 H196 l-6 12 8 10 -7 14 7 12 -6 16 6 14 -7 12 7 16 -6 12 6 14 -7 14 7 12 -6 14 6 16 -7 12 V260 H40 Z" className="pa-lilac" />
+        <g className="pa-ink-line">
+          {[62, 84, 106, 128, 150, 172, 194, 216].map((y, i) => <path key={y} d={`M58 ${y} H${150 - (i % 3) * 22}`} />)}
+        </g>
+      </g>
+      <g transform="rotate(6 150 160)">
+        <rect x="120" y="70" width="64" height="104" rx="32" className="pa-cream" />
+        <g className="pa-staff">{[92, 104, 116, 128, 140, 152].map((y) => <path key={y} d={`M126 ${y} H178`} />)}</g>
+        <path d="M152 174 V214" className="pa-stick" />
+        <path d="M118 214 H186" className="pa-stick" />
+        <path d="M112 120 C 104 160, 118 186, 152 188 C 186 186, 200 160, 192 120" className="pa-cable" />
+      </g>
+      <g className="pa-ink">
+        <path d="M64 268 V246 L80 242 V262" className="pa-ink-line" />
+        <circle cx="61" cy="268" r="4" />
+        <circle cx="77" cy="263" r="4" />
+        <path d="M206 64 V48" className="pa-ink-line" />
+        <circle cx="203" cy="64" r="3.4" />
+      </g>
+      <path d="M24 196 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1 z" className="pa-star" />
+      <rect x="96" y="20" width="44" height="14" rx="2" className="pa-tape" transform="rotate(-10 118 27)" />
+    </svg>
+  );
+}
+
+/**
  * The song page's invitation: a folded card tied with a ribbon and sealed,
  * a sheet of music tucked behind it. Not the stray envelope of the 404 page:
  * this one is on its way to somebody.
