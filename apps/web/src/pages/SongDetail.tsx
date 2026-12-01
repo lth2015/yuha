@@ -865,13 +865,6 @@ export default function SongDetail() {
             </div>
           </div>
 
-          {manages && song.state === 'deliverable' && (
-            <a className="quiet-link song-tools-jump" href="#song-tools">
-              <span className="icon icon--create" aria-hidden="true" />
-              {t('song.tools.jump')}
-            </a>
-          )}
-
           {/* A song someone was given: recommend the licence, saying what it gives
               (product decision 2026-11-25). Only what is true of every licence:
               the MP3 can be downloaded, and the licence is recorded in your name. */}
@@ -929,9 +922,26 @@ export default function SongDetail() {
             was the third thing under the thumb. It is findable here, outlined
             in red, and nowhere near the things people come to do.
           */}
+          {/*
+            The two ways on from here, as one card of two rows with the same
+            shape (product owner, 2026-12-01: a "+" link and a "+" fold, each
+            with its own size and indent, did not line up and said nothing).
+          */}
           {manages && (
+            <div className="song-more">
+            {song.state === 'deliverable' && (
+              <a className="song-more__row" href="#song-tools">
+                <span className="song-more__icon song-more__icon--gift" aria-hidden="true"><span className="icon icon--heart" /></span>
+                <span className="song-more__text"><strong>{t('song.tools.jump')}</strong><span>{t('song.tools.jumpHint')}</span></span>
+                <span className="song-more__chev icon icon--collapse" aria-hidden="true" />
+              </a>
+            )}
             <details className="song-settings">
-              <summary>{t('song.manage')}</summary>
+              <summary className="song-more__row">
+                <span className="song-more__icon" aria-hidden="true"><span className="icon icon--edit" /></span>
+                <span className="song-more__text"><strong>{t('song.manage')}</strong><span>{t('song.manageHint')}</span></span>
+                <span className="song-more__chev icon icon--collapse" aria-hidden="true" />
+              </summary>
               <div className="song-spread__manage">
                 {/*
                   A named action rather than a pencil that appears on hover:
@@ -965,6 +975,7 @@ export default function SongDetail() {
               </button>
               </div>
             </details>
+            </div>
           )}
 
           {/* The owner's to know, nobody else's: shown to a visitor it was a public
