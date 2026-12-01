@@ -71,3 +71,12 @@
   .song-tools__card, .song-tools .photo-video--closed.song-tools__card { min-height: 0; gap: var(--s3); }
   .song-tools__art { flex-basis: 92px; width: 92px; }
 }
+
+/* The lyrics panel's right side (PaperMic): behind the words, wide screens only. */
+.song-page__lyrics { position: relative; overflow: hidden; }
+.song-page__lyrics > :not(.song-page__lyrics-art) { position: relative; z-index: 1; }
+.song-page__lyrics-art { display: none; }
+@media (min-width: 1100px) {
+  .song-page__lyrics-art { display: block; position: absolute; right: 6%; top: 50%; width: 230px; height: auto; transform: translateY(-50%); opacity: .9; z-index: 0; }
+  .song-page__lyrics .lyrics-sync { max-width: calc(100% - 300px); }
+}

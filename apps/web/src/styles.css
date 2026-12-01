@@ -1547,8 +1547,13 @@ textarea.is-full { border-color: var(--danger); }
 }
 
 /* synced lyrics */
-.lyrics-sync { position: relative; max-height: 420px; overflow-y: auto; padding: var(--s6) 4px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 86%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 86%, transparent); scrollbar-width: none; }
-.lyrics-sync::-webkit-scrollbar { display: none; }
+.lyrics-sync { position: relative; max-height: 420px; overflow-y: auto; padding: var(--s6) 4px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 86%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 86%, transparent); scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+/* A thin bar, so the box reads as one that scrolls (product owner, 2026-12-01: the fade alone hid it). */
+.lyrics-sync::-webkit-scrollbar { width: 6px; }
+.lyrics-sync::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 3px; }
+/* The words can be selected; their karaoke copy cannot, or every line copies twice. */
+.lyrics-sync__line { -webkit-user-select: text; user-select: text; }
+.lyrics-sync__fill { -webkit-user-select: none; user-select: none; }
 .lyrics-sync__marker { display: block; margin: var(--s4) 0 4px; font-size: var(--t-caption); font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; color: var(--muted); }
 /* These four rules carried --muted at 0.55 and 0.35, i.e. 2.25:1 and
    1.63:1 — the lyrics of the song, on the song page, below the 4.5:1 floor
@@ -1820,7 +1825,7 @@ textarea.is-full { border-color: var(--danger); }
 .studio__dial { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
 .studio__dial-label { font-size: var(--t-caption); font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
 .studio__dial-hint { font-size: var(--t-caption); color: var(--muted); }
-.lyrics-sync__download { display: flex; margin-top: var(--s2); }
+.lyrics-sync__download { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
 .lyric-auto-sync { display: grid; gap: var(--s2); justify-items: start; }
 .lyric-auto-sync p { margin: 0; }
 .lyrics-sync__status { font-size: var(--t-caption); line-height: 1.6; color: var(--muted); margin: 0 0 var(--s2); max-width: 56ch; }

@@ -152,6 +152,26 @@ export function SyncedLyrics({
     });
   }, [active]);
 
+  /*
+   * The words as text, with their section names (product owner, 2026-12-01:
+   * "歌词应该能复制"). Selecting the lines by hand copied every line twice —
+   * once from the line, once from its karaoke fill — so this is the clean way.
+   */
+  const [copied, setCopied] = useState(false);
+  const copyLyrics = async () => {
+    const text = lines.map((line, i) => {
+      const key = line.section ? SECTION_KEYS[line.section.trim().toLowerCase()] : undefined;
+      const head = line.section && (i === 0 || lines[i - 1]!.section !== line.section)
+        ? `${i ? '\n' : ''}[${key ? t(key) : line.section}]\n` : '';
+      return head + line.text;
+    }).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch { /* no clipboard (insecure context): the lines can still be selected by hand */ }
+  };
+
   if (!lines.length) {
     return <p className="muted small">{t('lyrics.instrumental')}</p>;
   }
@@ -159,11 +179,16 @@ export function SyncedLyrics({
   return (
     <>
     {snowing && <Snow flakes={14} />}
-    {canDownload && !compact && lrcLines.length > 0 && (
+    {!compact && (
       <div className="lyrics-sync__download">
-        <button type="button" className="btn btn--ghost btn--sm" onClick={downloadLrc}>
-          {t('lyrics.download')}
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => void copyLyrics()} aria-live="polite">
+          {t(copied ? 'lyrics.copied' : 'lyrics.copy')}
         </button>
+        {canDownload && lrcLines.length > 0 && (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={downloadLrc}>
+            {t('lyrics.download')}
+          </button>
+        )}
       </div>
     )}
     <div
@@ -193,7 +218,8 @@ export function SyncedLyrics({
               }}
               className={`lyrics-sync__line is-${state}`}
               style={{ '--fill': `${(fill * 100).toFixed(1)}%` } as React.CSSProperties}
-              onClick={() => onSeek?.(Math.max(0, line.start - 0.4))}
+              // A drag that selected words is a copy, not a jump in the song.
+              onClick={() => { if (window.getSelection()?.toString()) return; onSeek?.(Math.max(0, line.start - 0.4)); }}
               title={onSeek ? t('lyrics.playFrom') : undefined}
             >
               <span className="lyrics-sync__text">{line.text}</span>

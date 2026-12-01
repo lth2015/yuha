@@ -29,7 +29,7 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { SyncedLyrics } from '../components/SyncedLyrics';
 import { LyricAutoSync } from '../components/LyricAutoSync';
 import { GiftInvitations } from '../components/GiftInvitations';
-import { PaperInvite } from '../components/PaperArt';
+import { PaperInvite, PaperMic } from '../components/PaperArt';
 import { scoreFromSeed } from '../lib/score';
 import { usePageTitle } from '../lib/title';
 import { shareCreateHref } from '../lib/create-link';
@@ -1000,6 +1000,7 @@ export default function SongDetail() {
 
       {sung && (
         <section className="song-page__lyrics panel" aria-labelledby="lyrics-heading">
+          <PaperMic className="song-page__lyrics-art" />
           <h2 id="lyrics-heading">{t('song.lyrics')}</h2>
           {/* Always present, so a screen reader announces a change once and a poll that changes nothing says nothing. */}
           <p className="lyrics-sync__status" role="status" aria-live="polite">
