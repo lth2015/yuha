@@ -171,6 +171,15 @@ docker compose up -d music
 
 ## Official BGM batches (`server/bench_official_inventory.py`)
 
+**A new batch, generated and ready to import, in one command on the Mac:**
+`git pull && deploy/dgx/make-bgm-batch.sh batch-02`. The plan is in
+`server/make_official_batch.py`: thirty tracks spread across the catalogue's
+genres, moods and uses (batch-01 came out 17 of 30 lo-fi). It asks the running
+service for each one in turn, exactly as YUHA's AI BGM does, so users' songs
+keep their place in the queue and no second model is loaded; then
+`prepare-bgm-batch.sh` copies the batch to the Mac and runs the import checks.
+Interrupted, it resumes where it stopped.
+
 The Marketplace's official BGM are made outside the service, by a script run by
 hand, and kept on the Spark in a folder of their own — **not** under
 `~/yuha-spark/data/`, which retention empties after six days, and never in the
