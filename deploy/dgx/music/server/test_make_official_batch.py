@@ -159,6 +159,25 @@ class Run(unittest.TestCase):
     assert len(svc.submits) == mob.STOP_AFTER * mob.ATTEMPTS
     svc.server.shutdown()
 
+  def test_a_failed_engine_task_keeps_the_engines_log_beside_the_track(self):
+    calls = []
+    log = "INFO Phase 1 completed. Generated metadata: ['caption']\nINFO: POST /query_result 200\nERROR bpm missing for task\n"
+    def docker(cmd, **kw):
+        calls.append(cmd)
+        return type("R", (), {"stdout": log, "stderr": ""})()
+    reason = 'RuntimeError(\'acestep15 task failed: [{"file": "", "status": 2, "create_time": 1796113209, "stage": "failed"}]\')'
+    dest = self.tmp / "a.log"
+    lines = mob.engine_log(reason, dest, run_docker=docker)
+    # The minute around the task, from the engine's container, polling noise left out.
+    self.assertEqual(calls[0][:6], ["docker", "logs", "--since", "1796113204", "--until", "1796113299"])
+    self.assertNotIn("query_result", dest.read_text())
+    self.assertEqual(lines, ["INFO Phase 1 completed. Generated metadata: ['caption']", "ERROR bpm missing for task"])
+    # No create_time, no docker call; no docker at all, the run goes on.
+    self.assertEqual(mob.engine_log("HTTPError 500", dest, run_docker=docker), [])
+    def missing(*a, **k):
+        raise FileNotFoundError("docker")
+    self.assertEqual(mob.engine_log(reason, dest, run_docker=missing), ["(engine log unavailable: FileNotFoundError)"])
+
   def test_the_service_address_follows_the_port_deploy_chose(self):
     env = self.tmp / ".env"
     env.write_text("HOST_PORT=8012\nYUHA_API_KEY=secret\n", encoding="utf-8")

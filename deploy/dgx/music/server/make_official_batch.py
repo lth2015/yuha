@@ -42,6 +42,8 @@ import csv
 import hashlib
 import json
 import os
+import re
+import subprocess
 import sys
 import time
 import uuid
@@ -208,6 +210,34 @@ class Service:
             tmp.replace(dest)
 
 
+ENGINE = os.environ.get("ACESTEP_CONTAINER", "yuha-acestep15")
+KEY_LINES = re.compile(r"Phase|metadata|error|exception|traceback|fail|warn|bpm:|caption:", re.I)
+
+
+def engine_log(reason: str, dest: Path, run_docker=subprocess.run) -> list[str]:
+    """
+    The engine's own account of a failed task, kept beside the track.
+
+    "acestep15 task failed … progress 0.0" says that it failed, never why, and
+    the ambient tracks of batch-02 failed every time while the rest rendered
+    (2026-12-01). Asking for the log by hand took three rounds; the batch runs
+    on the same host, so it reads the minute around the task's create_time
+    itself, writes it to `dest`, and returns the lines worth reading first.
+    """
+    m = re.search(r'"create_time":\s*(\d{9,})', reason)
+    if not m:
+        return []
+    t = int(m.group(1))
+    try:
+        out = run_docker(["docker", "logs", "--since", str(t - 5), "--until", str(t + 90), ENGINE],
+                         capture_output=True, text=True, timeout=30)
+    except Exception as err:  # no docker here, or not allowed: the run goes on without the log
+        return [f"(engine log unavailable: {type(err).__name__})"]
+    text = "\n".join(l for l in (out.stdout + out.stderr).splitlines() if "query_result" not in l and "release_task" not in l)
+    dest.write_text(text, encoding="utf-8")
+    return [l.strip() for l in text.splitlines() if KEY_LINES.search(l)][-8:]
+
+
 def write_manifest(folder: Path, rows: list[dict], done: dict[str, dict]) -> None:
     with (folder / "manifest.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=MANIFEST_COLUMNS, lineterminator="\n")
@@ -266,8 +296,10 @@ def main(argv: list[str]) -> int:
                     break
                 reason = f"{job['status']} {job.get('error') or ''}".strip()
             except Exception as err:  # one bad track is a finding, not the end of the batch
-                reason = f"{type(err).__name__}: {str(err)[:160]}"
+                reason = f"{type(err).__name__}: {str(err)[:400]}"
             job = None
+            for line in engine_log(reason, folder / "generation" / f"{r['id']}.attempt{attempt}.log"):
+                print(f"      engine: {line[:160]}", flush=True)
             if attempt < ATTEMPTS:
                 print(f"   attempt {attempt} failed ({reason[:120]}); retrying in {RETRY_WAIT}s", flush=True)
                 time.sleep(RETRY_WAIT)
