@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   OFFICIAL_BGM_ACTIONS, OFFICIAL_BGM_INTRO_MAX, OFFICIAL_BGM_LANGS, OFFICIAL_BGM_SALE_RIGHTS, OFFICIAL_BGM_TAGS_MAX,
   OFFICIAL_BGM_TRANSITIONS, type OfficialBgmSaleRights,
@@ -135,6 +135,73 @@ function SaleRights({ track, onSaved }: { track: OfficialBgmAdminItem; onSaved: 
         </button>
       </form>
     </details>
+  );
+}
+
+/**
+ * Sale rights for every published track still unreviewed, with one basis
+ * (product owner, 2026-12-01: thirty tracks one by one, then thirty more).
+ * Bound to the list shown, like publish-all; tracks decided by hand stay as
+ * they are, and each cleared track gets its own audit row with this basis.
+ */
+function ClearSaleRightsAll({ refreshKey, onDone }: { refreshKey: unknown; onDone: () => void }) {
+  const { t } = useI18n();
+  const [queue, setQueue] = useState<{ count: number; revision: string } | null>(null);
+  const [open, setOpen] = useState<{ count: number; revision: string }>();
+  const [basis, setBasis] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ key: string; count?: number; error?: boolean }>();
+  const load = useCallback(() => {
+    apiFetch<{ count: number; revision: string }>(`${OFFICIAL_BGM_ADMIN}/sale-rights-queue`).then(setQueue, () => setQueue(null));
+  }, []);
+  useEffect(load, [load, refreshKey]);
+
+  async function run() {
+    if (!open || busy || basis.trim().length < 5) return;
+    setBusy(true);
+    try {
+      const { cleared } = await apiFetch<{ cleared: number }>(`${OFFICIAL_BGM_ADMIN}/sale-rights-all`, {
+        method: 'POST', body: { basis: basis.trim(), revision: open.revision },
+      });
+      setMessage({ key: 'market.saleAll.done', count: cleared });
+      setOpen(undefined);
+      onDone();
+    } catch (error) {
+      setMessage({ key: error instanceof ApiError && error.status === 409 ? 'market.saleAll.changed' : 'market.admin.saveError', error: true });
+      setOpen(undefined);
+    } finally {
+      setBusy(false);
+      load();
+    }
+  }
+
+  if (!queue) return null;
+  return (
+    <div className="market-publish-all">
+      <div className="market-admin__toolbar">
+        <p className="small muted">{t(queue.count ? 'market.saleAll.pending' : 'market.saleAll.none', { count: queue.count })}</p>
+        {!open && queue.count > 0 && <button type="button" className="btn" onClick={() => { setOpen(queue); setBasis(''); setMessage(undefined); }}>
+          {t('market.saleAll')}
+        </button>}
+      </div>
+      {open && (
+        <form className="market-admin__confirm stack" onSubmit={(event) => { event.preventDefault(); void run(); }}>
+          <h3>{t('market.saleAll.scope', { count: open.count })}</h3>
+          <p className="small muted">{t('market.saleAll.help')}</p>
+          <label className="field">
+            <span>{t('market.saleAll.basis')}</span>
+            <textarea autoFocus required minLength={5} maxLength={500} rows={2} value={basis} disabled={busy} onChange={(e) => setBasis(e.target.value)} />
+          </label>
+          <div className="market-admin__actions">
+            <button type="submit" className="btn btn--primary" disabled={busy || basis.trim().length < 5}>
+              {t(busy ? 'market.saleAll.running' : 'market.saleAll.confirm')}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => setOpen(undefined)}>{t('market.admin.cancel')}</button>
+          </div>
+        </form>
+      )}
+      {message && <p className={`small${message.error ? ' market-admin__problem' : ''}`} role={message.error ? 'alert' : 'status'}>{t(message.key, { count: message.count ?? 0 })}</p>}
+    </div>
   );
 }
 
@@ -408,6 +475,7 @@ export function OfficialBgmManager() {
           <p className="small muted">{t('market.admin.lede')}</p>
         </header>
         <PublishAll queue={catalog.failed ? undefined : catalog.pendingPublication} loading={catalog.pending} onDone={catalog.reload} />
+        <ClearSaleRightsAll refreshKey={catalog.pendingPublication?.revision} onDone={catalog.reload} />
         <DraftCopy onDone={catalog.reload} />
         {result && <p role="status" className="market-admin__result">{result}</p>}
         {catalog.items.length === 0 && catalog.pending && <Loading />}

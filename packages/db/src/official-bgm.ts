@@ -85,6 +85,13 @@ export function pendingOfficialBgmPublication(tx?: PoolConnection) {
   );
 }
 
+/** Published tracks whose sale right nobody has decided yet: what a bulk clearance would cover. */
+export function pendingOfficialBgmSaleRights(tx?: PoolConnection) {
+  return query<{ id: string; title: string }>(
+    `SELECT id, title FROM official_bgm WHERE state = 'published' AND sale_rights = 'unreviewed' ORDER BY created_at, id`, [], tx,
+  );
+}
+
 /** Every track not archived, with its words, for finding which still lack a language. */
 export async function officialBgmCopyIndex(tx?: PoolConnection) {
   const rows = await query<Pick<OfficialBgmRow, 'id' | 'title' | 'copy'>>(

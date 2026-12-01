@@ -4,7 +4,7 @@ import {
   officialBgmCopyGaps, type OfficialBgmBulkChange, type OfficialBgmCopy, type OfficialBgmCopyGaps, type OfficialBgmLang, type OfficialBgmBulkResult, type OfficialBgmItem, type OfficialBgmSaleRights, type OfficialBgmState,
 } from '@yuha/contracts';
 import {
-  getOfficialBgm, officialBgmCopyIndex, pendingOfficialBgmPublication, setOfficialBgmCatalog, setOfficialBgmSaleRights, setOfficialBgmState, withTx, writeAuditLog,
+  getOfficialBgm, officialBgmCopyIndex, pendingOfficialBgmPublication, pendingOfficialBgmSaleRights, setOfficialBgmCatalog, setOfficialBgmSaleRights, setOfficialBgmState, withTx, writeAuditLog,
   type OfficialBgmRow, type Tx,
 } from '@yuha/db';
 import type { AppContext } from '../context.js';
@@ -227,6 +227,41 @@ export function officialBgmOnSale(row: Pick<OfficialBgmRow, 'state' | 'sale_righ
  * A sale-rights decision for one track, with its basis, in the audit log.
  * Never made by import or "publish all": each track is decided on its own.
  */
+/** What "clear all" would cover now, and a hash binding the confirmation to that list. */
+export async function officialBgmSaleRightsQueue(tx?: Tx) {
+  const items = await pendingOfficialBgmSaleRights(tx);
+  return { count: items.length, revision: publicationRevision(items) };
+}
+
+/**
+ * Clear the sale right of every published track still unreviewed, with one
+ * basis, each in its own transaction and with its own audit row — the same
+ * record as deciding them one by one. A track decided by hand in the
+ * meantime, or unpublished, is left as it is.
+ */
+export async function clearAllOfficialBgmSaleRights(actorId: string, change: { basis: string; revision: string }) {
+  const items = await pendingOfficialBgmSaleRights();
+  if (change.revision !== publicationRevision(items)) {
+    throw new AppError('CONFLICT', 'the list of tracks awaiting a sale-rights decision has changed');
+  }
+  let cleared = 0;
+  for (const item of items) {
+    cleared += await withTx(async (tx) => {
+      const row = await getOfficialBgm(item.id, tx, 'update');
+      if (!row || row.state !== 'published' || row.sale_rights !== 'unreviewed') return 0;
+      await setOfficialBgmSaleRights(item.id, { status: 'cleared', basis: change.basis, actorId }, tx);
+      await writeAuditLog({
+        actorId, actorRole: 'admin', subjectType: 'official_bgm', subjectId: item.id, action: 'official_bgm.sale_rights',
+        reason: change.basis,
+        before: { saleRights: row.sale_rights, basis: row.sale_rights_basis },
+        after: { saleRights: 'cleared', basis: change.basis, bulk: true },
+      }, tx);
+      return 1;
+    });
+  }
+  return { cleared };
+}
+
 export async function decideOfficialBgmSaleRights(
   id: string, actorId: string, decision: { status: OfficialBgmSaleRights; basis: string },
 ) {
