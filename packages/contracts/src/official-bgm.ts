@@ -65,6 +65,17 @@ export const officialBgmSaleRightsDecision = z.object({
   basis: z.string().trim().max(500).default(''),
 }).refine((d) => d.status === 'unreviewed' || d.basis.length >= 5, { message: 'a decision needs its basis (5–500 characters)', path: ['basis'] });
 
+/**
+ * Clear the sale right of every published track still unreviewed, with one
+ * basis (product owner, 2026-12-01: thirty tracks, then thirty more, one by
+ * one). Bound to the list the admin saw, like publish-all.
+ */
+export const officialBgmSaleRightsAll = z.object({
+  basis: z.string().trim().min(5).max(500),
+  revision: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export type OfficialBgmSaleRightsAll = z.infer<typeof officialBgmSaleRightsAll>;
+
 /** Approve and publish every draft or reviewed track at once (product owner, 2026-11-27). */
 export const officialBgmPublishAll = z.object({
   reason: z.string().trim().min(5).max(500),

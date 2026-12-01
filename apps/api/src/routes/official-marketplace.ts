@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { AppError, BGM_GENRES, IDEMPOTENCY_HEADER, idempotencyKeySchema, type OfficialBgmLicenceView, type OfficialBgmShopItem, officialBgmAction, officialBgmCatalogEdit, officialBgmPublishAll, officialBgmSaleRightsDecision } from '@yuha/contracts';
+import { AppError, BGM_GENRES, IDEMPOTENCY_HEADER, idempotencyKeySchema, type OfficialBgmLicenceView, type OfficialBgmShopItem, officialBgmAction, officialBgmCatalogEdit, officialBgmPublishAll, officialBgmSaleRightsAll, officialBgmSaleRightsDecision } from '@yuha/contracts';
 import { getOfficialBgm, listOfficialBgm, officialBgmLicencesOf, officialBgmLicensedIds, withTx } from '@yuha/db';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import {
   canBrowseOfficialBgm, canBuyOfficialBgm, officialBgmOnSale, changeOfficialBgm, decideOfficialBgmSaleRights, draftOfficialBgmCopy, officialBgmCopyMissing, editOfficialBgmCatalog, officialBgmAdminItem, officialBgmCover, officialBgmItem,
-  officialBgmPreview, officialBgmPublicationQueue, publishAllOfficialBgm,
+  officialBgmPreview, officialBgmPublicationQueue, publishAllOfficialBgm, officialBgmSaleRightsQueue, clearAllOfficialBgmSaleRights,
 } from '../services/official-marketplace.js';
 
 import { createOfficialBgmCheckout, officialBgmMasterDownload } from '../services/official-bgm-sales.js';
@@ -127,6 +127,10 @@ export default async function officialMarketplaceRoutes(app: FastifyInstance, { 
       await decideOfficialBgmSaleRights(idParam.parse(req.params).id, req.user!.id, officialBgmSaleRightsDecision.parse(req.body))),
   );
 
+  app.get('/v1/admin/marketplace/bgm/sale-rights-queue', { preHandler: admin }, async (_req, reply) =>
+    reply.header('cache-control', 'no-store').send(await officialBgmSaleRightsQueue()));
+  app.post('/v1/admin/marketplace/bgm/sale-rights-all', { preHandler: admin }, async (req, reply) =>
+    reply.header('cache-control', 'no-store').send(await clearAllOfficialBgmSaleRights(req.user!.id, officialBgmSaleRightsAll.parse(req.body))));
   app.post('/v1/admin/marketplace/bgm/publish-all', { preHandler: admin }, async (req, reply) =>
     reply.header('cache-control', 'no-store').send(
       await publishAllOfficialBgm(ctx, req.user!.id, officialBgmPublishAll.parse(req.body))),

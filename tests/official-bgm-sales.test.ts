@@ -60,6 +60,46 @@ describe('who may buy', () => {
 });
 
 describe('sale rights', () => {
+  it('can be cleared for every published, unreviewed track at once, with one basis (product owner, 2026-12-01)', async () => {
+    const admin = await h.createUser({ role: 'admin' });
+    const support = await h.createUser({ role: 'support' });
+    const base = '/v1/admin/marketplace/bgm';
+    const a = await importOfficialBgm(h.ctx, { sourceKey: 'bulk-01', title: 'One', genre: 'jazz', scenario: 'travel', mood: 'warm' }, tone(330));
+    const b = await importOfficialBgm(h.ctx, { sourceKey: 'bulk-02', title: 'Two', genre: 'ambient', scenario: 'vlog', mood: 'calm' }, tone(440));
+    const c = await importOfficialBgm(h.ctx, { sourceKey: 'bulk-03', title: 'Three', genre: 'pop', scenario: 'ad', mood: 'cheerful' }, tone(550));
+    const { revision: pub } = (await h.app.inject({ url: base, headers: admin.authHeader })).json().pendingPublication;
+    await h.app.inject({ method: 'POST', url: `${base}/publish-all`, headers: admin.authHeader, payload: { reason: 'All checked by ear', revision: pub } });
+    // Decided by hand already: a bulk clearance must not overturn it.
+    await h.app.inject({ method: 'POST', url: `${base}/${c.id}/sale-rights`, headers: admin.authHeader,
+      payload: { status: 'refused', basis: 'Sample in the intro is not ours' } });
+    // A draft is not for sale whatever its rights say, and is not swept in.
+    const d = await importOfficialBgm(h.ctx, { sourceKey: 'bulk-04', title: 'Four', genre: 'lofi', scenario: 'pet', mood: 'warm' }, tone(660));
+
+    const queue = (await h.app.inject({ url: `${base}/sale-rights-queue`, headers: admin.authHeader })).json();
+    expect(queue.count).toBe(2);
+    expect((await h.app.inject({ url: `${base}/sale-rights-queue`, headers: support.authHeader })).statusCode).toBe(403);
+    const clear = (body: unknown, headers = admin.authHeader) =>
+      h.app.inject({ method: 'POST', url: `${base}/sale-rights-all`, headers, payload: body as never });
+    const basis = 'Generated in-house on ACE-Step 1.5 (Apache-2.0), batch-01';
+    expect((await clear({ basis, revision: queue.revision }, support.authHeader)).statusCode).toBe(403);
+    expect((await clear({ basis: 'ok', revision: queue.revision })).statusCode).toBe(400);
+    expect((await clear({ basis, revision: 'f'.repeat(64) })).statusCode).toBe(409);
+
+    const done = await clear({ basis, revision: queue.revision });
+    expect([done.statusCode, done.json()]).toEqual([200, { cleared: 2 }]);
+    const rights = Object.fromEntries((await query<{ id: string; sale_rights: string; sale_rights_basis: string | null }>(
+      `SELECT id, sale_rights, sale_rights_basis FROM official_bgm`)).map((r) => [r.id, [r.sale_rights, r.sale_rights_basis]]));
+    expect(rights[a.id]).toEqual(['cleared', basis]);
+    expect(rights[b.id]).toEqual(['cleared', basis]);
+    expect(rights[c.id]).toEqual(['refused', 'Sample in the intro is not ours']);
+    expect(rights[d.id]![0]).toBe('unreviewed');
+    // Each track carries its own audit row, as by hand.
+    const audit = await query<{ subject_id: string }>(
+      `SELECT subject_id FROM audit_logs WHERE action = 'official_bgm.sale_rights' AND reason = ?`, [basis]);
+    expect(audit.map((r) => r.subject_id).sort()).toEqual([a.id, b.id].sort());
+    expect((await h.app.inject({ url: `${base}/sale-rights-queue`, headers: admin.authHeader })).json().count).toBe(0);
+  });
+
   it('are decided per track with a basis, by an admin, and never by publishing', async () => {
     const admin = await h.createUser({ role: 'admin' });
     const support = await h.createUser({ role: 'support' });
