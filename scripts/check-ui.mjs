@@ -519,16 +519,18 @@ async function keepDeviceVideos(page) {
   // busy CI runner (it failed again on master after #227, never locally in
   // repeated runs). A real regression still fails below, now with the sizes.
   await page
-    .waitForFunction(() => [...document.querySelectorAll('.local-videos__actions button')].every((b) => {
-      const r = b.getBoundingClientRect();
-      return r.width >= 44 && r.height >= 44;
-    }), null, { timeout: 20_000 })
+    .waitForFunction(() => [...document.querySelectorAll('.local-videos__actions button')].every((b) => b.offsetWidth >= 44 && b.offsetHeight >= 44), null, { timeout: 20_000 })
     .catch(() => undefined);
   const problems = await page.evaluate(() => {
     const problems = [];
     for (const item of document.querySelectorAll('.local-videos__item')) {
       const buttons = [...item.querySelectorAll('.local-videos__actions button')];
-      const actions = buttons.map((el) => el.getBoundingClientRect());
+      // The laid-out size, not getBoundingClientRect: the card list enters with a
+      // transform (rise / view-enter), and a rect taken mid-animation is bottom
+      // minus top of transformed coordinates — 43.9999 for a 44px button. That
+      // failed master three times, printed as "44×44" and then "44.00×44.00"
+      // (2026-12-01). offsetWidth/offsetHeight are the box the finger meets.
+      const actions = buttons.map((el) => ({ width: el.offsetWidth, height: el.offsetHeight, top: el.offsetTop }));
       if (actions.length !== 2 || Math.abs(actions[0].top - actions[1].top) > 2) {
         problems.push('Video save and delete must share one action row.');
       }
