@@ -21,7 +21,7 @@ export { TokenStarsVeoProvider, VEO_MODELS, type TokenStarsVeoConfig, type VeoMo
 export * from './text/types.js';
 export { SCENE_LOOKS, scenePrompt, type SceneLook } from './video/scene-look.js';
 export { parseCatalogCopy, type CatalogCopy, type CatalogCopyRequest, type CatalogCopyResult } from './text/catalog-copy.js';
-export { parseStoryboard, type StoryboardPlan, type StoryboardRequest, type StoryboardResult } from './text/storyboard.js';
+export { STORYBOARD_SYSTEM, parseStoryboard, type StoryboardPlan, type StoryboardRequest, type StoryboardResult } from './text/storyboard.js';
 export { TokenStarsTextProvider, type TokenStarsConfig } from './text/tokenstars.js';
 export { LocalTextProvider } from './text/local.js';
 export { AnthropicTextProvider, type AnthropicTextConfig } from './text/anthropic.js';

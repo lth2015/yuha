@@ -393,7 +393,7 @@ export class TokenStarsTextProvider implements TextProvider {
           { role: 'system', content: STORYBOARD_SYSTEM.join('\n') },
           { role: 'user', content: storyboardMessage(req) },
         ],
-        { responseFormat: true, maxTokens: 700, temperature: 0.8 },
+        { responseFormat: true, maxTokens: 900, temperature: 0.8 },
       );
     } catch (err) {
       return { status: 'failed', reason: (err as Error).message, requestId: null, usage: empty };

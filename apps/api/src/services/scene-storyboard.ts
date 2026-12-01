@@ -22,7 +22,7 @@ export type SceneMvLook = (typeof SCENE_MV_LOOKS)[number];
 /** What the page lets the owner write in one shot, and so what a drafted shot may be. */
 const SHOT_MAX = 300;
 
-/** The plans used without a text model: one subject per look, the second shot continuing the first. */
+/** The plans used without a text model: one subject per look, the second shot a different place, scale and light. */
 const TEMPLATE: Record<SceneMvLook, StoryboardPlan> = {
   neon_rain: {
     subject: 'a lone figure under a clear umbrella, seen from behind',
@@ -30,8 +30,8 @@ const TEMPLATE: Record<SceneMvLook, StoryboardPlan> = {
     palette: 'magenta, cyan and deep blue glow',
     mood: 'lonely, tender',
     shots: [
-      { action: 'The figure walks slowly away through puddles, neon reflections rippling', camera: 'slow tracking shot behind at umbrella height' },
-      { action: 'The figure stops at a crossing as a lit train glides past overhead', camera: 'slow crane up revealing the whole street' },
+      { scene: 'close on their feet and the umbrella edge in a narrow street', action: 'The figure walks slowly away through puddles, neon reflections rippling', camera: 'slow tracking shot behind at umbrella height' },
+      { scene: 'a wide crossing under an elevated railway, later in the night', action: 'The figure stops at the crossing as a lit train glides past overhead', camera: 'slow crane up revealing the whole street' },
     ],
   },
   seaside_sunset: {
@@ -40,8 +40,8 @@ const TEMPLATE: Record<SceneMvLook, StoryboardPlan> = {
     palette: 'amber, peach and soft gold light',
     mood: 'warm, nostalgic',
     shots: [
-      { action: 'Thin waves slide over their footprints as they walk', camera: 'slow tracking shot alongside at a distance' },
-      { action: 'They stop and look out to sea as the sun touches the horizon', camera: 'slow dolly back to the whole shore' },
+      { scene: 'close on footprints in wet sand in late afternoon', action: 'Thin waves slide over their footprints as they walk', camera: 'slow tracking shot alongside at a distance' },
+      { scene: 'the whole wide shore at sunset, the person small against the sea', action: 'They stop and look out to sea as the sun touches the horizon', camera: 'slow dolly back to the whole shore' },
     ],
   },
   soft_watercolor: {
@@ -50,8 +50,8 @@ const TEMPLATE: Record<SceneMvLook, StoryboardPlan> = {
     palette: 'soft pink, cream and pale green, morning light',
     mood: 'gentle, quietly happy',
     shots: [
-      { action: 'The cat trots along the cobbled street as petals drift down around it', camera: 'low tracking shot alongside the cat' },
-      { action: 'The cat curls up on a sunny windowsill as petals settle beside it', camera: 'slow push in toward the cat' },
+      { scene: 'a wide cobbled street under cherry trees in the morning', action: 'The cat trots along the cobbled street as petals drift down around it', camera: 'low tracking shot alongside the cat' },
+      { scene: 'close on a sunny windowsill in the afternoon', action: 'The cat curls up on the windowsill as petals settle beside it', camera: 'slow push in toward the cat' },
     ],
   },
 };
@@ -77,7 +77,9 @@ const len = (s: string) => [...s].length;
  */
 export function shotText(plan: StoryboardPlan, idx: number, description: string | null = null): string {
   const shot = plan.shots[idx] ?? plan.shots[plan.shots.length - 1]!;
-  const scene = description ? sentence(description) : `${cap(sentence(plan.subject))}, ${lowerLead(sentence(plan.setting))}`;
+  // The shot's own scene where the plan gives one: two takes of one setting read as the
+  // same picture twice (product owner, 2026-12-01, on the first watercolour MV).
+  const scene = description ? sentence(description) : `${cap(sentence(plan.subject))}, ${lowerLead(sentence(shot.scene ?? plan.setting))}`;
   const camera = `Camera: ${sentence(shot.camera)}`;
   let action = cap(sentence(shot.action));
   const build = (tail: string[]) => [scene, action, camera, ...tail].filter(Boolean).join('. ') + '.';

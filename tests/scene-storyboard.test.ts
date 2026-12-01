@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { claimOutboxBatch, execute, queryOne, withTx } from '@yuha/db';
-import { parseStoryboard, scenePrompt, type StoryboardRequest, type StoryboardResult, type TextProvider } from '@yuha/providers';
+import { STORYBOARD_SYSTEM, parseStoryboard, scenePrompt, type StoryboardRequest, type StoryboardResult, type TextProvider } from '@yuha/providers';
 import { runJobStep } from '@yuha/worker/pipeline';
 import { createHarness, resetData, teardown, type Harness, type TestUser } from './helpers/harness.js';
 import { excerptLines, shotText, writeStoryboard } from '../apps/api/src/services/scene-storyboard.js';
@@ -18,8 +18,8 @@ const PLAN = {
   palette: 'slate blue, amber, wet grey',
   mood: 'small, brave',
   shots: [
-    { action: 'the boat bobs along the running water', camera: 'low tracking shot alongside' },
-    { action: 'the boat drifts out into a wide puddle reflecting a streetlamp', camera: 'slow crane up' },
+    { scene: 'a rain gutter beside a quiet lane, close on the water', action: 'the boat bobs along the running water', camera: 'low tracking shot alongside' },
+    { scene: 'a wide puddle under a streetlamp at dusk, seen from above', action: 'the boat drifts out into the reflected light', camera: 'slow crane up' },
   ],
 };
 const usage = { costMinor: 0, costIsEstimate: true };
@@ -61,13 +61,27 @@ describe('the storyboard plan a model writes', () => {
     expect(parseStoryboard(reply({ ...PLAN, subject: ' ' }), 2)).toBeNull();
     expect(parseStoryboard(reply({ ...PLAN, shots: [{ action: 'x' }, { action: 'y' }] }), 2)).toBeNull();
     expect(parseStoryboard('not json', 1)).toBeNull();
+    // A plan written before shots had their own scene still reads, on the shared setting.
+    const old = { ...PLAN, shots: PLAN.shots.map(({ action, camera }) => ({ action, camera })) };
+    expect(parseStoryboard(reply(old), 2)!.shots[0]).toEqual({ action: PLAN.shots[0]!.action, camera: PLAN.shots[0]!.camera });
+    expect(shotText(parseStoryboard(reply(old), 2)!, 1)).toContain('A paper boat, a rain gutter beside a quiet lane.');
+  });
+});
+
+describe('what the planner is asked for', () => {
+  it('asks for a scene per shot that changes place, scale or light, keeping one subject', () => {
+    const system = STORYBOARD_SYSTEM.join('\n');
+    expect(system).toContain('"scene"');
+    expect(system).toMatch(/at least two of/i);
+    expect(system).toMatch(/wide/i);
+    expect(system).toMatch(/close/i);
   });
 });
 
 describe('a shot', () => {
-  it('reads as the shared subject and setting, what moves, the camera, then light and mood, within 300 characters', () => {
+  it('reads as the shared subject in its own scene, what moves, the camera, then light and mood, within 300 characters', () => {
     const t = shotText(PLAN, 1);
-    expect(t).toBe('A paper boat, a rain gutter beside a quiet lane. The boat drifts out into a wide puddle reflecting a streetlamp. Camera: slow crane up. Slate blue, amber, wet grey; small, brave.');
+    expect(t).toBe('A paper boat, a wide puddle under a streetlamp at dusk, seen from above. The boat drifts out into the reflected light. Camera: slow crane up. Slate blue, amber, wet grey; small, brave.');
     const long = { ...PLAN, subject: 'a paper boat '.repeat(12), shots: [{ action: 'it bobs '.repeat(20), camera: 'slow push in' }] };
     expect([...shotText(long, 0)].length).toBeLessThanOrEqual(300);
   });
@@ -87,8 +101,11 @@ describe('a shot', () => {
   });
 
   it('lower-cases a model’s sentence-case setting after the comma, but not an acronym', () => {
-    expect(shotText({ ...PLAN, setting: 'A quiet room' }, 0)).toMatch(/^A paper boat, a quiet room\. /);
-    expect(shotText({ ...PLAN, setting: 'NYC rooftops at dusk' }, 0)).toMatch(/^A paper boat, NYC rooftops at dusk\. /);
+    const own = (scene: string) => ({ ...PLAN, shots: [{ ...PLAN.shots[0]!, scene }] });
+    expect(shotText(own('A quiet room'), 0)).toMatch(/^A paper boat, a quiet room\. /);
+    expect(shotText(own('NYC rooftops at dusk'), 0)).toMatch(/^A paper boat, NYC rooftops at dusk\. /);
+    // And the shared setting, for a plan whose shots carry none.
+    expect(shotText({ ...PLAN, setting: 'A quiet room', shots: [{ action: 'x', camera: 'y' }] }, 0)).toMatch(/^A paper boat, a quiet room\. /);
   });
 
   it('leads with the owner’s own description when there is no planner', () => {
@@ -123,7 +140,10 @@ describe('writing a storyboard', () => {
     expect(asked[0]).toMatchObject({ title: '纸船', excerpt: ['纸船慢慢走', '我就在你身边'], shots: 2, shotSeconds: 8 });
     expect(asked[0]!.look).toMatch(/watercolour/);
     expect(board.shots).toHaveLength(2);
-    for (const s of board.shots) expect(s).toContain('A paper boat, a rain gutter beside a quiet lane');
+    // One subject, two places: the first production MV held one window and one cup for
+    // both shots and read as the same picture twice (product owner, 2026-12-01).
+    expect(board.shots[0]).toContain('A paper boat, a rain gutter beside a quiet lane, close on the water');
+    expect(board.shots[1]).toContain('A paper boat, a wide puddle under a streetlamp at dusk, seen from above');
     expect(board.shots[0]).toContain('Camera: low tracking shot alongside');
     expect(board.shots[1]).toContain('Camera: slow crane up');
   });
@@ -147,9 +167,12 @@ describe('writing a storyboard', () => {
       expect(board.source).toBe('template');
       expect(board.shots).toHaveLength(2);
       for (const s of board.shots) {
-        expect(s).toContain('A small orange cat, a sunny little town street');
+        expect(s).toContain('A small orange cat');
         expect(s).toMatch(/Camera: /);
       }
+      // The look's own plan moves on too: a street, then a windowsill.
+      expect(board.shots[0]).toContain('cobbled street');
+      expect(board.shots[1]).toContain('windowsill');
     }
   });
 });
