@@ -423,8 +423,17 @@ jobs:
       - run: pnpm --filter @yuha/contracts build
       - name: Build and sync the anonymous iOS preview
         run: pnpm ios:sync --environment production
+      - name: Start from an empty Swift package cache
+        # Twice on 2026-12-01 (master after #246 and #247) the hosted runner
+        # already held ~/Library/Caches/org.swift.swiftpm/artifacts/…Capacitor…
+        # from an earlier job, and xcodebuild refused to fetch over it:
+        # "failed downloading … already exists in file system". Nothing in
+        # this repository caches it; the machine does. Clear it, and keep this
+        # job's package checkouts in its own temp directory.
+        run: rm -rf ~/Library/Caches/org.swift.swiftpm "$RUNNER_TEMP/spm"
       - name: Compile iPhone app without signing or App Store credentials
         run: >-
           xcodebuild -project apps/web/ios/App/App.xcodeproj -scheme App
           -configuration Debug -destination 'generic/platform=iOS Simulator'
+          -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
           -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
