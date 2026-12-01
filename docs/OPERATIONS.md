@@ -222,6 +222,34 @@ portal or by an operator in the Stripe dashboard. Each is sent once
 (`customer_notices`, migration 0024), however Stripe redelivers the event.
 `services/billing-notices.ts`.
 
+## 5a. Opening official BGM sales
+
+Three people, in this order. The API refuses to start with
+`OFFICIAL_BGM_MARKETPLACE_SALES` on and no Price id, so step 2 comes before
+step 3, never after.
+
+1. **A Stripe administrator (live mode)** creates the Product and its Price:
+   - Product name `Official BGM licence — one track`
+   - Price **980 JPY, one-time** (not recurring), tax behaviour *inclusive* or
+     left unspecified — never *exclusive*, which adds tax on top of the ¥980
+     the page shows; active.
+   - Copies the Price id (`price_…`). It is not a secret.
+2. **SRE** adds one key to the `qa-music-api-config` ConfigMap in namespace
+   `qa-music` (it is not in git):
+   `STRIPE_PRICE_ID_OFFICIAL_BGM_LICENSE=<price id>`. No restart is needed:
+   step 3's deploy rolls the API, which reads the ConfigMap at start.
+3. **A pull request** sets `OFFICIAL_BGM_MARKETPLACE_SALES` (`staff`, or `all` — production has been `all` since 2026-12-01) in
+   `deploy/k8s/qa/resources.yaml`. Deploy QA then writes the id into
+   `product_catalog` ("Write the price catalogue": it asks Stripe and fails,
+   writing nothing, if the id is wrong) and `check-prices` compares amount,
+   currency, interval, tax and active state. Both steps green means Checkout
+   will charge that Price.
+
+Then test with a real card: buy, download from the library, re-download from
+我的作品 → BGM licences, and refund in full from Stripe (the licence and its
+download must close; the order stays). Whatever the switch says, a track shows
+a price only once its sale right is recorded on /admin/marketplace.
+
 ## 6. Compensation
 
 For a user who lost credits to something that was our fault:

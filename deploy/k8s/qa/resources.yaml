@@ -140,6 +140,15 @@ spec:
             # 2026-11-27 (product owner); "staff" or "off" to step back.
             - name: OFFICIAL_BGM_MARKETPLACE
               value: "all"
+            # Buying an official BGM licence (¥980, docs/OFFICIAL_BGM_LICENCE_TERMS_DRAFT_2026-11-30.md):
+            # "all" since 2026-12-01 (product owner: "可以开放购买了", once SRE
+            # had put the Price in place). A track still shows a price only
+            # after its sale right is recorded on /admin/marketplace, track by
+            # track. Needs STRIPE_PRICE_ID_OFFICIAL_BGM_LICENSE in the
+            # qa-music-api-config ConfigMap: config validation refuses to start
+            # the API with sales on and no Price. "staff" or "off" to step back.
+            - name: OFFICIAL_BGM_MARKETPLACE_SALES
+              value: "all"
             # Older songs with no heard timeline are re-aligned when their owner
             # opens them (L4b, docs/AUTOMATIC_LYRIC_SYNC_TICKETS.md), from YUHA's
             # own master, at most LYRIC_BACKFILL_DAILY (30) a JST day. "staff"
