@@ -276,6 +276,15 @@ A per pair, with a sign test. Pure arithmetic is in `quality_metrics.py`
 (tested in CI); reference bands are working values for streaming pop, printed
 beside each number.
 
+One command from the Mac does all of it — copy, validate, measure, fetch,
+open — and says which measures failed validation:
+
+```bash
+git pull && deploy/dgx/run-quality-report.sh
+```
+
+The same steps by hand:
+
 ```bash
 # from the Mac, after bench_production.py has rendered
 scp deploy/dgx/music/server/{bench_quality.py,quality_metrics.py,bench_production.py} dgxa:yuha-spark/server/
