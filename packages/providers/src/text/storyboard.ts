@@ -30,13 +30,18 @@ export interface StoryboardRequest {
   shotSeconds: number;
 }
 
-/** One idea for the whole MV; each shot is the same subject and place, moving on. */
+/**
+ * One idea for the whole MV: one subject and palette, and a scene per shot.
+ * `setting` is where the story is; a shot's `scene` is what that take frames
+ * (absent in plans written before shots had their own, which then share
+ * `setting`).
+ */
 export interface StoryboardPlan {
   subject: string;
   setting: string;
   palette: string;
   mood: string;
-  shots: Array<{ action: string; camera: string }>;
+  shots: Array<{ scene?: string; action: string; camera: string }>;
 }
 
 export type StoryboardResult =
@@ -50,13 +55,17 @@ export const STORYBOARD_SYSTEM: string[] = [
   '',
   'Reply with JSON only, exactly this shape:',
   '{"subject": "...", "setting": "...", "palette": "...", "mood": "...",',
-  ' "shots": [{"action": "...", "camera": "..."}]}',
+  ' "shots": [{"scene": "...", "action": "...", "camera": "..."}]}',
   'with exactly `shots` entries in "shots".',
   '',
   'How to direct it:',
-  '- One visual idea for the whole video: one subject and one setting shared by every shot.',
-  '  A later shot continues the earlier one (time moves on, the subject moves, the camera reveals',
-  '  more of the same place). Never cut to an unrelated scene.',
+  '- One visual idea for the whole video: the same subject and palette in every shot, so it reads',
+  '  as one story. `setting` is the world the story is in.',
+  '- Each shot is a different moment of that story, not the same picture twice. Its `scene` says',
+  '  what that take frames, and two shots must differ in at least two of: place (inside / outside,',
+  '  near / far along a journey), scale (a wide establishing view / a close detail of the subject',
+  '  or of something it holds), and time or light (afternoon / dusk / night, rain / clearing).',
+  '  If one shot is wide, make the other close. Never cut to an unrelated subject.',
   '- Take the imagery from `excerpt` first: the concrete things those lines mention or imply.',
   '  Then `title`, `theme` and `lyrics`. When `description` is present it decides the subject',
   '  and setting, and the lyrics only colour it.',
@@ -102,7 +111,8 @@ export function parseStoryboard(reply: string, shots: number): StoryboardPlan | 
     const action = clean(s?.action);
     const camera = clean(s?.camera);
     if (!action || !camera) return null;
-    list.push({ action, camera });
+    const scene = clean(s?.scene);
+    list.push(scene ? { scene, action, camera } : { action, camera });
   }
   return { subject, setting, palette, mood, shots: list };
 }

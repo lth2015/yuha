@@ -30,7 +30,10 @@ It changes only with the product owner's decision and, where marked, a lawyer's:
 
 - the 特定商取引法 final-confirmation rows at checkout (`checkout.*.terms`,
   `checkout.licence.refund`, `checkout.refund`, validity and renewal rows);
-- licence scope (`bgm.use`, `rights.*`);
+- licence scope at the point of sale (`checkout.*.terms`, `rights.*`). Not repeated
+  beside every generate button: the AI BGM page's licence paragraph and its "1 credit,
+  free if it fails" line went on 2026-12-01 (product owner: the terms say the first,
+  and the second is said wherever a credit is spent);
 - consent and account deletion (`consent.*`, `acct.deleteBody`) — consent
   wording is versioned (`CONSENT_VERSION`);
 - the photo rights confirmation (`photo.rights`);
