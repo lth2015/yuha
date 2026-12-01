@@ -535,8 +535,11 @@ async function keepDeviceVideos(page) {
       if (actions.some((r) => r.width < 44 || r.height < 44)) {
         // Say what was measured: this failed in CI only, twice, and a bare
         // "44px" left nothing to reproduce it from.
-        const seen = buttons.map((el, i) => `"${(el.textContent || el.getAttribute('aria-label') || '').trim()}" ${Math.round(actions[i].width)}×${Math.round(actions[i].height)}`);
-        problems.push(`Video actions must provide 44px touch targets (${seen.join(', ')}; card ${Math.round(item.getBoundingClientRect().width)}px, fonts ${document.fonts.status}).`);
+        const seen = buttons.map((el, i) => `"${(el.textContent || el.getAttribute('aria-label') || '').trim()}" ${actions[i].width.toFixed(2)}×${actions[i].height.toFixed(2)}`);
+        // Two decimals and the pixel ratio: rounded, the third failure (master after
+        // #244, 2026-12-01) read "103×44, 44×44" — a size between 43.5 and 44, which
+        // passed on the next run and could not be traced from the message.
+        problems.push(`Video actions must provide 44px touch targets (${seen.join(', ')}; dpr ${window.devicePixelRatio}; card ${item.getBoundingClientRect().width.toFixed(2)}px, fonts ${document.fonts.status}).`);
       }
     }
     const songs = document.querySelector('section.library-songs[aria-labelledby]');
