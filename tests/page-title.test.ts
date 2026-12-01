@@ -25,6 +25,7 @@ const ROUTES: Array<[string, string | null]> = [
   ['/create', 'nav.create'],
   ['/library', 'account.mySongs'],
   ['/pricing', 'title.pricing'],
+  ['/bgm', 'nav.bgm'],
   ['/song/abc', 'title.song'],
   ['/gift/token', 'title.gift'],
   ['/gift/token/', 'title.gift'],
@@ -50,6 +51,18 @@ const ROUTES: Array<[string, string | null]> = [
 describe('page titles', () => {
   it.each(ROUTES)('%s is titled by %s', (path, key) => {
     expect(pageTitleKey(path)).toBe(key);
+  });
+
+  it('names every route the app serves: none is titled "page not found"', () => {
+    // From the router itself, not a hand-kept list: /bgm shipped titled
+    // 「找不到页面」 in every tab because a list like the one above did not have
+    // it (product owner, 2026-12-01).
+    const app = readFileSync(new URL('../apps/web/src/App.tsx', import.meta.url), 'utf8');
+    const paths = [...app.matchAll(/path="([^"]+)"/g)].map((m) => m[1]!).filter((p) => p !== '*');
+    // Read too little and this would pass vacuously.
+    expect(paths.length).toBeGreaterThan(30);
+    const untitled = paths.map((p) => p.replace(/:[^/]+/g, 'x')).filter((p) => pageTitleKey(p) === 'title.notFound');
+    expect(untitled).toEqual([]);
   });
 
   it('never matches a longer route by prefix', () => {

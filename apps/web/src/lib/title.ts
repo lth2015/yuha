@@ -41,6 +41,7 @@ export function pageTitleKey(path: string): string | null {
     [/^\/library(\/|$)/, 'account.mySongs'],
     [/^\/pricing(\/|$)/, 'title.pricing'],
     [/^\/marketplace$/, 'nav.marketplace'],
+    [/^\/bgm$/, 'nav.bgm'],
     [/^\/song\//, 'title.song'],
     [/^\/gift\/[^/]+\/?$/, 'title.gift'],
     [/^\/tracks\/[^/]+\/export/, 'title.export'],
