@@ -1624,6 +1624,8 @@ textarea.is-full { border-color: var(--danger); }
 .now-playing__words { min-height: 0; display: flex; flex-direction: column; max-height: 100%; }
 .now-playing__title { margin: 0; font-size: clamp(28px, 2.8vw, 42px); line-height: 1.2; letter-spacing: -0.025em; }
 .now-playing__artist { margin: 8px 0 var(--s6); color: var(--muted); font-size: var(--t-lead); letter-spacing: 0.02em; }
+/* Said only when the lines are not lit, so static lyrics are explained rather than looking broken. */
+.now-playing__sync { margin: calc(-1 * var(--s4)) 0 var(--s6); }
 .now-playing__no-lyrics { margin: var(--s8) 0 0; font-size: clamp(20px, 2vw, 28px); color: var(--muted); }
 
 /* lyrics, karaoke-sized */
@@ -1752,7 +1754,7 @@ textarea.is-full { border-color: var(--danger); }
   .now-playing__deck { order: -1; justify-content: center; height: auto; }
   .deck__platter { width: min(56vw, 32vh); }
   .tonearm { width: 24%; }
-  .now-playing__title, .now-playing__artist, .now-playing__no-lyrics { text-align: center; }
+  .now-playing__title, .now-playing__artist, .now-playing__sync, .now-playing__no-lyrics { text-align: center; }
   .now-playing__lyrics .lyrics-sync { max-height: 38vh; padding: 10vh 0; text-align: center; }
   .now-playing__lyrics .lyrics-sync__line { font-size: var(--t-title); text-align: center; transform-origin: center; }
   .now-playing__dock { grid-template-columns: 1fr; gap: var(--s2); }

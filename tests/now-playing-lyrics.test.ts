@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resolveNowPlayingLyrics } from '../apps/web/src/lib/now-playing-lyrics.js';
+import { nowPlayingSyncNote, resolveNowPlayingLyrics } from '../apps/web/src/lib/now-playing-lyrics.js';
+import { loadAllLangs, textIn } from '../apps/web/src/lib/i18n.js';
 
 describe('resolveNowPlayingLyrics', () => {
   it('keeps a vocal track in a loading state until its lyrics arrive', () => {
@@ -19,5 +20,17 @@ describe('resolveNowPlayingLyrics', () => {
   });
   it('shows no words for a song whose lyrics are only section tags', () => {
     expect(resolveNowPlayingLyrics('[intro]\n[outro]', undefined, 'with_vocals')).toBeNull();
+  });
+});
+
+describe('nowPlayingSyncNote', () => {
+  it('explains every state in which the lines stay unlit, in all three languages, and says nothing otherwise', async () => {
+    // "歌词没自动点亮也没自动滚动" (product owner, 2026-12-01): the timeline was not verified, and the overlay said nothing.
+    await loadAllLangs();
+    for (const state of ['syncing', 'partial', 'deferred', 'unavailable'] as const) {
+      expect(nowPlayingSyncNote(state)).toBe(state);
+      for (const lang of ['zh', 'ja', 'en'] as const) expect(textIn(lang, `lyrics.sync.${state}`)).not.toBe(`lyrics.sync.${state}`);
+    }
+    for (const state of ['synced', 'idle', null, undefined]) expect(nowPlayingSyncNote(state)).toBeNull();
   });
 });
