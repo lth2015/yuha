@@ -17,7 +17,7 @@ import { createInFlightGuard, PENDING_AFTER_MS } from '../lib/in-flight';
 import { NowPlaying } from './NowPlaying';
 import { PlayerBar } from './PlayerBar';
 import { PageTitleContext, pageTitleKey } from '../lib/title';
-import { resolveNowPlayingLyrics } from '../lib/now-playing-lyrics';
+import { nowPlayingSyncNote, resolveNowPlayingLyrics } from '../lib/now-playing-lyrics';
 import { reportVisit } from '../lib/visits';
 import { applyHead, headFor } from '../lib/seo';
 import { SiteSnow, useHolidayMoments } from './HolidayMoments';
@@ -549,6 +549,7 @@ export function Layout({ children }: { children: ReactNode }) {
           lyrics={resolveNowPlayingLyrics(currentDetail?.lyrics, player.current?.lyrics, player.current?.vocalMode)}
           timings={currentDetail?.lyricTimings ?? player.current?.lyricTimings ?? null}
           still={currentDetail?.lyricSync === 'syncing' && !currentDetail?.lyricTimings}
+          syncNote={nowPlayingSyncNote(currentDetail?.lyricSync)}
           onDownload={
             currentDetail && (me?.userId === currentDetail.artistId || currentDetail.licensedByMe) ? download : undefined
           }

@@ -17,3 +17,13 @@ export function resolveNowPlayingLyrics(
   if (known !== undefined) return sungLyrics({ vocalMode: vocalMode ?? 'with_vocals', lyrics: known });
   return vocalMode === 'with_vocals' ? undefined : null;
 }
+
+/**
+ * Why the full-screen player's lines are not lit, or null when they are (or
+ * there is nothing to say). The same four states the song page explains; the
+ * overlay covers that page, and static lyrics with no word read as broken
+ * (product owner, 2026-12-01).
+ */
+export function nowPlayingSyncNote(state: string | null | undefined): 'syncing' | 'partial' | 'deferred' | 'unavailable' | null {
+  return state === 'syncing' || state === 'partial' || state === 'deferred' || state === 'unavailable' ? state : null;
+}

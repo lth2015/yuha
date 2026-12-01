@@ -18,6 +18,7 @@ export function NowPlaying({
   lyrics,
   timings,
   still = false,
+  syncNote = null,
   onClose,
   onDownload,
   downloading = false,
@@ -32,6 +33,12 @@ export function NowPlaying({
   timings?: LyricTimings | null;
   /** The platform is still syncing and nothing heard it yet: the words, unlit (SyncedLyrics `still`). */
   still?: boolean;
+  /**
+   * Why the lines are not lit, when they are not: the song page says it, and
+   * this overlay covers the song page (product owner, 2026-12-01: "歌词没自动
+   * 点亮也没自动滚动" — the timeline was not verified yet, and nothing said so).
+   */
+  syncNote?: 'syncing' | 'partial' | 'deferred' | 'unavailable' | null;
   onClose: () => void;
   onDownload?: () => void;
   /** Pending state for the download, so the press has a visible answer. */
@@ -129,6 +136,7 @@ export function NowPlaying({
         <section className="now-playing__words">
           <h1 className="now-playing__title">{title}</h1>
           <p className="now-playing__artist">{artist}</p>
+          {syncNote && <p className="now-playing__sync small muted" role="status">{t(`lyrics.sync.${syncNote}`)}</p>}
           {lyrics === undefined ? (
             <p className="now-playing__no-lyrics">{t('common.loading')}</p>
           ) : lyrics ? (
