@@ -130,8 +130,6 @@ export default function Marketplace() {
           <p className="market-hero__kicker">{t('market.kicker')}</p>
           <h1>{t('market.catalog')}</h1>
           <p>{t('market.lede')}</p>
-          {runtime?.features?.officialBgmMarketplace &&
-            <p className="market-hero__note">{t(selling && price ? 'market.onSaleNote' : 'market.listeningOnly')}</p>}
         </div>
         <PaperRecord className="market-hero__art" />
       </header>

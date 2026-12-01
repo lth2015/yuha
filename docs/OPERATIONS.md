@@ -238,17 +238,17 @@ step 3, never after.
    `qa-music` (it is not in git):
    `STRIPE_PRICE_ID_OFFICIAL_BGM_LICENSE=<price id>`. No restart is needed:
    step 3's deploy rolls the API, which reads the ConfigMap at start.
-3. **A pull request** sets `OFFICIAL_BGM_MARKETPLACE_SALES` to `staff` in
+3. **A pull request** sets `OFFICIAL_BGM_MARKETPLACE_SALES` (`staff`, or `all` — production has been `all` since 2026-12-01) in
    `deploy/k8s/qa/resources.yaml`. Deploy QA then writes the id into
    `product_catalog` ("Write the price catalogue": it asks Stripe and fails,
    writing nothing, if the id is wrong) and `check-prices` compares amount,
    currency, interval, tax and active state. Both steps green means Checkout
    will charge that Price.
 
-Then staff test, with a real card: buy, download from the library, re-download
-from 我的作品 → BGM licences, and refund in full from Stripe (the licence and
-its download must close; the order stays). `all` comes only after counsel has
-reviewed the terms and each track's sale right is recorded.
+Then test with a real card: buy, download from the library, re-download from
+我的作品 → BGM licences, and refund in full from Stripe (the licence and its
+download must close; the order stays). Whatever the switch says, a track shows
+a price only once its sale right is recorded on /admin/marketplace.
 
 ## 6. Compensation
 
