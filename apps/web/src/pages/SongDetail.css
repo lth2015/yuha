@@ -10,13 +10,22 @@
 .song-page .song-spread__player { margin-top: var(--s8); }
 .song-page .song-spread__actions-main { gap: var(--s2); }
 .song-page .song-spread__actions .text-action { font-size: var(--t-body); }
-.song-settings { margin: var(--s6) 0 var(--s3); border-top: 1px solid var(--line); }
-.song-settings > summary { display: flex; align-items: center; gap: var(--s2); min-height: 44px; cursor: pointer; color: var(--muted); font-size: var(--t-body); }
-.song-settings > summary::before { content: '+'; font-size: var(--t-title); }
-.song-settings[open] > summary::before { content: '−'; }
-.song-settings .song-spread__manage { margin-top: 0; padding-top: var(--s2); border: 0; }
+.song-more { margin: var(--s6) 0 var(--s3); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-solid); box-shadow: var(--shadow-card); overflow: hidden; }
+.song-more__row { display: flex; align-items: center; gap: var(--s3); min-height: 64px; padding: var(--s3) var(--s4); color: var(--ink); text-decoration: none; cursor: pointer; list-style: none; }
+.song-more__row::-webkit-details-marker { display: none; }
+.song-more__row:hover { background: var(--dusk-wash); }
+.song-more__row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.song-more > * + * { border-top: 1px solid var(--line); }
+.song-more__icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--dusk-ink) 12%, var(--surface-solid)); color: var(--dusk-ink); }
+.song-more__icon--gift { background: color-mix(in srgb, var(--petal) 16%, var(--surface-solid)); color: var(--petal); }
+.song-more__text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.song-more__text strong { font-size: var(--t-body); font-weight: 600; }
+.song-more__text span { font-size: var(--t-caption); color: var(--muted); overflow-wrap: anywhere; }
+.song-more__chev { color: var(--muted); transition: transform var(--t-ui) var(--ease-ui); }
+/* The jump goes down the page; the fold opens. */
+.song-settings[open] .song-more__chev { transform: rotate(180deg); }
+.song-settings .song-spread__manage { margin-top: 0; padding: 0 var(--s4) var(--s3) calc(var(--s4) + 40px + var(--s3)); border: 0; }
 .song-settings:not([open]) > .song-spread__manage { display: none; }
-.song-tools-jump { gap: var(--s2); color: var(--link); }
 .song-tools { display: grid; gap: var(--s4); border-top: 1px solid var(--line-strong); padding-top: var(--s8); scroll-margin-top: 120px; }
 .song-tools__head h2 { margin: 0 0 var(--s2); font-size: var(--t-title); }
 .song-tools__head p { margin: 0; color: var(--muted); font-size: var(--t-body); }
