@@ -55,6 +55,7 @@ class FakeService:
     def __init__(self, fail_titles=()):
         self.jobs, self.submits, self.busy_once = {}, [], True
         self.fail_prompts = fail_titles
+        self.fail_once, self.fail_all = [], False
         svc = self
 
         class H(BaseHTTPRequestHandler):
@@ -76,7 +77,10 @@ class FakeService:
                     return self._json(429, {"error": "queue_full"})
                 svc.submits.append(self.headers["Idempotency-Key"])
                 jid = f"j{len(svc.jobs)}"
-                bad = any(p in body["prompt"] for p in svc.fail_prompts)
+                once = next((p for p in svc.fail_once if p in body["prompt"]), None)
+                if once:
+                    svc.fail_once.remove(once)
+                bad = svc.fail_all or bool(once) or any(p in body["prompt"] for p in svc.fail_prompts)
                 svc.jobs[jid] = {"id": jid, "status": "failed" if bad else "succeeded", "error": "boom" if bad else None,
                                  "audio_url": None if bad else f"http://public.example/v1/audio/{jid}.mp3?exp=9&sig=s"}
                 self._json(200, {"id": jid, "status": "queued"})
@@ -128,6 +132,32 @@ class Run(unittest.TestCase):
     assert json.loads((folder / "generation" / "batch-02-01.json").read_text(encoding="utf-8"))["request"]["instrumental"] is True
     svc.server.shutdown()
 
+
+  def test_a_track_that_fails_once_is_asked_for_again_with_a_new_key(self):
+    # A rerun used to send the same key, and the service answered with the job that had failed.
+    folder = self.tmp / "batch-03"
+    svc = FakeService()
+    svc.busy_once = False
+    svc.fail_once = ["a misty lake at dawn"]
+    assert mob.main([str(folder), "--base", svc.base]) == 0
+    assert len(list((folder / "masters").glob("*.mp3"))) == 30
+    assert len(svc.submits) == 31 and len(set(svc.submits)) == 31
+    # A second run asks with keys of its own, never one already used.
+    first = set(svc.submits)
+    (folder / "masters" / "batch-03-02.mp3").unlink()
+    assert mob.main([str(folder), "--base", svc.base]) == 0
+    assert not set(svc.submits[31:]) & first
+    svc.server.shutdown()
+
+  def test_a_run_stops_when_the_engine_fails_track_after_track(self):
+    folder = self.tmp / "batch-04"
+    svc = FakeService()
+    svc.busy_once = False
+    svc.fail_all = True
+    assert mob.main([str(folder), "--base", svc.base]) == 1
+    # Five tracks, two attempts each — not thirty tracks of fast failures.
+    assert len(svc.submits) == mob.STOP_AFTER * mob.ATTEMPTS
+    svc.server.shutdown()
 
   def test_the_service_address_follows_the_port_deploy_chose(self):
     env = self.tmp / ".env"
