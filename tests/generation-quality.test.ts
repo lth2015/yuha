@@ -145,3 +145,31 @@ describe('by build', () => {
     expect(q.current).toBeDefined();
   });
 });
+
+describe('AI BGM by style', () => {
+  const asBgm = (jobId: string, genre: string) =>
+    execute(`UPDATE generation_jobs SET input = JSON_SET(input, '$.bgm', JSON_OBJECT('genre', ?)) WHERE id = ?`, [genre, jobId]);
+
+  it('counts delivered and failed per style, and leaves songs and cancellations out', async () => {
+    const u = await h.createUser({ credits: 20 });
+    // One style that works, one that fails every time: the console has to tell them apart.
+    await asBgm((await song(u)).jobId, 'jazz');
+    await asBgm((await song(u)).jobId, 'jazz');
+    for (const reason of ['upstream_failed', 'upstream_failed']) {
+      const id = await start(u, false);
+      await asBgm(id, 'ambient');
+      await failJob(h.ctx, { job: (await getJob(id))!, to: 'FAILED', errorCode: reason });
+    }
+    await asBgm((await song(u)).jobId, 'ambient');
+    await song(u); // a song, not a BGM
+    const cancelled = await start(u, false);
+    await asBgm(cancelled, 'lofi');
+    await h.app.inject({ method: 'POST', url: `/v1/jobs/${cancelled}/cancel`, headers: u.authHeader });
+
+    const r = await qualityReport({ hours: 168 });
+    expect(r.bgmByGenre).toEqual([
+      { genre: 'ambient', delivered: 1, failed: 2 },
+      { genre: 'jazz', delivered: 2, failed: 0 },
+    ]);
+  });
+});
