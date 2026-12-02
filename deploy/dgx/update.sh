@@ -117,6 +117,20 @@ else
   say "music service: unchanged since the last deploy, left alone"
 fi
 
+# The engine watchdog (music/server/engine_watchdog.py): a host cron job, every
+# five minutes, that restarts yuha-acestep15 when the service reports a CUDA
+# fault — on 2026-12-02 the engine failed every song for a morning and a
+# restart was all it needed. Installed on every run, so it cannot be forgotten;
+# the crontab line is replaced, never duplicated.
+say "engine watchdog: installing (cron, every 5 minutes)"
+ssh "$DGX" "mkdir -p $MR/server"
+scp -q music/server/engine_watchdog.py "$DGX:yuha-spark/server/engine_watchdog.py"
+ssh "$DGX" 'command -v python3 >/dev/null && docker ps >/dev/null' \
+  || die "the watchdog needs python3 and docker usable without sudo on $DGX"
+ssh "$DGX" '(crontab -l 2>/dev/null | grep -v engine_watchdog.py; echo "*/5 * * * * python3 $HOME/yuha-spark/server/engine_watchdog.py >> $HOME/yuha-spark/watchdog.log 2>&1") | crontab -'
+ssh "$DGX" 'crontab -l | grep -q engine_watchdog.py' || die "the watchdog's crontab line did not stick"
+echo "   watchdog ok (log: $MR/watchdog.log)"
+
 say "music service: waiting for the model"
 MUSIC_PORT=$(ssh "$DGX" "sed -n 's/^HOST_PORT=//p' $MR/.env 2>/dev/null" || true)
 MUSIC_PORT="${MUSIC_PORT:-8000}"

@@ -437,6 +437,31 @@ def lyrics_for(req: dict) -> str:
     return req.get("lyrics") or VOCALISE
 
 
+# A CUDA fault breaks the engine process, not one request: after the first,
+# every later request fails the same way until the container restarts
+# (2026-12-02, CUBLAS_STATUS_INTERNAL_ERROR then "CUDA error: unknown error").
+# engine_watchdog.py on the host restarts it on this signal.
+CUDA_FAULT = re.compile(r"CUDA error|CUBLAS_STATUS|cudaError|AcceleratorError|CUDA out of memory|device-side assert", re.I)
+_engine = {"fault_at": None, "fault": None, "ok_at": None}
+
+
+def note_engine(ok: bool, message: str = "", *, now: Optional[float] = None) -> None:
+    """Record an engine task's outcome. Only a CUDA-level failure counts as a fault."""
+    now = time.time() if now is None else now
+    if ok:
+        _engine["ok_at"] = now
+    elif CUDA_FAULT.search(message or ""):
+        _engine["fault_at"], _engine["fault"] = now, message[-400:]
+
+
+def engine_health() -> dict:
+    """A fault stands until a task succeeds after it."""
+    at, ok = _engine["fault_at"], _engine["ok_at"]
+    fault = at is not None and (ok is None or ok < at)
+    return {"fault": fault, "fault_at": at if fault else None, "fault_reason": _engine["fault"] if fault else None,
+            "last_ok_at": ok}
+
+
 def engine_failure(item: dict) -> str:
     """Why an ACE-Step 1.5 task failed, as far as the engine said.
 
@@ -503,9 +528,12 @@ def render_v15(req: dict, out_dir: Path, *, seed: Optional[int] = None, tag_styl
         item = items[0] if isinstance(items, list) and items else {}
         status = item.get("status")
         if status == 1:
+            note_engine(True)
             break
         if status == 2:
-            raise RuntimeError(engine_failure(item))
+            message = engine_failure(item)
+            note_engine(False, message)
+            raise RuntimeError(message)
         if time.time() - t0 > timeout_s:
             raise RuntimeError("acestep15 task timed out")
     result = item.get("result")
@@ -806,7 +834,7 @@ def healthz():
             "model_error": _model_state["error"], "load_seconds": _model_state["load_seconds"],
             "queue_depth": _q.qsize(), "engine": ENGINE, "aligner_loaded": _align_state["loaded"],
             "aligner_error": _align_state["error"], "separation": _separation_status(),
-            "align_method": ALIGN_METHOD, "qwen": _qwen_status()}
+            "align_method": ALIGN_METHOD, "qwen": _qwen_status(), "engine_health": engine_health()}
 
 
 def _qwen_status():
