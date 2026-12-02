@@ -4,7 +4,7 @@ import { Layout } from './components/Layout';
 import { Loading } from './components/common';
 import { ConsentGate } from './components/ConsentGate';
 import { PlayerProvider } from './lib/player';
-import { I18nProvider } from './lib/i18n';
+import { I18nProvider, useI18n } from './lib/i18n';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SessionProvider, useSession } from './lib/session';
 import Home from './pages/Home';
@@ -48,6 +48,7 @@ const StablecoinPay = lazy(() => import('./pages/StablecoinPay').then((page) => 
 /** Sends unauthenticated visitors to sign-in, preserving where they were going. */
 function RequireAuth({ children, roles }: { children: ReactNode; roles?: string[] }) {
   const { me, loading } = useSession();
+  const { t } = useI18n();
   const location = useLocation();
 
   if (loading) return <Loading />;
@@ -60,8 +61,8 @@ function RequireAuth({ children, roles }: { children: ReactNode; roles?: string[
   if (roles && !roles.includes(me.role)) {
     return (
       <div className="alert alert--error">
-        <div className="alert__title">You do not have access to this screen</div>
-        <div className="small">Please contact an administrator.</div>
+        <div className="alert__title">{t('access.denied')}</div>
+        <div className="small">{t('access.denied.next')}</div>
       </div>
     );
   }

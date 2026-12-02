@@ -141,6 +141,7 @@ export function AudioPlayer({
   label: string;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   const player = usePlayer();
   const isActive = player.activeId === id;
   const isPlaying = isActive && player.status === 'playing';
@@ -150,7 +151,7 @@ export function AudioPlayer({
   if (!url) {
     return (
       <div className="player">
-        <span className="muted small">No playable audio yet</span>
+        <span className="muted small">{t('player.noAudio')}</span>
       </div>
     );
   }
