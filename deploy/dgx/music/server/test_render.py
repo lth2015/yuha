@@ -81,5 +81,40 @@ class RenderOutputTests(unittest.TestCase):
                     self.service.render(request, Path(directory), engine="v1")
 
 
+class EngineFailureTests(unittest.TestCase):
+    """ACE-Step 1.5 puts its traceback in progress_text; the error kept only `result`, which says nothing."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = tempfile.TemporaryDirectory()
+        cls.environment = patch.dict(os.environ, {"DATA_DIR": cls.data.name})
+        cls.environment.start()
+        import app
+        cls.service = app
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.environment.stop()
+        cls.data.cleanup()
+
+    def test_the_error_carries_the_end_of_the_engines_traceback(self):
+        item = {
+            "status": 2,
+            "result": '[{"file": "", "status": 2, "create_time": 1796174562, "stage": "failed"}]',
+            "progress_text": "01:22:57 | ERROR | [generate_music] Generation failed\nTraceback (most recent call last):\n"
+                             "  File \"/usr/lib/python3.11/threading.py\", line 1002, in _bootstrap\n"
+                             "    self._bootstrap_inner()\n    │    └ <function Thread._bootstrap_inner>\n"
+                             "  File \"/app/acestep/handler.py\", line 88, in generate\n    raise ValueError(\"bpm missing\")\n"
+                             "ValueError: bpm missing",
+        }
+        message = self.service.engine_failure(item)
+        # create_time stays first: make_official_batch.engine_log reads it from here.
+        self.assertTrue(message.startswith('acestep15 task failed: [{"file": "", "status": 2, "create_time": 1796174562'))
+        self.assertIn("ValueError: bpm missing", message)
+        self.assertNotIn("└", message)
+        self.assertLess(len(message), 1200)
+        self.assertEqual(self.service.engine_failure({"status": 2, "result": "x"}), "acestep15 task failed: x")
+
+
 if __name__ == "__main__":
     unittest.main()

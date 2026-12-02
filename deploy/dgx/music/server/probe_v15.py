@@ -46,6 +46,13 @@ def call(path, body):
     return j.get("data", j) if isinstance(j, dict) else j
 
 
+def tail(item, n=12):
+    """The end of the engine's traceback: the exception is on the last lines, not the first."""
+    text = item.get("progress_text") or json.dumps(item, ensure_ascii=False)
+    lines = [l for l in str(text).splitlines() if l.strip() and l.strip()[0] not in "│└├─┬"]
+    return "\n         ".join(lines[-n:])
+
+
 def run(prompt, thinking):
     body = {"prompt": prompt, "lyrics": "[Instrumental]", "vocal_language": "en", "audio_duration": 30.0,
             "thinking": thinking, "inference_steps": STEPS, "audio_format": "wav", "batch_size": 1,
@@ -61,7 +68,7 @@ def run(prompt, thinking):
         if item.get("status") == 1:
             return "ok", time.time() - t0, ""
         if item.get("status") == 2:
-            return "FAILED", time.time() - t0, json.dumps(item, ensure_ascii=False)[:600]
+            return "FAILED", time.time() - t0, tail(item)
     return "timeout", time.time() - t0, ""
 
 
