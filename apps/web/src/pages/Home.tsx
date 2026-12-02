@@ -51,47 +51,6 @@ const SIMPLE_DURATION_SECONDS = 120;
  * Visitors can write first and sign in at submit; the draft survives the
  * round trip.
  */
-/**
- * The card's background: distant hills under a warm sun, the air page's own
- * landscape reduced to its two essentials and fading in from the left, so
- * the card reads as one piece of paper with the scene breathing through it
- * rather than a picture placed on it. Drawn at a fixed aspect and cropped
- * from the bottom right, never stretched.
- */
-function AirVignette() {
-  return (
-    <svg className="air-entry__scene" viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
-      <defs>
-        {/* The sun's warmth washes the whole sky, not just its disc. */}
-        <radialGradient id="air-warmth" cx="300" cy="132" r="230" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#e39a99" stopOpacity="0.2" />
-          <stop offset="0.35" stopColor="#efc0b8" stopOpacity="0.1" />
-          <stop offset="1" stopColor="#f6f5f0" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="air-sun" cx="300" cy="132" r="15" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ffdcca" />
-          <stop offset="0.8" stopColor="#ffc9b0" />
-          <stop offset="1" stopColor="#ffc9b0" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="air-mist" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fdfbf8" stopOpacity="0" />
-          <stop offset="0.7" stopColor="#fdfbf8" stopOpacity="0.85" />
-          <stop offset="1" stopColor="#fdfbf8" stopOpacity="1" />
-        </linearGradient>
-      </defs>
-      <rect width="400" height="200" fill="url(#air-warmth)" />
-      <circle cx="300" cy="132" r="15" fill="url(#air-sun)" />
-      {/* Three ranges, farthest palest, the nearest settling into mist. */}
-      {/* Warm ink, not grey: the hills take a little of the sun's colour. */}
-      <path d="M0 150 C50 134 92 138 140 144 S220 124 280 136 S360 148 400 138 V200 H0Z" fill="#8c8478" opacity="0.1" />
-      <path d="M0 164 C60 152 110 158 170 160 S270 146 330 156 S380 164 400 158 V200 H0Z" fill="#7f7a70" opacity="0.11" />
-      <path d="M0 178 C70 172 140 177 210 175 S320 168 400 174 V200 H0Z" fill="#76726a" opacity="0.1" />
-      <rect y="150" width="400" height="50" fill="url(#air-mist)" />
-      <path d="M246 124 q3 -2 5 0 q2 -2 5 0 M258 119 q2 -1.5 4 0 q1.5 -1.5 4 0" fill="none" stroke="#61665d" strokeOpacity="0.32" strokeWidth="0.7" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /** The iOS shell has no /air page (it ships apps/web only). */
 const IOS_BUILD = import.meta.env['VITE_APP_PLATFORM'] === 'ios';
 
@@ -681,30 +640,14 @@ export default function Home() {
       )}
 
       {!IOS_BUILD && (
-        <MvEntry
+        <ProductMatrix
           latest={recent?.[0]?.trackId ?? null}
           trialOpen={trialOpen}
           photosEnabled={runtime?.features.photoVideoEnabled === true || runtime?.features.photoVideoPreview === true}
+          bgm={runtime?.features.bgmStudio === true}
+          gift={!season}
           onCompose={() => promptRef.current?.focus()}
         />
-      )}
-
-      {!IOS_BUILD && !season && <GiftEntry season={null} />}
-
-      {/* Air composition: a static page beside this app (apps/air), so a plain
-          link, not a router one. Not in the iOS build, which does not carry it. */}
-      {!IOS_BUILD && (
-        <section className="air-entry" aria-labelledby="air-entry-heading">
-          <div className="air-entry__text">
-            <span className="air-entry__kicker">{t('home.air.kicker')}</span>
-            <h2 id="air-entry-heading">{t('home.air.title')}</h2>
-            <p>{t('home.air.body')}</p>
-            <a className="btn btn--primary air-entry__go" href="/air/index.html">
-              {t('home.air.cta')}
-            </a>
-          </div>
-          <AirVignette />
-        </section>
       )}
 
     </div>
@@ -760,50 +703,115 @@ function GiftEntry({ season }: { season: Season | null }) {
 }
 
 /**
- * The song as a video, from the home page (the product owner could not find
- * it: it lived on each song's page). With a song to hand, one tap opens the
- * latest with the video ready, or the library to pick another; without one,
- * it says the song comes first and goes back to the composer.
+ * Everything YUHA makes besides the song itself, as one grid of cards below
+ * the composer (the product owner's reference, 2026-12-02: a "product
+ * matrix" — a letter-spaced label, a large title, one sentence, a few pills,
+ * each card in its own soft colour). It replaced three full-width sections
+ * stacked one under another (video, a song for somebody, air composition),
+ * and brings in the two the home page never mentioned: AI BGM and the
+ * official catalogue. In a holiday season the gift card moves above the hero
+ * as before, so it is left out here.
+ *
+ * The video card keeps what its section did: with a song to hand it opens
+ * the latest one with the video ready; without one, the song comes first.
  */
-function MvEntry({ latest, trialOpen, photosEnabled, onCompose }: {
+function ProductMatrix({ latest, trialOpen, photosEnabled, bgm, gift, onCompose }: {
   latest: string | null;
   trialOpen: boolean;
   photosEnabled: boolean;
+  bgm: boolean;
+  gift: boolean;
   onCompose: () => void;
 }) {
   const { t } = useI18n();
+  // Literal keys throughout, so check:i18n sees each one in use.
+  const cards: Array<{
+    id: string;
+    eyebrow: string;
+    title: string;
+    body: string;
+    tags: string[];
+    to?: string;
+    href?: string;
+    cta?: string;
+    onClick?: () => void;
+  }> = [
+    {
+      id: 'video',
+      eyebrow: t('home.matrix.video.eyebrow'),
+      title: t('home.matrix.video.title'),
+      body: t(photosEnabled ? 'home.matrix.video.body' : 'home.matrix.video.coverOnly'),
+      tags: [t('home.matrix.video.tag1'), t('home.matrix.video.tag2'), t('home.matrix.video.tag3')],
+      ...(latest
+        ? { to: `/song/${latest}?video=1` }
+        : {
+            cta: t(trialOpen ? 'home.mv.firstTrial' : 'home.mv.first'),
+            onClick: () => {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              onCompose();
+            },
+          }),
+    },
+    ...(gift
+      ? [{
+          id: 'gift',
+          eyebrow: t('home.matrix.gift.eyebrow'),
+          title: t('home.gift.title'),
+          body: t('home.matrix.gift.body'),
+          tags: [t('home.matrix.gift.tag1'), t('home.matrix.gift.tag2'), t('home.matrix.gift.tag3')],
+          to: '/create?gift=1',
+        }]
+      : []),
+    ...(bgm
+      ? [{
+          id: 'bgm',
+          eyebrow: t('home.matrix.bgm.eyebrow'),
+          title: t('nav.bgm'),
+          body: t('home.matrix.bgm.body'),
+          tags: [t('bgm.scenario.travel'), t('bgm.scenario.food'), t('bgm.scenario.vlog')],
+          to: '/bgm',
+        }]
+      : []),
+    {
+      id: 'catalog',
+      eyebrow: t('home.matrix.catalog.eyebrow'),
+      title: t('market.catalog'),
+      body: t('home.matrix.catalog.body'),
+      tags: [t('home.matrix.catalog.tag1'), t('home.matrix.catalog.tag2')],
+      to: '/marketplace',
+    },
+    {
+      id: 'air',
+      eyebrow: t('home.matrix.air.eyebrow'),
+      title: t('home.air.kicker'),
+      body: t('home.matrix.air.body'),
+      tags: [t('home.matrix.air.tag1'), t('home.matrix.air.tag2')],
+      // A static page beside this app (apps/air): a plain link, not a router one.
+      href: '/air/index.html',
+    },
+  ];
   return (
-    <section className="gift-entry mv-entry" aria-labelledby="mv-entry-heading">
-      <div className="gift-entry__text">
-        <h2 id="mv-entry-heading">{t('home.mv.title')}</h2>
-        <p>{t(photosEnabled ? 'home.mv.body' : 'home.mv.coverOnly')}</p>
-        <div className="mv-entry__actions">
-          {latest ? (
+    <section className={`home-matrix home-matrix--${cards.length}`} aria-labelledby="home-matrix-heading">
+      <h2 id="home-matrix-heading" className="home-matrix__label">{t('home.matrix.label')}</h2>
+      <div className="home-matrix__grid">
+        {cards.map((c) => {
+          const inner = (
             <>
-              <Link className="btn btn--primary" to={`/song/${latest}?video=1`}>
-                {t('home.mv.latest')}
-              </Link>
-              <Link className="btn" to="/library?video=1">
-                {t('home.mv.pick')}
-              </Link>
+              <span className="matrix-card__eyebrow" aria-hidden="true">{c.eyebrow}</span>
+              <h3 className="matrix-card__title">{c.title}</h3>
+              <p className="matrix-card__body">{c.body}</p>
+              {c.cta && <span className="matrix-card__cta">{c.cta}</span>}
+              <ul className="matrix-card__tags" aria-label={t('home.matrix.tags')}>
+                {c.tags.map((tag) => <li key={tag}>{tag}</li>)}
+              </ul>
+              <span className="matrix-card__go" aria-hidden="true">→</span>
             </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={() => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                onCompose();
-              }}
-            >
-              {t(trialOpen ? 'home.mv.firstTrial' : 'home.mv.first')}
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="mv-entry__phone" aria-hidden="true">
-        <span className="mv-entry__line">{t('home.mv.sampleLine')}</span>
-        <span className="mv-entry__play">▶</span>
+          );
+          const cls = `matrix-card matrix-card--${c.id}`;
+          if (c.to) return <Link key={c.id} className={cls} to={c.to}>{inner}</Link>;
+          if (c.href) return <a key={c.id} className={cls} href={c.href}>{inner}</a>;
+          return <button key={c.id} type="button" className={cls} onClick={c.onClick}>{inner}</button>;
+        })}
       </div>
     </section>
   );
