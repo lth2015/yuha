@@ -62,6 +62,13 @@ export interface QualityReport {
     failures: { reason: string; n: number }[];
     medianMinutesToReady: number | null;
   };
+  /**
+   * AI BGM (jobs with `input.bgm`) by the style asked for: delivered and
+   * failed-or-refused, most failures first. One style the engine cannot make
+   * fails every time while the others pass, and the overall completion figure
+   * hides that.
+   */
+  bgmByGenre: Array<{ genre: string; delivered: number; failed: number }>;
 }
 
 /** How long a song must have existed before keeping it says anything. */
@@ -133,6 +140,7 @@ export async function qualityReport(params: { hours: number; buildSha?: string |
     lyricsFallback: [],
     lyricProposals: { asked: 0, aligned: 0, heardTooLittle: 0, failed: 0 },
     sceneMvs: { started: 0, ready: 0, failed: 0, cancelled: 0, inProgress: 0, failures: [], medianMinutesToReady: null },
+    bgmByGenre: [],
   };
   const reasons = new Map<string, number>();
 
@@ -213,6 +221,20 @@ export async function qualityReport(params: { hours: number; buildSha?: string |
     failures: [...failures].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n || a.reason.localeCompare(b.reason)),
     medianMinutesToReady: mid === null ? null : Math.round(mid),
   };
+
+  const bgm = await query<{ genre: string | null; delivered: number; failed: number }>(
+    `SELECT JSON_UNQUOTE(JSON_EXTRACT(input, '$.bgm.genre')) AS genre,
+            SUM(state = 'DELIVERED') AS delivered, SUM(state IN ('FAILED', 'REJECTED')) AS failed
+       FROM generation_jobs
+      WHERE JSON_TYPE(JSON_EXTRACT(input, '$.bgm')) = 'OBJECT'
+        AND state IN ('DELIVERED', 'FAILED', 'REJECTED')
+        AND finished_at >= UTC_TIMESTAMP(3) - INTERVAL ? HOUR
+      GROUP BY genre`,
+    [params.hours],
+  );
+  report.bgmByGenre = bgm
+    .map((b) => ({ genre: b.genre ?? 'unknown', delivered: Number(b.delivered), failed: Number(b.failed) }))
+    .sort((a, b) => b.failed - a.failed || a.genre.localeCompare(b.genre));
 
   const ranked = [...reasons].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n || a.reason.localeCompare(b.reason));
   report.lyricsFallback = ranked.slice(0, 8);

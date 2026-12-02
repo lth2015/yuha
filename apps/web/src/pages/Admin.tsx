@@ -33,6 +33,8 @@ type QualityReport = Record<'completion' | 'playable' | 'complete' | 'length' | 
   lyricsFallback?: Array<{ reason: string; n: number }>;
   lyricProposals?: { asked: number; aligned: number; heardTooLittle: number; failed: number };
   sceneMvs?: { started: number; ready: number; failed: number; cancelled: number; inProgress: number; failures: { reason: string; n: number }[]; medianMinutesToReady: number | null };
+  /** AI BGM delivered/failed by the style asked for, most failures first. */
+  bgmByGenre?: Array<{ genre: string; delivered: number; failed: number }>;
 };
 const QUALITY_ROWS = ['completion', 'playable', 'complete', 'length', 'lyricsAligned', 'approval'] as const;
 
@@ -226,6 +228,14 @@ function QualityCard({ q }: { q: NonNullable<Overview['quality']> }) {
             minutes: q.all.week.sceneMvs!.medianMinutesToReady ?? '—',
           })}
           {q.all.week.sceneMvs!.failures.length > 0 && ` (${q.all.week.sceneMvs!.failures.map((f) => `${f.reason} × ${f.n}`).join(' · ')})`}
+        </p>
+      )}
+      {/* One style the engine cannot make fails every time while the overall rate looks fine. */}
+      {(q.all.week.bgmByGenre?.length ?? 0) > 0 && (
+        <p className="small muted num" style={{ margin: 0 }}>
+          {t('admin.quality.bgmByGenre', {
+            list: q.all.week.bgmByGenre!.map((g) => `${g.genre} ${g.delivered}/${g.failed}`).join(' · '),
+          })}
         </p>
       )}
       <p className="small muted" style={{ margin: 0 }}>
