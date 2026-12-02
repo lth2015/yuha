@@ -73,6 +73,10 @@ export default function Bgm() {
         body: { bgm: { ...choice, note: choice.note.trim() } },
       });
       setJob(res);
+      // Answered: the key has done its job (a retry of THIS request). The next
+      // press is a new request — after a failure, or with other choices — and
+      // the old key would return the failed job, or a 409 for different choices.
+      idemKey.current = newIdempotencyKey();
       void refreshEntitlements();
     } catch (err) {
       setError(err);
@@ -80,9 +84,8 @@ export default function Bgm() {
       setSubmitting(false);
     }
   };
-  /** The same choices again: a new request, so a new key. */
+  /** The same choices again (generate() has already moved to a new key). */
   const again = () => {
-    idemKey.current = newIdempotencyKey();
     setJob(null);
     setTrack(null);
     void generate();
