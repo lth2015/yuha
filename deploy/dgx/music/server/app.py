@@ -437,6 +437,23 @@ def lyrics_for(req: dict) -> str:
     return req.get("lyrics") or VOCALISE
 
 
+def engine_failure(item: dict) -> str:
+    """Why an ACE-Step 1.5 task failed, as far as the engine said.
+
+    `result` only says it failed; the exception is at the end of
+    `progress_text` (the engine's traceback), and its log at ERROR level is
+    empty. `result` stays first, because make_official_batch.engine_log reads
+    create_time from it.
+    """
+    message = f"acestep15 task failed: {str(item.get('result'))[:300]}"
+    lines = [l.strip() for l in str(item.get("progress_text") or "").splitlines()]
+    # Loguru annotates each frame with "│ └ <value>" lines: values, not the error.
+    lines = [l for l in lines if l and l[0] not in "│└├─┬"]
+    if lines:
+        message += " | " + " / ".join(lines[-6:])[-800:]
+    return message
+
+
 def render_v15(req: dict, out_dir: Path, *, seed: Optional[int] = None, tag_style: str = "v2",
                infer_steps: Optional[int] = None, model: Optional[str] = None, timeout_s: int = 900) -> Path:
     """Render through the ACE-Step 1.5 REST server (/release_task -> /query_result -> /v1/audio)."""
@@ -488,7 +505,7 @@ def render_v15(req: dict, out_dir: Path, *, seed: Optional[int] = None, tag_styl
         if status == 1:
             break
         if status == 2:
-            raise RuntimeError(f"acestep15 task failed: {str(item.get('result'))[:300]}")
+            raise RuntimeError(engine_failure(item))
         if time.time() - t0 > timeout_s:
             raise RuntimeError("acestep15 task timed out")
     result = item.get("result")
