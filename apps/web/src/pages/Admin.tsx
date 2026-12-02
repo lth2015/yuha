@@ -36,6 +36,8 @@ type QualityReport = Record<'completion' | 'playable' | 'complete' | 'length' | 
   /** AI BGM delivered/failed by the style asked for, most failures first. */
   bgmByGenre?: Array<{ genre: string; delivered: number; failed: number }>;
 };
+/** Failures in a row, with no delivery since, that mean the engine is down rather than unlucky. */
+const ENGINE_DOWN_AFTER = 3;
 const QUALITY_ROWS = ['completion', 'playable', 'complete', 'length', 'lyricsAligned', 'approval'] as const;
 
 interface Overview {
@@ -53,6 +55,8 @@ interface Overview {
     technicalSuccessRate: Measured;
     budgetSpentTodayMinor: number;
     generationFailures: Array<{ code: string; state: string; count: number }>;
+    /** Engine failures after the newest delivery (packages/db/src/reporting.ts). */
+    failingSinceDelivery?: { count: number; lastDeliveredAt: string | null };
     /** The logic rules (docs/agents/CODEX_COLLABORATION.md). */
     invariants?: Array<{ name: string; rule: string; count: number; sample: string[] }>;
     /** docs/GENERATION_QUEUE_SPEC.md */
@@ -323,6 +327,33 @@ function QueueCard({ q }: { q: NonNullable<Overview['operations']['queue']> }) {
       )}
       <p className="small muted" style={{ margin: 0 }}>
         {t('admin.queue.note', { provider: q.providerId, deadline: Math.round(q.queueDeadlineSeconds / 60) })}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * An engine that has stopped making songs: a run of failures with nothing
+ * delivered after it. The seven-day rate barely moves for hours, so this sits
+ * above every tab, not inside the health tab nobody opens first.
+ */
+function EngineDownBanner() {
+  const { t } = useI18n();
+  const [streak, setStreak] = useState<{ count: number; lastDeliveredAt: string | null } | null>(null);
+  useEffect(() => {
+    apiFetch<Overview>('/v1/admin/overview').then(
+      (o) => setStreak(o.operations.failingSinceDelivery ?? null),
+      () => undefined, // the tabs show their own errors
+    );
+  }, []);
+  if (!streak || streak.count < ENGINE_DOWN_AFTER) return null;
+  return (
+    <div className="alert alert--error" role="alert">
+      <p className="alert__title">{t('admin.ops.engineDown', { n: streak.count })}</p>
+      <p className="alert__next">
+        {streak.lastDeliveredAt
+          ? t('admin.ops.engineDown.since', { at: formatJst(streak.lastDeliveredAt, true) })
+          : t('admin.ops.engineDown.never')}
       </p>
     </div>
   );
@@ -720,6 +751,7 @@ export default function Admin() {
           </NavLink>
         ))}
       </nav>
+      <EngineDownBanner />
       {(!known || tab === 'dashboard') && <>
         {isAdmin && <section className="market-admin__entry" aria-labelledby="admin-bgm-entry">
           <div>

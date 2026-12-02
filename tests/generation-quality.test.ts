@@ -8,7 +8,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { claimOutboxBatch, execute, getJob, qualityReport, withTx } from '@yuha/db';
+import { claimOutboxBatch, execute, getJob, qualityReport, reporting, withTx } from '@yuha/db';
 import { runJobStep } from '@yuha/worker/pipeline';
 import { failJob } from '../apps/api/src/services/delivery.js';
 import { createHarness, resetData, teardown, type Harness, type TestUser } from './helpers/harness.js';
@@ -171,5 +171,36 @@ describe('AI BGM by style', () => {
       { genre: 'ambient', delivered: 1, failed: 2 },
       { genre: 'jazz', delivered: 2, failed: 0 },
     ]);
+  });
+});
+
+describe('failures since the last delivery', () => {
+  const minutesAgo = (jobId: string, m: number) =>
+    execute(`UPDATE generation_jobs SET finished_at = UTC_TIMESTAMP(3) - INTERVAL ? MINUTE WHERE id = ?`, [m, jobId]);
+  const fail = async (u: TestUser, to: 'FAILED' | 'REJECTED' = 'FAILED') => {
+    const id = await start(u, false);
+    await failJob(h.ctx, { job: (await getJob(id))!, to, errorCode: to === 'FAILED' ? 'upstream_failed' : 'content_policy' });
+    return id;
+  };
+
+  it('counts engine failures after the newest delivery, not refusals, and says when that delivery was', async () => {
+    const u = await h.createUser({ credits: 20 });
+    const early = await fail(u);
+    await minutesAgo(early, 50);
+    const ok = (await song(u)).jobId;
+    await minutesAgo(ok, 40);
+    for (const m of [30, 20, 10]) await minutesAgo(await fail(u), m);
+    await minutesAgo(await fail(u, 'REJECTED'), 5); // a refusal says nothing about the engine
+    const snap = await reporting.operationsSnapshot();
+    expect(snap.failingSinceDelivery.count).toBe(3);
+    const at = new Date(snap.failingSinceDelivery.lastDeliveredAt!).getTime();
+    expect(Math.abs(Date.now() - 40 * 60_000 - at)).toBeLessThan(120_000);
+  });
+
+  it('is zero once a song is delivered again', async () => {
+    const u = await h.createUser({ credits: 20 });
+    await minutesAgo(await fail(u), 10);
+    await song(u);
+    expect((await reporting.operationsSnapshot()).failingSinceDelivery.count).toBe(0);
   });
 });

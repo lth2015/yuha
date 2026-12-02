@@ -327,6 +327,13 @@ export interface OperationsSnapshot {
   technicalSuccessRate: Measured<number>;
   budgetSpentTodayMinor: number;
   generationFailures: Array<{ code: string; state: string; count: number }>;
+  /**
+   * Engine failures (FAILED, not content refusals) finished after the newest
+   * delivery, within the last day, and when that delivery was. A seven-day
+   * success rate moves slowly; an engine that has stopped making songs shows
+   * here at once, as a run of failures with nothing delivered after them.
+   */
+  failingSinceDelivery: { count: number; lastDeliveredAt: string | null };
 }
 
 export async function operationsSnapshot(budgetWindowHours = 24): Promise<OperationsSnapshot> {
@@ -366,6 +373,13 @@ export async function operationsSnapshot(budgetWindowHours = 24): Promise<Operat
   );
   const finished = num(row?.['finished']);
   const oldest = row?.['oldest'];
+  const streak = await queryOne<{ last: Date | null; n: number }>(
+    `SELECT d.last, (SELECT COUNT(*) FROM generation_jobs
+                       WHERE state = 'FAILED'
+                         AND finished_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 DAY)
+                         AND (d.last IS NULL OR finished_at > d.last)) AS n
+       FROM (SELECT MAX(finished_at) AS last FROM generation_jobs WHERE state = 'DELIVERED') d`,
+  );
 
   return {
     jobsByState,
@@ -381,5 +395,9 @@ export async function operationsSnapshot(budgetWindowHours = 24): Promise<Operat
     ),
     budgetSpentTodayMinor: num(row?.['spend']),
     generationFailures: failures.map((f) => ({ code: f.code, state: f.state, count: num(f.n) })),
+    failingSinceDelivery: {
+      count: num(streak?.n),
+      lastDeliveredAt: streak?.last ? new Date(streak.last).toISOString() : null,
+    },
   };
 }
