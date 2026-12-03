@@ -58,6 +58,7 @@
     "@yuha/db": "workspace:*",
     "@yuha/providers": "workspace:*",
     "@yuha/worker": "workspace:*",
+    "axe-core": "4.10.2",
     "concurrently": "^9.1.0",
     "ganache": "7.9.2",
     "jsdom": "26.1.0",
