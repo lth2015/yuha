@@ -102,6 +102,16 @@ ALIGN_QWEN_WEIGHT = float(os.environ.get("ALIGN_QWEN_WEIGHT", "0.5"))
 TAG_STYLE = os.environ.get("TAG_STYLE", "v1")            # v1 = original prompt, v2 = short tags + vocal descriptor
 VOCAL_TAKES = max(1, int(os.environ.get("VOCAL_TAKES", "1")))  # >1: render N seeds, keep the most intelligible
 LYRIC_GUIDANCE = float(os.environ.get("LYRIC_GUIDANCE", "0"))  # ACE-Step guidance_scale_lyric (0 = off)
+# Did an instrumental come back instrumental? (AI-07, bench_instrumental.py)
+# measure: separate every instrumental render and keep how much of it is voiced
+#          with the job — no behaviour change, the data calibration needs.
+# gate:    as measure, and a render over the threshold is rendered once more
+#          and the less voiced of the two delivered. Only after calibration:
+#          the threshold below is a first guess, and a re-render doubles GPU time.
+# off:     neither.
+INSTRUMENTAL_CHECK = os.environ.get("INSTRUMENTAL_CHECK", "measure").lower()
+INSTRUMENTAL_VOICED_DB = float(os.environ.get("INSTRUMENTAL_VOICED_DB", "-12"))
+INSTRUMENTAL_MAX_SHARE = float(os.environ.get("INSTRUMENTAL_MAX_SHARE", "0.05"))
 # Engine: v1 = ACE-Step 3.5B in this process; v15 = the ACE-Step 1.5 REST server
 # running beside us (compose service `acestep15`). Switch only after the bench.
 ENGINE = os.environ.get("ENGINE", "v1")
@@ -178,6 +188,7 @@ def public_view(job: dict) -> dict:
         "queue_wait_seconds": job.get("queue_wait_seconds"),
         "generation_seconds": job.get("generation_seconds"),
         "audio_seconds": job.get("audio_seconds"),
+        "instrumental_check": job.get("instrumental_check"),
     }
     if job["status"] == "succeeded":
         out["audio_url"] = audio_url(job["id"])
@@ -713,6 +724,27 @@ def intelligibility(path: Path, lyrics: str) -> float:
     return float(align_lines(lyrics, words, 600.0)["coverage"])
 
 
+def check_instrumental(path: Path) -> Optional[dict]:
+    """How voiced an instrumental render is, or None when it cannot be measured.
+
+    Never raises: a check that cannot run must not cost anybody their song."""
+    try:
+        import separate
+        from bench_instrumental import vocal_presence
+        with _gpu_lock:
+            stem = separate.vocal_stem(path)
+        if stem is None:
+            return None
+        vocal, sr = stem
+        p = vocal_presence(vocal, separate.decode(path, sr, 2).mean(0), sr, INSTRUMENTAL_VOICED_DB)
+        share = p["voiced_share"]
+        return {"voiced_share": share, "p95_db": p["p95_db"], "measured_seconds": p["measured_seconds"],
+                "flagged": share is not None and share > INSTRUMENTAL_MAX_SHARE}
+    except Exception:
+        log.exception("instrumental check failed")
+        return None
+
+
 def run_generation(job: dict) -> None:
     req = job["request"]
     work = DATA_DIR / "tmp" / job["id"]
@@ -736,6 +768,24 @@ def run_generation(job: dict) -> None:
         produced = scored[0][2]
         job["takes"] = [{"seed": sd, "intelligibility": round(sc, 3)} for sc, sd, _ in scored]
         job["intelligibility"] = round(scored[0][0], 3)
+
+    if req.get("instrumental") and INSTRUMENTAL_CHECK in ("measure", "gate"):
+        check = check_instrumental(produced)
+        if check and check["flagged"] and INSTRUMENTAL_CHECK == "gate":
+            seed = int.from_bytes(os.urandom(4), "big") % 2_000_000_000
+            again = render(req, work, seed=seed)
+            second = check_instrumental(again)
+            # The less voiced of the two goes out; a second take that cannot be
+            # measured is no reason to believe it over the first.
+            if second is not None and second["voiced_share"] is not None and \
+                    second["voiced_share"] < (check["voiced_share"] if check["voiced_share"] is not None else 2.0):
+                produced = again
+                check = {**second, "rerendered": True, "first_voiced_share": check["voiced_share"]}
+            else:
+                check = {**check, "rerendered": True, "second_voiced_share": (second or {}).get("voiced_share")}
+        if check and check["flagged"]:
+            log.warning("job %s: instrumental sounds voiced (share %s)", job["id"], check["voiced_share"])
+        job["instrumental_check"] = check
 
     mp3_path = AUDIO_DIR / f"{job['id']}.mp3"
     # The render's own length, not the requested one: ACE-Step is close but not
