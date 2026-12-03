@@ -33,6 +33,7 @@ import { airPrefillPlan, withDraftedLyrics } from '../lib/air-prefill';
 import { JOB_PHASES as PHASE_STEPS, fractionOfPhase } from '../lib/phases';
 import { forgetGiftOrigin, giftEvent, giftOrigin } from '../lib/gift';
 import { Score } from '../components/Score';
+import { scoreTextForJob } from '../lib/score-text';
 import { useSession } from '../lib/session';
 import { ErrorNotice, Loading } from '../components/common';
 import { SongCard } from '../components/SongCard';
@@ -1017,9 +1018,13 @@ export default function Create() {
           Lyrics only when they are actually sung: on an instrumental they
           are not part of the song, and drawing them would be drawing
           something the recording does not contain.
+
+          From the job, not the composer: a lyrics-only song, a reload or a
+          resumed generation used to reach the band as an empty string and
+          draw the resting ticks (lib/score-text.ts).
         */}
         <Score
-          text={[job.prompt, job.mode === 'custom' && job.prompt === draft.prompt && !job.instrumental ? draft.lyrics : ''].filter((t) => t.trim()).join('\n')}
+          text={scoreTextForJob(job, job.mode === 'custom' && job.prompt === draft.prompt ? draft.lyrics : '')}
           progress={failed ? undefined : fractionOfPhase(job.phase)}
           className="wait-page__score"
           height={200}

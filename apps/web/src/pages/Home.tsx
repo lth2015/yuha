@@ -12,6 +12,7 @@ import { guestSongId, rememberGuestSong, startGuestTrial } from '../lib/guest';
 import { TrialAsk } from '../components/TrialAsk';
 import { SongCard } from '../components/SongCard';
 import { Score } from '../components/Score';
+import { scoreTextForJob } from '../lib/score-text';
 import { PromptWave } from '../components/PromptWave';
 import { NewYearCountdown } from '../components/HolidayMoments';
 import { styleLabel } from '../lib/style-label';
@@ -417,7 +418,7 @@ export default function Home() {
         {/* Their own description, being written to tape. The written region is
             the job's real phase — nothing here moves on a timer. */}
         <Score
-          text={job.prompt}
+          text={scoreTextForJob(job)}
           progress={failed ? undefined : fractionOfPhase(job.phase)}
           className="wait-page__score"
           height={200}
