@@ -1,3 +1,4 @@
+import { DeletionQueue } from '../components/admin/DeletionQueue';
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
@@ -762,7 +763,7 @@ export default function Admin() {
         </section>}
         <Dashboard />
       </>}
-      {tab === 'users' && <CustomerConsole />}
+      {tab === 'users' && <><DeletionQueue /><CustomerConsole /></>}
       {tab === 'orders' && <OrdersPanel />}
       {tab === 'ops' && <OverviewPanel part="ops" />}
       {tab === 'review' && <OverviewPanel part="review" />}

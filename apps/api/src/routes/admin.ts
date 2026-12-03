@@ -727,6 +727,10 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
         id: d.id,
         ticket: d.ticket,
         status: d.status,
+        // Who asked, so the person verifying has an account to check against.
+        userId: d.user_id,
+        email: d.email,
+        reason: d.status === 'executed' ? null : d.reason,
         requestedAt: d.requested_at.toISOString(),
         verifiedAt: d.verified_at?.toISOString() ?? null,
         executedAt: d.executed_at?.toISOString() ?? null,
