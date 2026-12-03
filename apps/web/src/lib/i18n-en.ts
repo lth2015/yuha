@@ -1056,6 +1056,7 @@ const en: Dict = {
   'admin.ops.webhook': 'Webhook backlog',
   'admin.ops.stale': 'Stuck in review (over 15 min)',
   'admin.ops.dlq': 'Dead-lettered',
+  'admin.ops.dlqElsewhere': 'Production runs SQS: dead letters go to its redrive queue on AWS and cannot be counted here. Check the SQS console.',
   'admin.ops.ledger': 'Ledger discrepancies',
   'admin.ops.ledgerBad': 'Not corrected automatically — investigate the cause',
   'admin.ops.ledgerOk': 'Ledger balances',

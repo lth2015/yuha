@@ -1056,6 +1056,7 @@ const ja: Dict = {
   'admin.ops.webhook': 'Webhook 未処理',
   'admin.ops.stale': '確認中で滞留（15分超）',
   'admin.ops.dlq': 'DLQ 滞留',
+  'admin.ops.dlqElsewhere': '本番は SQS のため、デッドレターは AWS 側のデッドレターキューに入り、ここでは数えられません。SQS コンソールで確認してください。',
   'admin.ops.ledger': '台帳の不一致',
   'admin.ops.ledgerBad': '自動修正しません。原因を調査してください',
   'admin.ops.ledgerOk': '整合しています',

@@ -117,6 +117,13 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       build: { sha: process.env['BUILD_SHA'] ?? null, startedAt: PROCESS_STARTED_AT },
       operations: {
         ...ops,
+        /*
+         * `local_queue_messages` is written only by the local queue. On SQS
+         * (production) a dead letter goes to the queue's own redrive target,
+         * which nothing here reads, so a count from this table would be 0 by
+         * construction — exactly when an operator checks it. Null says so.
+         */
+        deadLetteredMessages: ctx.config.adapters.queue === 'local' ? ops.deadLetteredMessages : null,
         ledgerDiscrepancies: discrepancies.length,
         // The logic rules (packages/db/src/invariants.ts) over production's own data.
         invariants: invariants.map((r) => ({ name: r.name, rule: r.rule, count: r.count, sample: r.sample })),

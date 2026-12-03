@@ -50,7 +50,8 @@ interface Overview {
     oldestPendingOutboxSeconds: number | null;
     webhookBacklog: number;
     staleUnknownJobs: number;
-    deadLetteredMessages: number;
+    /** Null when the queue is SQS: its dead letters are not countable from here. */
+    deadLetteredMessages: number | null;
     ledgerDiscrepancies: number;
     technicalSuccessRate: Measured;
     budgetSpentTodayMinor: number;
@@ -464,8 +465,9 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.ops.dlq')}</span>
             <strong className="num" style={{ fontSize: 24 }}>
-              {ops.deadLetteredMessages}
+              {ops.deadLetteredMessages ?? '—'}
             </strong>
+            {ops.deadLetteredMessages === null && <span className="small muted">{t('admin.ops.dlqElsewhere')}</span>}
           </div>
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.ops.ledger')}</span>
