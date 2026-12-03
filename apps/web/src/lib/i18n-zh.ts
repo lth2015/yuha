@@ -1075,6 +1075,7 @@ const zh: Dict = {
   'admin.ops.webhook': 'Webhook 未处理',
   'admin.ops.stale': '确认中滞留（超过 15 分钟）',
   'admin.ops.dlq': 'DLQ 滞留',
+  'admin.ops.dlqElsewhere': '生产环境用 SQS，死信进的是 AWS 上的死信队列，这里数不到。请在 SQS 控制台查看。',
   'admin.ops.ledger': '台账不一致',
   'admin.ops.ledgerBad': '不会自动修正，请排查原因',
   'admin.ops.ledgerOk': '账目一致',
