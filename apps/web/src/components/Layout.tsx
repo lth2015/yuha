@@ -547,6 +547,7 @@ export function Layout({ children }: { children: ReactNode }) {
           coverSeed={currentDetail?.coverSeed ?? player.current?.coverSeed ?? 1}
           styles={currentDetail?.styles ?? player.current?.styles}
           lyrics={resolveNowPlayingLyrics(currentDetail?.lyrics, player.current?.lyrics, player.current?.vocalMode)}
+          vocalMode={currentDetail?.vocalMode ?? player.current?.vocalMode}
           timings={currentDetail?.lyricTimings ?? player.current?.lyricTimings ?? null}
           still={currentDetail?.lyricSync === 'syncing' && !currentDetail?.lyricTimings}
           syncNote={nowPlayingSyncNote(currentDetail?.lyricSync)}
