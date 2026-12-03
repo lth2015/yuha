@@ -23,7 +23,7 @@ import {
   withTx,
   type JobRow,
 } from '@yuha/db';
-import { checkPrompt, fetchAudio, HttpMusicProvider, type MusicAudioRef } from '@yuha/providers';
+import { checkLyrics, checkPrompt, fetchAudio, HttpMusicProvider, type MusicAudioRef } from '@yuha/providers';
 
 export interface PipelineDeps {
   ctx: AppContext;
@@ -239,6 +239,22 @@ async function submitJob(deps: PipelineDeps, job: JobRow): Promise<void> {
   if (resolvedLyrics && !input.lyrics && !checkPrompt(resolvedLyrics).allowed) {
     log('warn', 'model-written lyrics failed screening; dropped', { jobId: job.id });
     resolvedLyrics = null;
+  }
+  /*
+   * Vocals asked for and no words to sing: the intent came back without
+   * lyrics, or its lyrics failed the screen. The engine would hum — a
+   * 「有人声」 song with nothing to read (「花落听春雨」, product owner,
+   * 2026-12-03). Ask the lyric writer once more, on its own, and hold its
+   * words to the same screen a creator's lyrics pass. Only on a fresh intent:
+   * a cached one already had its chance, and a retried job must not pay
+   * twice. If this fails too, the song is still made, hummed, as before.
+   */
+  if (askText && input.instrumental === false && !resolvedLyrics && !input.lyrics && ctx.text.writeLyrics) {
+    resolvedLyrics = await writeMissingLyrics(deps, job.id, {
+      prompt: withDedication(input.prompt, input.dedication).trim() || (input.title ?? '').trim(),
+      styles: input.styles ?? [],
+      durationSeconds: input.durationSeconds,
+    });
   }
   // A BGM keeps its template; a note's English words are appended to the brief.
   const base =
@@ -679,4 +695,43 @@ async function autoSyncFor(ctx: AppContext, ownerId: string): Promise<boolean> {
   const role = (await getUser(ownerId).catch(() => undefined))?.role;
   // Unknown (the lookup failed) is not staff: the song is aligned during delivery, as for anyone.
   return role === 'admin' || role === 'support';
+}
+
+/** The second ask for words (see the call site). Null on any failure; never throws. */
+async function writeMissingLyrics(
+  { ctx, log }: Pick<PipelineDeps, 'ctx' | 'log'>,
+  jobId: string,
+  req: { prompt: string; styles: string[]; durationSeconds: number },
+): Promise<string | null> {
+  if (!req.prompt || !ctx.text.writeLyrics) return null;
+  let result: Awaited<ReturnType<NonNullable<typeof ctx.text.writeLyrics>>>;
+  try {
+    result = await ctx.text.writeLyrics(req);
+  } catch (err) {
+    log('warn', 'lyric retry threw; the song will be hummed', { jobId, error: String(err) });
+    return null;
+  }
+  const words = result.status === 'ok' ? result.lyrics.trim() : '';
+  const clean = words !== '' && checkLyrics(words).allowed;
+  // The ledger of spend is not worth the song: a failed write is logged, not thrown.
+  await recordCostEvent({
+    jobId,
+    providerId: ctx.text.providerId,
+    providerKind: 'text',
+    eventType: clean ? 'success' : result.status === 'failed' ? 'failure' : 'rejected',
+    billable: true,
+    costMinor: result.usage.costMinor,
+    isEstimate: result.usage.costIsEstimate,
+    usage: {
+      purpose: 'lyric_retry',
+      promptTokens: result.usage.promptTokens ?? null,
+      completionTokens: result.usage.completionTokens ?? null,
+      requestId: result.requestId,
+    },
+  }).catch((err: unknown) => log('warn', 'lyric retry cost not recorded', { jobId, error: String(err) }));
+  log(clean ? 'info' : 'warn', clean ? 'lyrics written on retry' : 'lyric retry gave no usable words; the song will be hummed', {
+    jobId,
+    status: result.status,
+  });
+  return clean ? words : null;
 }

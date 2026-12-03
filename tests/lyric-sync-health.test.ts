@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { LyricTimings } from '@yuha/contracts';
 import { claimOutboxBatch, execute, qualityReport, query, queryOne, withTx } from '@yuha/db';
-import type { AlignmentProvider, AlignmentResult } from '@yuha/providers';
+import type { AlignmentProvider, AlignmentResult, TextProvider } from '@yuha/providers';
 import { runJobStep } from '@yuha/worker/pipeline';
 import { createHarness, resetData, teardown, type Harness, type TestUser } from './helpers/harness.js';
 
@@ -112,7 +112,16 @@ describe('the console’s lyric sync figure', () => {
     await song(user);
     // Sung with no words (the text model wrote none, or they failed screening):
     // nothing to align, said as such rather than as an aligner failure.
-    await song(user, { mode: 'simple', lyrics: undefined, styles: [], prompt: 'rain on glass' });
+    // The pipeline asks the lyric writer once more (tests/vocal-lyrics-retry),
+    // so for this song that second ask has to fail too.
+    const text = h.ctx.text as TextProvider;
+    const write = text.writeLyrics;
+    text.writeLyrics = async () => ({ status: 'failed', reason: 'down', requestId: null, usage: { costMinor: 0, costIsEstimate: true } });
+    try {
+      await song(user, { mode: 'simple', lyrics: undefined, styles: [], prompt: 'rain on glass' });
+    } finally {
+      text.writeLyrics = write;
+    }
     // A song whose words went with its deletion, as an account deletion or an
     // unclaimed trial's expiry does it (services/deletion.ts, guest-trial.ts).
     set({ status: 'ok', timings: { source: 'aligned', aligner: 'spark-whisper', lines } });
