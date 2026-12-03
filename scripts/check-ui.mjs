@@ -123,6 +123,8 @@ const PAGES = [
   { name: 'settings-billing', path: '/settings/billing', as: 'creator' },
   { name: 'settings-account', path: '/settings/account', as: 'creator' },
   { name: 'rights', path: '/help/rights', as: null },
+  // Arriving from the acknowledgement email with a number that does not exist: the lookup's answer.
+  { name: 'rights-case', path: '/help/rights?case=RC-20261203-NOTSET', as: null, allLanguages: true },
   { name: 'legal', path: '/legal', as: null },
   { name: 'legal-terms', path: '/legal/terms', as: null },
   { name: 'legal-privacy', path: '/legal/privacy', as: null },

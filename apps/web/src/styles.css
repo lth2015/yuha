@@ -3503,3 +3503,7 @@ a.market-track__buy, .market-track__buy .btn { width: fit-content; max-width: 10
 .admin-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .admin-meta .badge { margin: 0; }
 .admin-meta__build { font-family: var(--mono); line-height: 1; }
+
+/* The rights page's progress check: the number field takes the row, the button keeps its width. */
+.rights-lookup { flex-wrap: nowrap; gap: var(--s2); }
+.rights-lookup input { flex: 1; min-width: 0; }

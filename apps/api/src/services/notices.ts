@@ -177,3 +177,62 @@ export async function noticeAccountChange(
     log({ msg: 'account_change_notice_failed', change: params.change, error: (err as Error).message });
   }
 }
+
+/**
+ * The acknowledgement the rights page promises a reporter (「受領のご連絡」).
+ *
+ * The filing form is anonymous, so this mail goes to an address nobody has
+ * verified. That is why it says only what we wrote: the case number, the date
+ * and where to follow it. Nothing the reporter typed — name, description,
+ * evidence links — goes into it, or the form becomes a way to send any text
+ * to any inbox under our name. The route's rate limit bounds the rest.
+ *
+ * Returns whether it was delivered, so the response says "sent" only when it
+ * was. Never throws: the complaint is filed either way.
+ */
+export async function acknowledgeRightsCase(
+  ctx: AppContext,
+  params: { to: string; caseNumber: string; receivedAt: Date },
+): Promise<boolean> {
+  try {
+    const follow = new URL('/help/rights', ctx.config.PUBLIC_WEB_URL);
+    follow.searchParams.set('case', params.caseNumber);
+    const link = follow.toString();
+    const result = await ctx.email.send({
+      to: params.to,
+      subject: `[YUHA] お申し立てを受け付けました / Claim received (${params.caseNumber})`,
+      text: bilingual(
+        [
+          'YUHA への権利に関するお申し立てを受け付けました。',
+          '',
+          `受付番号: ${params.caseNumber}`,
+          `受付日時: ${when(params.receivedAt)}`,
+          '',
+          '相当の理由があると判断した場合は、確認のあいだ対象楽曲の配布を一時停止します。',
+          '一時停止は侵害の認定を意味しません。',
+          '進捗は次のページで受付番号から確認できます:',
+          link,
+          '',
+          'このメールに心当たりがない場合は、破棄してください。',
+        ].join('\n'),
+        [
+          'We have received a rights claim filed with YUHA.',
+          '',
+          `Case number: ${params.caseNumber}`,
+          `Received: ${when(params.receivedAt)}`,
+          '',
+          'Where there are reasonable grounds, distribution of the song is suspended while we check.',
+          'A suspension is not a finding of infringement.',
+          'You can follow the case with its number here:',
+          link,
+          '',
+          'If you did not file this claim, you can ignore this email.',
+        ].join('\n'),
+      ),
+    });
+    return result.delivered;
+  } catch (err) {
+    log({ event: 'rights_ack_failed', caseNumber: params.caseNumber, error: (err as Error)?.message ?? String(err) });
+    return false;
+  }
+}
