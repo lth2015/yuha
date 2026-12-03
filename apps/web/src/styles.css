@@ -1060,12 +1060,6 @@ textarea.is-full { border-color: var(--danger); }
   margin: 0 0 12px;
 }
 .wait-page__sub { font-size: var(--t-lead); margin: 0 0 var(--s6); max-width: 46ch; }
-.wait-page__score {
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding: var(--s2) 0;
-  margin: 0 0 var(--s6);
-}
 
 /* The rail reads as a transport, not a checklist: one line, left to right. */
 .wait-page__rail {
@@ -2273,9 +2267,16 @@ textarea.is-full { border-color: var(--danger); }
   .prompt-wave__bar { animation: prompt-wave-beat 1.1s ease-in-out infinite alternate; }
 }
 @keyframes prompt-wave-beat { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
+/* The wait screen's row: taller, every bar kept on a phone (progress is a
+   fraction of all forty), and bars not yet recorded held faint. */
+.prompt-wave__bar.is-pending { opacity: .22; }
+.prompt-wave.is-still .prompt-wave__bar { animation: none; }
+.prompt-wave.wait-page__wave { height: 96px; margin: var(--s6) 0; }
 @media (max-width: 767px) {
   .prompt-wave { height: 44px; margin: var(--s4) 0 var(--s2); gap: 5px; }
   .prompt-wave__bar:nth-child(n+29) { display: none; }
+  .prompt-wave.wait-page__wave { height: 72px; gap: 3px; }
+  .prompt-wave.wait-page__wave .prompt-wave__bar { display: block; flex-basis: 4px; }
 }
 
 /* ---------------------------------------------------------------- pricing */
