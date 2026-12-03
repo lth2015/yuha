@@ -137,6 +137,49 @@ describe('requesting deletion', () => {
   });
 });
 
+describe('the queue an operator works from', () => {
+  /*
+   * The verify step is "a human states that the person asking owns the
+   * account". The list gave that human a ticket and a status and nothing
+   * else — no account to check against — and no page called it at all
+   * (OPEN_ITEMS, "The operations console renders two endpoints out of
+   * eleven"). What is pinned: staff see who asked and why; only while the
+   * account still exists, because after erasure the address is gone.
+   */
+  it('names the account and the reason while the request is open', async () => {
+    const user = await h.createUser({ email: 'leaving@example.test' });
+    await h.app.inject({
+      method: 'POST',
+      url: '/v1/me/deletion-request',
+      headers: user.authHeader,
+      payload: { reason: 'moving to another service' } as never,
+    });
+    const support = await h.createUser({ role: 'support' });
+    const res = await h.app.inject({ method: 'GET', url: '/v1/admin/deletions?status=requested', headers: support.authHeader });
+    expect(res.statusCode).toBe(200);
+    const item = res.json().items.find((i: { userId: string }) => i.userId === user.id);
+    expect(item).toMatchObject({ email: 'leaving@example.test', reason: 'moving to another service', status: 'requested' });
+  });
+
+  it('no longer shows the address once the account is erased', async () => {
+    const user = await h.createUser({ email: 'gone@example.test' });
+    const admin = await h.createUser({ role: 'admin' });
+    await requestDeletion(user);
+    expect((await verifyAndExecute(admin, await deletionId(user.id))).statusCode).toBe(200);
+    const res = await h.app.inject({ method: 'GET', url: '/v1/admin/deletions?status=executed', headers: admin.authHeader });
+    const item = res.json().items.find((i: { userId: string }) => i.userId === user.id);
+    expect(item.status).toBe('executed');
+    expect(item.email).toBeNull();
+    expect(JSON.stringify(res.json())).not.toContain('gone@example.test');
+  });
+
+  it('is closed to customers', async () => {
+    const user = await h.createUser();
+    const res = await h.app.inject({ method: 'GET', url: '/v1/admin/deletions', headers: user.authHeader });
+    expect(res.statusCode).toBe(403);
+  });
+});
+
 describe('executing deletion', () => {
   it('needs verification first, and a stranger cannot do either step', async () => {
     const user = await h.createUser();

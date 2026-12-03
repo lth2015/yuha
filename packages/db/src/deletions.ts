@@ -68,19 +68,30 @@ export async function getAccountDeletion(id: string): Promise<AccountDeletionRow
   return queryOne<AccountDeletionRow>(`SELECT ${COLUMNS} FROM account_deletions WHERE id = ?`, [id]);
 }
 
+/** A queue row as staff see it: who asked, while the account still exists. */
+export interface AccountDeletionListRow extends AccountDeletionRow {
+  /** Null once the erasure has run: the address is gone, and so is the reason to show it. */
+  email: string | null;
+}
+
+const LIST_COLUMNS = `d.id, d.user_id, d.ticket, d.status, d.reason, d.requested_at,
+                      d.verified_by, d.verified_at, d.executed_at, d.outcome, d.failure,
+                      CASE WHEN d.status = 'executed' THEN NULL ELSE u.email END AS email`;
+
 export async function listAccountDeletions(params: {
   status?: AccountDeletionStatus;
   limit: number;
-}): Promise<AccountDeletionRow[]> {
+}): Promise<AccountDeletionListRow[]> {
   if (params.status) {
-    return query<AccountDeletionRow>(
-      `SELECT ${COLUMNS} FROM account_deletions WHERE status = ?
-        ORDER BY requested_at ASC LIMIT ?`,
+    return query<AccountDeletionListRow>(
+      `SELECT ${LIST_COLUMNS} FROM account_deletions d LEFT JOIN users u ON u.id = d.user_id
+        WHERE d.status = ? ORDER BY d.requested_at ASC LIMIT ?`,
       [params.status, params.limit],
     );
   }
-  return query<AccountDeletionRow>(
-    `SELECT ${COLUMNS} FROM account_deletions ORDER BY requested_at DESC LIMIT ?`,
+  return query<AccountDeletionListRow>(
+    `SELECT ${LIST_COLUMNS} FROM account_deletions d LEFT JOIN users u ON u.id = d.user_id
+      ORDER BY d.requested_at DESC LIMIT ?`,
     [params.limit],
   );
 }
