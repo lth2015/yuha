@@ -7,6 +7,7 @@ import {
   writeAuditLog,
 } from '@yuha/db';
 import type { AppContext } from '../context.js';
+import { acknowledgeRightsCase } from '../services/notices.js';
 
 function caseNumber(): string {
   const d = new Date();
@@ -65,12 +66,22 @@ export default async function rightsRoutes(app: FastifyInstance, opts: { ctx: Ap
         after: { trackId: track?.id ?? null },
       });
 
+      // The acknowledgement the page promises, sent now rather than "within a business day".
+      const acknowledged = await acknowledgeRightsCase(ctx, {
+        to: body.reporterEmail,
+        caseNumber: created.case_number,
+        receivedAt: created.created_at,
+      });
+
       return reply.status(201).send({
         caseNumber: created.case_number,
         status: created.status,
         receivedAt: created.created_at.toISOString(),
+        acknowledged,
         notice:
-          'お申し立てを受け付けました。1営業日以内に受領のご連絡をします。' +
+          (acknowledged
+            ? 'お申し立てを受け付け、受付番号を記載した確認メールをお送りしました。'
+            : 'お申し立てを受け付けました。確認メールを送信できなかったため、この受付番号を控えてください。') +
           '相当の理由があると判断した場合は、調査の間、該当楽曲の配信を一時停止します。' +
           '調査中の一時停止は侵害の認定を意味しません。' +
           'すでに利用者の端末や外部プラットフォームに保存されたファイルを技術的に回収することはできません。',
@@ -78,8 +89,8 @@ export default async function rightsRoutes(app: FastifyInstance, opts: { ctx: Ap
     },
   );
 
-  /** Status lookup by case number, so a reporter can follow up without an account. */
-  app.get('/v1/rights-cases/:caseNumber', async (req) => {
+  /** Status lookup by case number, so a reporter can follow up without an account (/help/rights?case=). */
+  app.get('/v1/rights-cases/:caseNumber', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const { caseNumber: num } = req.params as { caseNumber: string };
     const rows = await query<{ case_number: string; status: string; created_at: Date; updated_at: Date }>(
       `SELECT case_number, status, created_at, updated_at FROM rights_cases WHERE case_number = ?`,
@@ -97,5 +108,4 @@ export default async function rightsRoutes(app: FastifyInstance, opts: { ctx: Ap
     };
   });
 
-  void ctx;
 }

@@ -1,9 +1,103 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { formatJst } from '../lib/session';
 import { ErrorNotice } from '../components/common';
+
+interface CaseStatus {
+  found: boolean;
+  caseNumber?: string;
+  status?: string;
+  receivedAt?: string;
+  updatedAt?: string;
+}
+
+const STATUS_KEYS = new Set(['received', 'under_review', 'dismissed', 'upheld', 'restored']);
+
+/**
+ * The progress check the page promises a reporter: the case number in, the
+ * status out. No account, as with filing. The acknowledgement email links
+ * here with ?case=, so arriving from it shows the status straight away.
+ */
+function CaseLookup({ initial }: { initial: string }) {
+  const { t } = useI18n();
+  const [number, setNumber] = useState(initial);
+  const [found, setFound] = useState<CaseStatus | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [checking, setChecking] = useState(false);
+
+  const check = async (value: string) => {
+    const n = value.trim().toUpperCase();
+    if (!n) return;
+    setChecking(true);
+    setError(null);
+    try {
+      setFound(await apiFetch<CaseStatus>(`/v1/rights-cases/${encodeURIComponent(n)}`));
+    } catch (err) {
+      setFound(null);
+      setError(err);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    // Once, for the number the email linked with.
+    if (initial) void check(initial);
+  }, []);
+
+  return (
+    <section className="panel stack" aria-labelledby="rights-lookup-h">
+      <h2 id="rights-lookup-h" style={{ fontSize: 18, margin: 0 }}>
+        {t('rights.lookup.h')}
+      </h2>
+      <form
+        className="row rights-lookup"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void check(number);
+        }}
+      >
+        <label htmlFor="caseNumber" className="sr-only">
+          {t('rights.caseNumber')}
+        </label>
+        <input
+          id="caseNumber"
+          type="text"
+          value={number}
+          onChange={(e) => setNumber(e.target.value)}
+          placeholder="RC-20261203-ABC123"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button type="submit" className="btn" disabled={checking || !number.trim()}>
+          {checking ? t('rights.lookup.checking') : t('rights.lookup.submit')}
+        </button>
+      </form>
+      <ErrorNotice error={error} />
+      <div role="status">
+        {found && !found.found && <p className="small" style={{ margin: 0 }}>{t('rights.lookup.notFound')}</p>}
+        {found?.found && (
+          <div className="stack stack--tight">
+            <div className="row row--between">
+              <span className="muted">{t('rights.lookup.status')}</span>
+              <strong>{found.status && STATUS_KEYS.has(found.status) ? t(`rights.status.${found.status}`) : found.status}</strong>
+            </div>
+            <div className="row row--between">
+              <span className="muted">{t('rights.receivedAt')}</span>
+              <span>{formatJst(found.receivedAt!)}</span>
+            </div>
+            <div className="row row--between">
+              <span className="muted">{t('rights.lookup.updated')}</span>
+              <span>{formatJst(found.updatedAt!)}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
 
 /**
  * SEC-10: the rights-complaint entry point.
@@ -14,6 +108,8 @@ import { ErrorNotice } from '../components/common';
  * downloaded elsewhere cannot be technically recalled.
  */
 export default function Rights() {
+  const [params] = useSearchParams();
+  const linkedCase = params.get('case') ?? '';
   const { t } = useI18n();
   const [form, setForm] = useState({
     trackId: '',
@@ -22,7 +118,7 @@ export default function Rights() {
     claimType: 'copyright' as 'copyright' | 'neighboring_rights' | 'name_or_voice' | 'other',
     description: '',
   });
-  const [result, setResult] = useState<{ caseNumber: string; receivedAt: string; notice: string } | null>(
+  const [result, setResult] = useState<{ caseNumber: string; receivedAt: string; acknowledged?: boolean } | null>(
     null,
   );
   const [error, setError] = useState<unknown>(null);
@@ -33,7 +129,7 @@ export default function Rights() {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await apiFetch<{ caseNumber: string; receivedAt: string; notice: string }>(
+      const res = await apiFetch<{ caseNumber: string; receivedAt: string; acknowledged?: boolean }>(
         '/v1/rights-cases',
         {
           method: 'POST',
@@ -69,9 +165,15 @@ export default function Rights() {
             <span>{formatJst(result.receivedAt)}</span>
           </div>
           <hr className="divider" />
+          {/* In the visitor's language: the API's notice is Japanese only. */}
           <p className="small" style={{ margin: 0 }}>
-            {result.notice}
+            {t(result.acknowledged ? 'rights.ack.sent' : 'rights.ack.notSent')}
           </p>
+          <ul className="small" style={{ margin: 0, paddingLeft: '1.2em' }}>
+            <li>{t('rights.how.2')}</li>
+            <li>{t('rights.how.3')}</li>
+            <li>{t('rights.how.4')}</li>
+          </ul>
         </section>
         <p className="small muted">
           {t('rights.keepNumber')}
@@ -88,6 +190,8 @@ export default function Rights() {
           {t('rights.intro')}
         </p>
       </div>
+
+      {linkedCase && <CaseLookup initial={linkedCase} />}
 
       <div className="alert alert--info">
         <div className="alert__title">{t('rights.how.title')}</div>
@@ -177,6 +281,8 @@ export default function Rights() {
           {t('rights.privacyTail')}
         </p>
       </form>
+
+      {!linkedCase && <CaseLookup initial="" />}
 
       <section className="panel stack">
         <h2 style={{ fontSize: 18, margin: 0 }}>{t('rights.forUsers.h2')}</h2>
