@@ -81,5 +81,39 @@ class Run(unittest.TestCase):
             self.assertIn("decode failed", rows[0]["error"])
 
 
+def row(name, share_at):
+    """A run() row whose share at each candidate level is share_at(db)."""
+    return {"file": name, "voiced_share": share_at(-12.0), "shares": {str(d): share_at(d) for d in bi.CANDIDATE_DB}}
+
+
+class Calibrate(unittest.TestCase):
+    def test_separated_sets_give_a_threshold_between_them_at_the_widest_level(self):
+        # Separation residue reaches −15 dB in the instrumentals; songs read 0.5 above −9 dB and 0.7 below.
+        # Widest gap: −12 dB (0.02 vs 0.7), threshold half way.
+        inst = [row(f"i{k}", lambda d: 0.3 if d <= -15 else 0.02) for k in range(3)]
+        sung = [row(f"s{k}", lambda d: 0.5 if d >= -9 else 0.7) for k in range(3)]
+        c = bi.calibrate(inst, sung)
+        self.assertTrue(c["ok"])
+        self.assertEqual(c["voiced_db"], -12.0)
+        self.assertAlmostEqual(c["voiced_share"], 0.36, delta=0.001)
+
+    def test_overlapping_sets_are_not_calibrated_and_name_the_suspects(self):
+        inst = [row("clean1", lambda d: 0.0), row("clean2", lambda d: 0.01), row("hummed", lambda d: 0.6)]
+        sung = [row(f"s{k}", lambda d: 0.5) for k in range(3)]
+        c = bi.calibrate(inst, sung)
+        self.assertFalse(c["ok"])
+        self.assertEqual(c["overlap"], ["hummed"])
+
+    def test_too_few_files_are_refused(self):
+        c = bi.calibrate([row("a", lambda d: 0.0)], [row("b", lambda d: 0.9)])
+        self.assertFalse(c["ok"])
+        self.assertIn("at least 3", c["reason"])
+
+    def test_unmeasured_files_do_not_count(self):
+        inst = [row(f"i{k}", lambda d: 0.0) for k in range(3)] + [{"file": "broken", "voiced_share": None, "shares": {}}]
+        sung = [row(f"s{k}", lambda d: 0.8) for k in range(3)]
+        self.assertEqual(bi.calibrate(inst, sung)["instrumental_files"], 3)
+
+
 if __name__ == "__main__":
     unittest.main()

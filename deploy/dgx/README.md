@@ -121,7 +121,12 @@ The first install used `scp -r` of this folder to `~/yuha-spark` and then
 service; `04_yuha_provider_check.mjs` checks that wiring end to end.
 
 Switches in `~/yuha-spark/.env` on the DGX (then `docker compose up -d music`):
-`ENGINE=v1|v15`, `TAG_STYLE=v1|v2`, `VOCAL_TAKES=1|2`, `MAX_QUEUE` (30).
+`ENGINE=v1|v15`, `TAG_STYLE=v1|v2`, `VOCAL_TAKES=1|2`, `MAX_QUEUE` (30),
+`INSTRUMENTAL_CHECK=measure|gate|off` (measure: every instrumental render is
+separated and how voiced it is kept with the job, as `instrumental_check`;
+gate: a render over `INSTRUMENTAL_MAX_SHARE` at `INSTRUMENTAL_VOICED_DB` is
+rendered once more and the less voiced take delivered — only after
+`check-instrumental.sh --calibrate` has printed values for both).
 
 The bench's dense/sparse lyric configs map to the app's
 `LYRIC_SECONDS_PER_LINE` (default 4.5 = dense; ~6.5 = sparse), set in the
