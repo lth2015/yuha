@@ -294,6 +294,14 @@ describe('giving credits away', () => {
     expect((await getBalance(friend.id)).available).toBe(0);
   });
 
+  it('takes a short reason in Chinese — four characters say why as well as five letters do', async () => {
+    // 「送给玉光」 was refused (min 5), and the button simply went grey.
+    const friend = await h.createUser({ email: 'short-reason@example.test' });
+    expect((await gift(admin, friend.id, { units: 2, reason: '送给玉光' })).statusCode).toBe(200);
+    expect((await gift(admin, friend.id, { units: 2, reason: '  x  ' })).statusCode).toBe(400);
+    expect((await gift(admin, friend.id, { units: 2, reason: '     ' })).statusCode).toBe(400);
+  });
+
   it('refuses a fractional or negative number of credits', async () => {
     const friend = await h.createUser({ email: 'odd-numbers@example.test' });
     for (const units of [0, -5, 1.5]) {

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { LEDGER_REASON_MIN } from '@yuha/contracts';
 import { apiFetch } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { formatJst, formatMoney, useSession } from '../lib/session';
@@ -205,7 +206,7 @@ export function CustomerConsole() {
      */
     const n = /^\d+$/.test(units.trim()) ? Number(units.trim()) : NaN;
     if (!Number.isInteger(n) || n < 1) return;
-    if (reason.trim().length < 5) return;
+    if ([...reason.trim()].length < LEDGER_REASON_MIN) return;
     setBusy(true);
     setError(null);
     try {
@@ -255,7 +256,7 @@ export function CustomerConsole() {
 
   // The same strictness as `gift`, so the button is not enabled for a value
   // the handler will silently drop.
-  const giftReady = mayGift && /^\d+$/.test(units.trim()) && Number(units.trim()) >= 1 && reason.trim().length >= 5;
+  const giftReady = mayGift && /^\d+$/.test(units.trim()) && Number(units.trim()) >= 1 && [...reason.trim()].length >= LEDGER_REASON_MIN;
 
   return (
     <section className="stack">

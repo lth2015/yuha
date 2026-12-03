@@ -1044,8 +1044,8 @@ const MUTATIONS = [
     // retry.
     name: 'the-credit-reason-may-be-longer-than-the-column',
     file: 'apps/api/src/routes/admin.ts',
-    from: '  const ledgerReasoned = z.object({ reason: z.string().min(5).max(200) });',
-    to: '  const ledgerReasoned = z.object({ reason: z.string().min(5).max(500) });',
+    from: '  const ledgerReasoned = z.object({ reason: z.string().trim().min(LEDGER_REASON_MIN).max(200) });',
+    to: '  const ledgerReasoned = z.object({ reason: z.string().trim().min(LEDGER_REASON_MIN).max(500) });',
     tests: ['tests/operator-grant.test.ts'],
   },
   {

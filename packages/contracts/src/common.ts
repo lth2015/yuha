@@ -216,3 +216,11 @@ export type PreviewReport = z.infer<typeof previewReport>;
  * fails until it does, so a record can never point at a wording it was not.
  */
 export const CONSENT_VERSION = '2026-11-27b';
+
+/**
+ * Shortest reason an operator may give for a credit gift or compensation,
+ * trimmed. It guards against a blank or a stray key, not against brevity:
+ * 「送给玉光」 is a complete reason in four characters, and the old floor of
+ * five refused it (CustomerConsole and routes/admin.ts both read this).
+ */
+export const LEDGER_REASON_MIN = 2;
