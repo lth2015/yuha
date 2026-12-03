@@ -11,7 +11,6 @@ import { useSession } from '../lib/session';
 import { guestSongId, rememberGuestSong, startGuestTrial } from '../lib/guest';
 import { TrialAsk } from '../components/TrialAsk';
 import { SongCard } from '../components/SongCard';
-import { Score } from '../components/Score';
 import { scoreTextForJob } from '../lib/score-text';
 import { PromptWave } from '../components/PromptWave';
 import { NewYearCountdown } from '../components/HolidayMoments';
@@ -417,11 +416,15 @@ export default function Home() {
 
         {/* Their own description, being written to tape. The written region is
             the job's real phase — nothing here moves on a timer. */}
-        <Score
+        <PromptWave
           text={scoreTextForJob(job)}
           progress={failed ? undefined : fractionOfPhase(job.phase)}
-          className="wait-page__score"
-          height={200}
+          still={failed}
+          // A queued lyrics-only song with no title has no text yet (the
+          // server returns lyrics once the engine has them): a quieter
+          // example shape, as the composer shows, rather than a flat row.
+          ghost={t('composer.placeholder')}
+          className="wait-page__wave"
           label={t('wait.scoreAria')}
         />
 

@@ -33,6 +33,7 @@ import { airPrefillPlan, withDraftedLyrics } from '../lib/air-prefill';
 import { JOB_PHASES as PHASE_STEPS, fractionOfPhase } from '../lib/phases';
 import { forgetGiftOrigin, giftEvent, giftOrigin } from '../lib/gift';
 import { Score } from '../components/Score';
+import { PromptWave } from '../components/PromptWave';
 import { scoreTextForJob } from '../lib/score-text';
 import { useSession } from '../lib/session';
 import { ErrorNotice, Loading } from '../components/common';
@@ -1023,11 +1024,15 @@ export default function Create() {
           resumed generation used to reach the band as an empty string and
           draw the resting ticks (lib/score-text.ts).
         */}
-        <Score
+        <PromptWave
           text={scoreTextForJob(job, job.mode === 'custom' && job.prompt === draft.prompt ? draft.lyrics : '')}
           progress={failed ? undefined : fractionOfPhase(job.phase)}
-          className="wait-page__score"
-          height={200}
+          still={failed}
+          // A queued lyrics-only song with no title has no text yet (the
+          // server returns lyrics once the engine has them): a quieter
+          // example shape, as the composer shows, rather than a flat row.
+          ghost={t('composer.placeholder')}
+          className="wait-page__wave"
           label={t('wait.scoreAria')}
         />
 
