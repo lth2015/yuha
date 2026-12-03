@@ -754,6 +754,8 @@ const ja: Dict = {
   'err.INTERNAL_ERROR.next': '時間をおいてお試しください。クレジットは使われていません。',
   'common.requestId': 'お問い合わせ番号：',
   'err.NETWORK.title': '通信できませんでした',
+  'offline.title': 'ネットワークに接続されていません',
+  'offline.next': 'このページの内容は消えません。接続が戻ってから続けてください。',
   'err.NETWORK.next': '接続できませんでした。もう一度お試しください。入力内容は残っています。',
   'err.UNKNOWN.title': '予期しないエラーが発生しました',
   'err.UNKNOWN.next': '時間をおいてお試しください。繰り返す場合はサポートへご連絡ください。',

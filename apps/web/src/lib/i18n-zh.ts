@@ -771,6 +771,8 @@ const zh: Dict = {
   'err.INTERNAL_ERROR.next': '请稍后再试，未扣额度。',
   'common.requestId': '问题编号：',
   'err.NETWORK.title': '网络连接失败',
+  'offline.title': '没有网络连接',
+  'offline.next': '这个页面上的内容不会丢。连上网络后再继续。',
   'err.NETWORK.next': '网络连接失败，请重试。页面内容已保留。',
   'err.UNKNOWN.title': '发生了意外错误',
   'err.UNKNOWN.next': '请稍后再试。如果反复出现，请联系支持。',

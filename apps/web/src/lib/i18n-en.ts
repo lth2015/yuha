@@ -754,6 +754,8 @@ const en: Dict = {
   'err.INTERNAL_ERROR.next': 'Please try again later. No credit was used.',
   'common.requestId': 'Reference:',
   'err.NETWORK.title': 'Could not reach the server',
+  'offline.title': 'You are offline',
+  'offline.next': 'Nothing on this page is lost. Carry on once you are connected again.',
   'err.NETWORK.next': 'Couldn\'t connect. Please try again; your work is still here.',
   'err.UNKNOWN.title': 'An unexpected error occurred',
   'err.UNKNOWN.next': 'Try again in a little while. If it keeps happening, contact support.',
