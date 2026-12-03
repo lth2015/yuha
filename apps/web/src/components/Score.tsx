@@ -84,6 +84,15 @@ export function Score({
   const headRef = useRef(head);
   const beat = useRef({ energy: 0, playing: false });
   const reduced = useRef(false);
+  /**
+   * Re-arms a parked loop. A still drawing (reduced motion, or a sleeve with
+   * nothing playing) used to wake every frame only to return — OPEN_ITEMS,
+   * "Score's animation loop never parks": 413 frame requests a second on the
+   * library under reduced motion. It now stops asking once painted, and
+   * everything that can change the drawing calls this. The idle sweep is not
+   * still, so it never parks.
+   */
+  const wake = useRef<() => void>(() => undefined);
 
   // Re-read the text outside the animation loop: parsing on every frame would
   // burn the frame budget for a result that only changes on keystroke.
@@ -91,20 +100,26 @@ export function Score({
     ghostRef.current = isGhost;
     dataRef.current = isGhost ? scoreFromText(ghost!) : (score ?? scoreFromText(text ?? ''));
     dirty.current = true;
+    wake.current();
   }, [text, score, ghost, isGhost]);
 
   useEffect(() => {
     progressRef.current = progress;
     dirty.current = true;
+    wake.current();
   }, [progress]);
 
   useEffect(() => {
     headRef.current = head;
     dirty.current = true;
+    wake.current();
   }, [head]);
 
   useEffect(() => subscribeBeat((energy, playing) => {
+    const changed = playing !== beat.current.playing;
     beat.current = { energy, playing };
+    // Playing audio drives the swell every frame; stopping needs one last paint.
+    if (playing || changed) wake.current();
   }), []);
 
   useEffect(() => {
@@ -113,6 +128,7 @@ export function Score({
     const onChange = (e: MediaQueryListEvent) => {
       reduced.current = e.matches;
       dirty.current = true;
+      wake.current();
     };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
@@ -157,6 +173,7 @@ export function Score({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       readTone();
       dirty.current = true;
+      wake.current();
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -167,7 +184,7 @@ export function Score({
     let wasStill = false;
 
     const draw = (now: number) => {
-      raf = requestAnimationFrame(draw);
+      raf = 0;
       const { notes } = dataRef.current;
       const { energy, playing } = beat.current;
       const pinned = headRef.current !== undefined;
@@ -176,9 +193,12 @@ export function Score({
       // meant the only repaint trigger was `head` changing, which the audio
       // element reports on `timeupdate` — about 4Hz, so the swell and the
       // glow stepped instead of animating.
-      const stillNow = reduced.current || ((compact || pinned) && !playing);
+      // An empty score is the resting ticks: nothing in it moves.
+      const stillNow = reduced.current || notes.length === 0 || ((compact || pinned) && !playing);
       // A still drawing only needs painting when something actually changed.
+      // Parked: nothing asks for another frame until `wake` does.
       if (stillNow && wasStill && !dirty.current) return;
+      raf = requestAnimationFrame(draw);
       wasStill = stillNow;
       dirty.current = false;
       ctx.clearRect(0, 0, w, h);
@@ -298,9 +318,13 @@ export function Score({
       ctx.globalAlpha = 1;
     };
 
+    wake.current = () => {
+      if (!raf) raf = requestAnimationFrame(draw);
+    };
     raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
+      wake.current = () => undefined;
       ro.disconnect();
     };
   }, [compact]);
