@@ -18,6 +18,7 @@ import { NowPlaying } from './NowPlaying';
 import { PlayerBar } from './PlayerBar';
 import { PageTitleContext, pageTitleKey } from '../lib/title';
 import { nowPlayingSyncNote, resolveNowPlayingLyrics } from '../lib/now-playing-lyrics';
+import { OfflineBanner } from './OfflineBanner';
 import { reportVisit } from '../lib/visits';
 import { applyHead, headFor } from '../lib/seo';
 import { SiteSnow, useHolidayMoments } from './HolidayMoments';
@@ -506,6 +507,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {/* Keyed on the path so navigating away clears a crashed route. A
             boundary that stays broken until a full reload turns one bad page
             into a bad session. */}
+        <OfflineBanner />
         <TrialClaimAsk key={me?.userId} />
         <PageTitleContext.Provider value={setTitleOverride}>
           <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
