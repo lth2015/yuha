@@ -1,3 +1,5 @@
+import type { VocalMode } from '@yuha/contracts';
+import { noLyricsKey } from '../lib/now-playing-lyrics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lrcFileName, toLrc, type LyricTimings } from '@yuha/contracts';
 import { useI18n } from '../lib/i18n';
@@ -46,8 +48,11 @@ export function SyncedLyrics({
   compact = false,
   live = true,
   still = false,
+  vocalMode,
 }: {
   lyrics: string;
+  /** Says 「哼唱」 rather than 「纯音乐」 when a sung song has no words. */
+  vocalMode?: VocalMode;
   duration: number;
   currentTime: number;
   timings?: LyricTimings | null;
@@ -173,7 +178,7 @@ export function SyncedLyrics({
   };
 
   if (!lines.length) {
-    return <p className="muted small">{t('lyrics.instrumental')}</p>;
+    return <p className="muted small">{t(noLyricsKey(vocalMode))}</p>;
   }
 
   return (

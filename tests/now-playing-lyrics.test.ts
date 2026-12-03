@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nowPlayingSyncNote, resolveNowPlayingLyrics } from '../apps/web/src/lib/now-playing-lyrics.js';
+import { noLyricsKey } from '../apps/web/src/lib/now-playing-lyrics.js';
 import { loadAllLangs, textIn } from '../apps/web/src/lib/i18n.js';
 
 describe('resolveNowPlayingLyrics', () => {
@@ -32,5 +33,19 @@ describe('nowPlayingSyncNote', () => {
       for (const lang of ['zh', 'ja', 'en'] as const) expect(textIn(lang, `lyrics.sync.${state}`)).not.toBe(`lyrics.sync.${state}`);
     }
     for (const state of ['synced', 'idle', null, undefined]) expect(nowPlayingSyncNote(state)).toBeNull();
+  });
+});
+
+/*
+ * A sung song with no words — the engine hums when it is given no lyrics —
+ * was told 「纯音乐——没有歌词可以显示」 under a badge that says 「有人声」.
+ * Both cannot be true; the badge is, so the empty-lyrics line must say so.
+ */
+describe('noLyricsKey', () => {
+  it('calls an instrumental instrumental', () => {
+    expect(noLyricsKey('instrumental')).toBe('lyrics.instrumental');
+  });
+  it('never calls a sung song without words an instrumental', () => {
+    expect(noLyricsKey('with_vocals')).toBe('lyrics.wordless');
   });
 });

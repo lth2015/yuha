@@ -1,3 +1,5 @@
+import type { VocalMode } from '@yuha/contracts';
+import { noLyricsKey } from '../lib/now-playing-lyrics';
 import { useEffect, useRef, useState } from 'react';
 import type { LyricTimings } from '@yuha/contracts';
 import { useI18n } from '../lib/i18n';
@@ -27,7 +29,10 @@ export function NowPlaying({
   artist,
   coverSeed,
   styles,
+  vocalMode,
 }: {
+  /** Says 「哼唱」 rather than 「纯音乐」 when a sung song has no words. */
+  vocalMode?: VocalMode;
   /** undefined means its detail payload is still loading; null is instrumental. */
   lyrics: string | null | undefined;
   timings?: LyricTimings | null;
@@ -151,7 +156,7 @@ export function NowPlaying({
               />
             </div>
           ) : (
-            <p className="now-playing__no-lyrics">{t('lyrics.instrumental')}</p>
+            <p className="now-playing__no-lyrics">{t(noLyricsKey(vocalMode))}</p>
           )}
         </section>
 

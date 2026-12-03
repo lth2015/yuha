@@ -1027,6 +1027,7 @@ export default function SongDetail() {
             artist={song.artistName}
             onSeek={active ? player.seek : undefined}
             canDownload={manages}
+            vocalMode={song.vocalMode}
           />
         </section>
       )}
