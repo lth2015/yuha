@@ -1616,6 +1616,8 @@ textarea.is-full { border-color: var(--danger); }
 /* `--focus`, like every other focus ring. A keyboard reader should not have
    to learn that this one control marks itself differently. */
 .now-playing__collapse:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Regions that scroll are focusable so a keyboard can scroll them (axe scrollable-region-focusable); show where focus is. */
+.table-wrap:focus-visible, .lyric-versions__text:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .now-playing__now { display: inline-flex; align-items: center; gap: 9px; font-size: var(--t-caption); font-weight: 600; text-transform: uppercase; letter-spacing: 0.18em; color: var(--muted); }
 
 .now-playing__stage {

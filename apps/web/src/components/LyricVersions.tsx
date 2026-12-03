@@ -83,7 +83,10 @@ export function LyricVersions({
           {versions.map((v) => (
             <li key={v.angle} className="lyric-versions__card">
               <strong>{t(ANGLE_LABEL[v.angle] ?? 'cowrite.angle.plain')}</strong>
-              <pre className="lyric-versions__text">{v.lyrics}</pre>
+              {/* A long version scrolls inside its card; focusable so a keyboard can scroll it too, and named for a screen reader. */}
+              <pre className="lyric-versions__text" tabIndex={0} aria-label={t(ANGLE_LABEL[v.angle] ?? 'cowrite.angle.plain')}>
+                {v.lyrics}
+              </pre>
               <button type="button" className={`btn btn--sm${stale ? '' : ' btn--primary'}`} onClick={() => onPick(v.lyrics)}>
                 {t('cowrite.use')}
               </button>

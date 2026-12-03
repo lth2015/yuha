@@ -347,7 +347,8 @@ export function Dashboard() {
             {report.sources.campaigns.length === 0 ? (
               <p className="small muted">{t('admin.dash.campaigns.none')}</p>
             ) : (
-              <div className="table-wrap">
+              // Wider than a phone, so it scrolls sideways: focusable for a keyboard, named for a screen reader.
+              <div className="table-wrap" tabIndex={0} role="region" aria-label={t('admin.dash.campaigns.h')}>
                 <table className="small">
                   <thead>
                     <tr>
@@ -369,7 +370,13 @@ export function Dashboard() {
             {/* Totals by language and by scene, from names written <channel>-<scene>-<lang>-<n>. */}
             {report.sources.campaigns.length > 0 &&
               (['lang', 'scene'] as const).map((by) => (
-                <div className="table-wrap" key={by}>
+                <div
+                  className="table-wrap"
+                  key={by}
+                  tabIndex={0}
+                  role="region"
+                  aria-label={t(by === 'lang' ? 'admin.dash.campaigns.byLang' : 'admin.dash.campaigns.byScene')}
+                >
                   <table className="small">
                     <thead>
                       <tr>

@@ -274,6 +274,8 @@ jobs:
       GUEST_TRIAL_DAILY_LIMIT: '1000'
       LYRIC_DRAFTS_PER_DAY: '1000'
       UI_SHOTS: ui-shots
+      # axe-core's WCAG A/AA rules on every page too (scripts/check-ui.mjs, UI_AXE).
+      UI_AXE: '1'
     steps:
       - uses: actions/checkout@v5
 

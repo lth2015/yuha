@@ -45,12 +45,14 @@
  *   pnpm check:ui       # all pages × all widths; screenshots of failures
  *   UI_BASE=http://localhost:5173 UI_SHOTS=./ui-shots pnpm check:ui
  *   pnpm check:ui -- --only admin   # pages whose name contains "admin"
+ *   UI_AXE=1 pnpm check:ui          # and axe-core's WCAG A/AA rules (CI sets it)
  *
  * Signs in with the seeded development identities, so it runs against a demo
  * or integration stack only — never production, where dev login is refused.
  */
 import { chromium } from 'playwright';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -1060,6 +1062,18 @@ let warnings = 0;
 let checked = 0;
 
 /*
+ * UI_AXE=1: axe-core's WCAG 2.1 A/AA rules on every page in the state the
+ * layout audit left it, at one phone and one desktop width in each language.
+ * What a screen reader is told — names, roles, labels, contrast, landmarks —
+ * is decidable from the DOM; how it sounds on VoiceOver and TalkBack is not,
+ * and remains a test on real devices (OPEN_ITEMS UI-13/14). Serious and
+ * critical findings fail the run; moderate and minor are listed.
+ */
+const AXE = process.env.UI_AXE ? readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8') : null;
+const AXE_WIDTHS = new Set(['phone-393', 'desktop-1280']);
+const axeFindings = new Map(); // rule|page → { rule, impact, help, pages, targets }
+
+/*
  * Lanes, not one browser context per page view. The first version opened a
  * fresh context for each of 216 views, and against the Vite dev server each
  * one re-fetched the unbundled module graph: 7 minutes here, past the 25-minute
@@ -1134,6 +1148,25 @@ async function runLane(lane) {
     for (const p of results.flatMap((r) => r.problems)) {
       if (!seen.has(p.rule + p.what)) seen.add(p.rule + p.what) && problems.push(p);
     }
+    if (AXE && AXE_WIDTHS.has(vp.name)) {
+      await page.addScriptTag({ content: AXE });
+      const violations = await page.evaluate(async () => {
+        const r = await window.axe.run(document, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+          resultTypes: ['violations'],
+        });
+        return r.violations.map((v) => ({
+          rule: v.id, impact: v.impact, help: v.help,
+          targets: v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')}${n.failureSummary ? ` — ${n.failureSummary.split('\n').slice(1, 2).join('').trim()}` : ''}`),
+        }));
+      });
+      for (const v of violations) {
+        const key = `${v.rule}|${pageDef.name}`;
+        const f = axeFindings.get(key) ?? { ...v, page: pageDef.name, where: new Set() };
+        f.where.add(`${vp.name}/${lang}`);
+        axeFindings.set(key, f);
+      }
+    }
     const warns = results[0].warnings;
     checked++;
     warnings += warns.length;
@@ -1166,6 +1199,19 @@ await browser.close();
 console.log(
   `\n${checked} page views checked; ${failures} problem${failures === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'} (UI_WARN=1 to list them).`,
 );
+if (AXE) {
+  const all = [...axeFindings.values()].sort((a, b) => a.rule.localeCompare(b.rule) || a.page.localeCompare(b.page));
+  const blocking = all.filter((f) => f.impact === 'serious' || f.impact === 'critical');
+  console.log(`\naxe: ${all.length} finding${all.length === 1 ? '' : 's'} (${blocking.length} serious or critical)`);
+  for (const f of all) {
+    console.log(`${blocking.includes(f) ? '✗' : '·'} ${f.impact.padEnd(8)} ${f.rule} @ ${f.page} [${[...f.where].join(', ')}] — ${f.help}`);
+    for (const t of f.targets) console.log(`      ${t}`);
+  }
+  if (blocking.length) {
+    annotate('axe', blocking.map((f) => `${f.rule} @ ${f.page}`).join('\n'));
+    failures += blocking.length;
+  }
+}
 if (checked === 0) {
   console.error('✗ nothing was checked — a filter that matches no page passes vacuously');
   process.exit(1);
