@@ -41,6 +41,7 @@ import { NETX_PAUSE_SETTING, type AppContext } from '../context.js';
 import { executeAccountDeletion } from '../services/deletion.js';
 import { percentiles } from '../services/estimate.js';
 import { decideHeldOrder, heldOrderQueue } from '../services/order-review.js';
+import { LEDGER_REASON_MIN } from '@yuha/contracts';
 import { compensateAsOperator, findCustomers, getCustomer, giftCredits } from '../services/operator-grant.js';
 import { creditResetOverview, getCreditResetView, startCreditReset } from '../services/credit-reset.js';
 import { getLyricRealignView, lyricRealignOverview, startLyricRealign } from '../services/lyric-realign.js';
@@ -84,7 +85,10 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    * then retried, which is what an idempotency key now absorbs. 200 leaves
    * room for both prefixes with margin.
    */
-  const ledgerReasoned = z.object({ reason: z.string().min(5).max(200) });
+  // Two characters, trimmed: 「送给玉光」 is a whole reason in four, and
+  // `min(5)` refused it while the console's button went grey without a word.
+  // What the floor is for is a blank or a stray keystroke.
+  const ledgerReasoned = z.object({ reason: z.string().trim().min(LEDGER_REASON_MIN).max(200) });
 
   // ------------------------------------------------------------- overview
 
