@@ -336,6 +336,41 @@ export interface OperationsSnapshot {
   failingSinceDelivery: { count: number; lastDeliveredAt: string | null };
 }
 
+/**
+ * What gets listened to — the reason `tracks.play_count` is kept (CLAUDE.md,
+ * "No public feed"). Staff only: the count is never on a track view a
+ * customer receives. Only published, undeleted songs count, because only they
+ * can be played by anyone but their owner, and the play endpoint takes any id:
+ * a `song_played` event for a private song or a made-up id is not listening.
+ */
+export interface ListeningSnapshot {
+  /** Plays of published songs in the last seven days (non-internal events). */
+  plays7d: number;
+  /** The most-played published songs, all time, highest first. */
+  top: Array<{ trackId: string; title: string; plays: number }>;
+}
+
+export async function listeningSnapshot(limit = 10): Promise<ListeningSnapshot> {
+  const recent = await queryOne<{ n: number }>(
+    `SELECT COUNT(*) AS n
+       FROM analytics_events e
+       JOIN tracks t ON t.id = JSON_UNQUOTE(JSON_EXTRACT(e.props, '$.track_id'))
+      WHERE e.name = 'song_played' AND e.is_internal = 0
+        AND e.occurred_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 7 DAY)
+        AND t.visibility = 'public' AND t.deleted_at IS NULL`,
+  );
+  const top = await query<{ id: string; title: string; play_count: number }>(
+    `SELECT id, title, play_count FROM tracks
+      WHERE visibility = 'public' AND deleted_at IS NULL AND play_count > 0
+      ORDER BY play_count DESC, created_at ASC LIMIT ?`,
+    [limit],
+  );
+  return {
+    plays7d: num(recent?.n),
+    top: top.map((r) => ({ trackId: r.id, title: r.title, plays: num(r.play_count) })),
+  };
+}
+
 export async function operationsSnapshot(budgetWindowHours = 24): Promise<OperationsSnapshot> {
   const states = await query<{ state: string; n: number }>(
     `SELECT state, COUNT(*) AS n FROM generation_jobs GROUP BY state`,

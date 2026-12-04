@@ -1,6 +1,6 @@
 import { DeletionQueue } from '../components/admin/DeletionQueue';
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, useParams } from 'react-router-dom';
+import { Link, NavLink, useParams } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { formatMoney, formatJst, useSession } from '../lib/session';
@@ -54,6 +54,8 @@ interface Overview {
     /** Null when the queue is SQS: its dead letters are not countable from here. */
     deadLetteredMessages: number | null;
     ledgerDiscrepancies: number;
+    /** Published songs by plays. Staff only; never on a customer's track view. */
+    listening?: { plays7d: number; top: Array<{ trackId: string; title: string; plays: number }> };
     technicalSuccessRate: Measured;
     budgetSpentTodayMinor: number;
     generationFailures: Array<{ code: string; state: string; count: number }>;
@@ -520,6 +522,27 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
             </tbody>
           </table>
         </div>
+
+        {ops.listening && (
+          <div className="card stack listening-card">
+            <h3>{t('admin.listen.h3')}</h3>
+            <p className="small muted" style={{ margin: 0 }}>
+              {t('admin.listen.week', { n: ops.listening.plays7d })} {t('admin.listen.note')}
+            </p>
+            {ops.listening.top.length ? (
+              <ol className="listening-card__list">
+                {ops.listening.top.map((s) => (
+                  <li key={s.trackId}>
+                    <Link to={`/song/${s.trackId}`}>{s.title}</Link>
+                    <span className="num small muted">{t('admin.listen.plays', { n: s.plays })}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted small" style={{ margin: 0 }}>{t('admin.listen.none')}</p>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="stack">

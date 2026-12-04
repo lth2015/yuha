@@ -94,10 +94,13 @@ Rules of engagement:
 
   Plays **are** still counted: `POST /v1/explore/:id/plays` increments
   `tracks.play_count`, because operations needs to know what gets listened to.
-  They are never shown to anyone — `playCount` is deliberately absent from the
-  track view a client receives, so it cannot be rendered back onto a page by a
-  later change. Showing the number turns a private song into a performance,
-  and a song with two plays into a failure.
+  They are never shown to customers — `playCount` is deliberately absent from
+  the track view a client receives, so it cannot be rendered back onto a page
+  by a later change. Showing the number turns a private song into a
+  performance, and a song with two plays into a failure. Staff see them on the
+  operations tab (`listeningSnapshot` in `packages/db/src/reporting.ts`), which
+  is the reader the counter is kept for; `tests/admin-listening.test.ts` pins
+  both halves.
 
   The home page's showcase of published songs, and the `GET /v1/explore`
   list behind it, were removed on 2026-11-25 by the product owner's decision;
