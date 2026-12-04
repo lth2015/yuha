@@ -52,6 +52,52 @@
       The files are split by unicode-range, so a page downloads only the
       subsets its characters need. The brand wordmark stays SVG, never text.
     -->
+    <!--
+      A page whose own scripts are gone. Each deploy replaces the hashed files
+      under /assets, and CloudFront answers a missing one with 403. A browser
+      still holding the previous index.html (or a tab open across a deploy
+      that then opens a lazily loaded page) asks for files that no longer
+      exist, and was left on the no-JavaScript block below for good. Reloading
+      fetches the current index.html, which names files that do exist. Once a
+      minute at most, so a file that is really broken cannot become a loop.
+      Classic and inline: it has to be running before the module it guards.
+    -->
+    <!--
+      The no-JavaScript block is for readers that never run scripts. A person
+      sees it only if the app has not drawn after a few seconds; on a normal
+      load React replaces it long before then, so it no longer flashes up on a
+      slow phone. Crawlers read the HTML, not the paint, and lose nothing.
+    -->
+    <style>
+      .nojs-shell { animation: nojs-shell-in 0s 2.5s both; }
+      @keyframes nojs-shell-in { from { visibility: hidden; } to { visibility: visible; } }
+    </style>
+    <script>
+      (function () {
+        var KEY = 'yuha.reloadForMissingScript';
+        function reloadOnce() {
+          try {
+            var last = Number(sessionStorage.getItem(KEY)) || 0;
+            if (Date.now() - last < 60000) return false;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (_) {
+            return false;
+          }
+          location.reload();
+          return true;
+        }
+        addEventListener('error', function (e) {
+          var el = e.target;
+          var url = el && (el.src || el.href);
+          if (!url || url.indexOf('/assets/') < 0) return;
+          if (el.tagName === 'SCRIPT' || (el.tagName === 'LINK' && el.rel === 'modulepreload')) reloadOnce();
+        }, true);
+        // Vite's signal for a lazily loaded page whose chunk did not load.
+        addEventListener('vite:preloadError', function (e) {
+          if (reloadOnce()) e.preventDefault();
+        });
+      })();
+    </script>
   </head>
   <body>
     <!--
@@ -63,7 +109,7 @@
       the build replaces this block in those files.
     -->
     <div id="root">
-      <main style="max-width: 40rem; margin: 15vh auto; padding: 0 1rem; font: 16px/1.7 system-ui, sans-serif; color: #5b5d57">
+      <main class="nojs-shell" style="max-width: 40rem; margin: 15vh auto; padding: 0 1rem; font: 16px/1.7 system-ui, sans-serif; color: #5b5d57">
         <h1 style="font-size: 1.5rem; color: #1f201c">YUHA｜AI 写歌，做照片 MV · Create AI Songs &amp; Photo Music Videos</h1>
         <p lang="zh-CN">写下一种心情，生成一首完整的歌：有人声或纯音乐，30 秒到 4 分钟，中文、日文、英文歌词都可以。作品默认私密。</p>
         <p lang="ja">気持ちを書くと、1 曲の歌ができます。ボーカルありでもインストでも、30 秒から 4 分まで。作品は初期設定で非公開です。</p>

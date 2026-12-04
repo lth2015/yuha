@@ -246,13 +246,15 @@ jobs:
       - name: Publish the matching web artifact
         run: |
           set -euo pipefail
-          # Source maps are not published (vite.config.ts). `--delete` below
-          # removes any already in the bucket; this refuses a build that has one.
+          # Source maps are not published (vite.config.ts). The publish step's
+          # `--delete` removes any already in the bucket; this refuses a build that has one.
           if find apps/web/dist -name '*.map' | grep -q .; then
             echo "apps/web/dist contains source maps; refusing to publish them" >&2
             exit 1
           fi
-          aws s3 sync apps/web/dist/ "s3://$WEB_BUCKET/" --delete
+          # Assets first and kept, then the pages with no-cache, then old
+          # assets pruned: see the header of deploy/publish-web.sh.
+          bash deploy/publish-web.sh apps/web/dist "$WEB_BUCKET"
           aws cloudfront create-invalidation \
             --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
             --paths '/*'
