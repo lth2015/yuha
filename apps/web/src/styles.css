@@ -1357,39 +1357,13 @@ textarea.is-full { border-color: var(--danger); }
 .player__time { font-size: var(--t-caption); color: var(--muted); }
 .stages { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; flex-wrap: wrap; }
 
-/* ---------------------------------------------------------------- explore / market */
-.market-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s6); flex-wrap: wrap; }
-.market-head__eyebrow { text-transform: uppercase; letter-spacing: 0.22em; font-size: var(--t-caption); font-weight: 600; color: var(--muted); margin: 0 0 6px; }
-.market-head h1 { margin: 0 0 var(--s2); font-size: clamp(28px, 3vw, 40px); }
-.market-head__sub { color: var(--muted); max-width: 56ch; margin: 0; }
+/* ---------------------------------------------------------------- library controls */
 .chips__divider { width: 1px; height: 22px; background: var(--line); align-self: center; margin: 0 var(--s1); }
 .library-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
 .library-search { display: flex; gap: var(--s2); flex: 1; min-width: 240px; max-width: 420px; margin-left: auto; }
 
-.chart__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
-.chart__row { display: grid; grid-template-columns: 44px 56px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--s4); padding: var(--s2) 14px var(--s2) var(--s2); border-radius: 18px; border: 1px solid transparent; transition: background-color var(--t-ui) var(--ease-ui), border-color var(--t-ui) var(--ease-ui); }
-.chart__row:hover { background: var(--surface); border-color: var(--line); }
-.chart__row.is-active { background: var(--surface); border-color: color-mix(in srgb, var(--petal) 40%, transparent); }
-.chart__row--skeleton { height: 72px; }
-.chart__rank { font-size: var(--t-title); font-weight: 600; text-align: center; color: var(--muted); letter-spacing: -0.02em; }
-.chart__rank--1 { color: var(--link); }
-.chart__rank--2 { color: var(--muted); }
-.chart__rank--3 { color: var(--warning); }
-.chart__play { position: relative; width: 56px; height: 56px; border-radius: var(--r-control); overflow: hidden; padding: 0; border: none; cursor: pointer; background: var(--surface-soft); }
-.chart__play .cover-art { width: 100%; height: 100%; display: block; border-radius: 0; }
-.chart__play-icon { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--t-lead); color: var(--ink); background: rgba(255, 255, 255, 0.55); opacity: 0; transition: opacity var(--t-ui) var(--ease-ui); }
-.chart__play:hover .chart__play-icon, .chart__row.is-active .chart__play-icon { opacity: 1; }
-.chart__meta { display: flex; flex-direction: column; min-width: 0; }
+/* The admin bar chart's title (components/admin/BarChart.tsx). */
 .chart__title { color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chart__artist { color: var(--muted); font-size: var(--t-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chart__tags { display: flex; gap: 6px; }
-.chart__tags .chip { min-height: 26px; padding: 2px 10px; font-size: var(--t-caption); }
-.chart__stats { color: var(--muted); font-size: var(--t-caption); white-space: nowrap; }
-@media (max-width: 720px) {
-  .chart__row { grid-template-columns: 36px 48px minmax(0, 1fr) auto; }
-  .chart__tags, .chart__stats { display: none; }
-  .chart__play { width: 48px; height: 48px; }
-}
 
 /* ---------------------------------------------------------------- song page（editorial spread） */
 .song-page { display: flex; flex-direction: column; gap: var(--s6); }
