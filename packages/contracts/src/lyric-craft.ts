@@ -19,8 +19,21 @@ export function sungLyricLines(lyrics: string): string[] {
     .filter((l) => l && !/^\[[^\]]*\]$/.test(l));
 }
 
+/** Sung lines grouped under the [tag] above them (`''` before any tag). */
+function lyricSections(lyrics: string): Array<{ tag: string; lines: string[] }> {
+  const out: Array<{ tag: string; lines: string[] }> = [{ tag: '', lines: [] }];
+  for (const raw of lyrics.split(/\r?\n/)) {
+    const l = raw.trim();
+    if (!l) continue;
+    const tag = /^\[([^\]]*)\]$/.exec(l);
+    if (tag) out.push({ tag: tag[1]!.trim().toLowerCase(), lines: [] });
+    else out[out.length - 1]!.lines.push(l);
+  }
+  return out.filter((s) => s.lines.length > 0);
+}
+
 export interface LyricCraftCheck {
-  check: 'language' | 'length' | 'sections' | 'hook returns' | 'no digits' | 'no Latin letters';
+  check: 'language' | 'length' | 'sections' | 'hook returns' | 'even lines' | 'no digits' | 'no Latin letters';
   ok: boolean;
   detail: string;
 }
@@ -67,6 +80,27 @@ export function checkLyricCraft(
     ok: brief.durationSeconds < 60 || choruses >= 2 || repeated,
     detail: `${choruses} chorus tag(s)${repeated ? ', repeated lines' : ''}`,
   });
+  /*
+   * "Within a section, keep lines close in length and rhythm." Chinese is
+   * measured in characters and English in words. Japanese is not measured:
+   * how many sung syllables a kanji takes cannot be read off the text, so
+   * any count would flag good lyrics. A section of fewer than three lines
+   * has no pattern to break; one line more than 2.5 times another is the
+   * threshold, set loose on purpose like the length rule's 0.6-1.6.
+   */
+  if (lang === 'zh' || lang === 'en') {
+    const measure = (l: string) =>
+      lang === 'zh' ? (l.match(/\p{Script=Han}/gu) ?? []).length : l.split(/\s+/).filter(Boolean).length;
+    const ragged: string[] = [];
+    for (const section of lyricSections(lyrics)) {
+      const sizes = section.lines.map(measure).filter((n) => n > 0);
+      if (sizes.length < 3) continue;
+      const lo = Math.min(...sizes);
+      const hi = Math.max(...sizes);
+      if (hi > lo * 2.5) ragged.push(`${section.tag || 'untagged'} ${lo}-${hi}`);
+    }
+    checks.push({ check: 'even lines', ok: ragged.length === 0, detail: ragged.length ? ragged.slice(0, 2).join(' / ') : 'none' });
+  }
   const digits = lines.filter((l) => /[0-9０-９]/.test(l));
   checks.push({ check: 'no digits', ok: digits.length === 0, detail: digits.length ? digits.slice(0, 2).join(' / ') : 'none' });
   if (lang !== 'en') {

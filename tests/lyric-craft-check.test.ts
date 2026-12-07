@@ -39,6 +39,28 @@ describe('checkLyricCraft', () => {
     expect(f).toContain('no Latin letters');
   });
 
+  /*
+   * LYRIC_CRAFT: "within a section, keep lines close in length and rhythm".
+   * Measured for Chinese by characters and English by words; not for
+   * Japanese, where a kanji's length in sung syllables cannot be read off
+   * the text (a guess would flag good lyrics).
+   */
+  it('names a section whose lines are far apart in length (Chinese characters, English words)', () => {
+    const even = `[verse]\n路灯一盏盏\n照着回家路\n风吹过窗台\n[chorus]\n${zh(4, '回家')}\n[chorus]\n${zh(4, '回家')}`;
+    const ragged = `[verse]\n灯\n照着回家的路上没有人陪我一起走\n风吹过窗台\n[chorus]\n${zh(4, '回家')}\n[chorus]\n${zh(4, '回家')}`;
+    expect(failed(even, { prompt: '夜班回家', durationSeconds: 60 })).not.toContain('even lines');
+    expect(failed(ragged, { prompt: '夜班回家', durationSeconds: 60 })).toContain('even lines');
+    const en = '[verse]\nrain on the station\nI waited for you there\nsilence\n[chorus]\ngo home\ngo home';
+    expect(failed(en, { prompt: 'rainy station', durationSeconds: 30 })).toContain('even lines');
+  });
+
+  it('does not judge Japanese line lengths, and ignores sections of fewer than three lines', () => {
+    const ja = '[verse]\n雨\n駅のホームで君をずっと待っていた\n傘を開いて\n[chorus]\nかえろう\nかえろう';
+    expect(failed(ja, { prompt: '雨の駅', durationSeconds: 30 })).not.toContain('even lines');
+    const short = '[verse]\n灯\n照着回家的路上没有人陪我一起走\n[chorus]\n回家\n回家';
+    expect(failed(short, { prompt: '夜班回家', durationSeconds: 30 })).not.toContain('even lines');
+  });
+
   it('is the function the comparison script uses, not a copy of it', () => {
     expect(script.checkLyrics).toBe(checkLyricCraft);
     expect(script.lyricLanguage).toBe(lyricLanguage);
