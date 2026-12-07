@@ -222,7 +222,7 @@ export default function Account() {
                 alt={t('acct.qrAlt')}
                 width={190}
                 height={190}
-                style={{ borderRadius: 14, flex: 'none' }}
+                style={{ borderRadius: 'var(--r-control)', flex: 'none' }}
               />
               <div className="stack stack--tight" style={{ minWidth: 220 }}>
                 <strong>{t('acct.mfaStep1')}</strong>
