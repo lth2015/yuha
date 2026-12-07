@@ -26,6 +26,7 @@ import {
   queueState,
   recentGenerationTimings,
   reconcileBalances,
+  type ReconciliationRow,
   reporting,
   setLicenseStatus,
   setSetting,
@@ -127,6 +128,9 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
          */
         deadLetteredMessages: ctx.config.adapters.queue === 'local' ? ops.deadLetteredMessages : null,
         ledgerDiscrepancies: discrepancies.length,
+        // Which accounts, and which counter: the console finds a customer by
+        // email, so a count alone sent the operator to a SQL client.
+        ledgerDrift: await ledgerDrift(discrepancies),
         // What gets listened to (CLAUDE.md keeps play_count for this). Staff only.
         listening,
         // Payments a sweep settled because the webhook never came: a symptom to watch.
@@ -856,6 +860,42 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       .parse(req.query);
     return { items: await listAuditLogs(q) };
   });
+}
+
+/**
+ * One row per counter that disagrees with the ledger, with the account's
+ * address so the operator can open it in the customer console. At most 20:
+ * more than that is an incident, and the count beside it says so.
+ */
+async function ledgerDrift(rows: ReconciliationRow[]) {
+  const shown = rows.slice(0, 20);
+  const ids = [...new Set(shown.map((r) => r.user_id))];
+  const emails = new Map(
+    ids.length
+      ? (await query<{ id: string; email: string | null }>(
+          `SELECT id, email FROM users WHERE id IN (${ids.map(() => '?').join(', ')})`,
+          ids,
+        )).map((u) => [u.id, u.email])
+      : [],
+  );
+  return shown.flatMap((r) =>
+    (
+      [
+        ['granted', r.counter_granted, r.ledger_granted],
+        ['reserved', r.counter_reserved, r.ledger_reserved],
+        ['consumed', r.counter_consumed, r.ledger_consumed],
+      ] as const
+    )
+      .filter(([, recorded, ledger]) => Number(recorded) !== Number(ledger))
+      .map(([counter, recorded, ledger]) => ({
+        userId: r.user_id,
+        email: emails.get(r.user_id) ?? null,
+        batchId: r.batch_id,
+        counter,
+        recorded: Number(recorded),
+        ledger: Number(ledger),
+      })),
+  );
 }
 
 function maskEmail(email: string): string {

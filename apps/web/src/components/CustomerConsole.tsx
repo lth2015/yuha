@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { LEDGER_REASON_MIN } from '@yuha/contracts';
 import { apiFetch } from '../lib/api';
 import { useI18n } from '../lib/i18n';
@@ -96,7 +97,10 @@ function newAttemptKey(): string {
 export function CustomerConsole() {
   const { t, lang } = useI18n();
   const { me, refreshEntitlements } = useSession();
-  const [email, setEmail] = useState('');
+  // /admin/users?email=… opens on that search: the operations board links
+  // each ledger discrepancy here, by the account's address.
+  const [params] = useSearchParams();
+  const [email, setEmail] = useState(() => params.get('email') ?? '');
   const [found, setFound] = useState<{ items: Found[]; more: boolean } | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -138,6 +142,13 @@ export function CustomerConsole() {
       setBusy(false);
     }
   }, [email]);
+
+  const linked = useRef(params.get('email'));
+  useEffect(() => {
+    if (!linked.current) return;
+    linked.current = null;
+    void search();
+  }, [search]);
 
   const open = async (userId: string) => {
     setBusy(true);

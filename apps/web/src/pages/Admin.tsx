@@ -54,6 +54,8 @@ interface Overview {
     /** Null when the queue is SQS: its dead letters are not countable from here. */
     deadLetteredMessages: number | null;
     ledgerDiscrepancies: number;
+    /** Which accounts disagree, on which counter (at most 20 batches). */
+    ledgerDrift?: Array<{ userId: string; email: string | null; batchId: string; counter: 'granted' | 'reserved' | 'consumed'; recorded: number; ledger: number }>;
     /** Published songs by plays. Staff only; never on a customer's track view. */
     listening?: { plays7d: number; top: Array<{ trackId: string; title: string; plays: number }> };
     /** Payments a sweep settled because the webhook never came, and failed repairs (7 days). */
@@ -504,6 +506,27 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
             <span className="small muted">
               {ops.ledgerDiscrepancies > 0 ? t('admin.ops.ledgerBad') : t('admin.ops.ledgerOk')}
             </span>
+            {ops.ledgerDrift && ops.ledgerDrift.length > 0 && (
+              <ul className="ledger-drift">
+                {ops.ledgerDrift.map((d) => (
+                  <li key={`${d.batchId}-${d.counter}`} className="small">
+                    {d.email ? (
+                      <Link to={`/admin/users?email=${encodeURIComponent(d.email)}`}>{d.email}</Link>
+                    ) : (
+                      <span className="muted">{t('admin.ops.drift.noEmail')}</span>
+                    )}
+                    <br />
+                    <span className="muted num">
+                      {t('admin.ops.drift.row', {
+                        counter: t(`admin.ops.drift.${d.counter}`),
+                        recorded: d.recorded,
+                        ledger: d.ledger,
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <Metric label={t('admin.ops.successRate')} m={ops.technicalSuccessRate} />
         </div>
