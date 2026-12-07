@@ -29,17 +29,19 @@ interface Measured {
 }
 
 type QualityMetric = { numerator: number; denominator: number; misses: string[] };
-type QualityReport = Record<'completion' | 'playable' | 'complete' | 'length' | 'lyricsAligned' | 'approval', QualityMetric> & {
+type QualityReport = Record<'completion' | 'playable' | 'complete' | 'length' | 'lyricsAligned' | 'approval' | 'lyricCraft', QualityMetric> & {
   /** Why sung songs missed lyricsAligned, by the reason's first word (packages/db/src/quality.ts). */
   lyricsFallback?: Array<{ reason: string; n: number }>;
   lyricProposals?: { asked: number; aligned: number; heardTooLittle: number; failed: number };
   sceneMvs?: { started: number; ready: number; failed: number; cancelled: number; inProgress: number; failures: { reason: string; n: number }[]; medianMinutesToReady: number | null };
   /** AI BGM delivered/failed by the style asked for, most failures first. */
   bgmByGenre?: Array<{ genre: string; delivered: number; failed: number }>;
+  /** LYRIC_CRAFT rules broken by model-written lyrics, most often first. */
+  lyricCraftBroken?: Array<{ rule: string; n: number }>;
 };
 /** Failures in a row, with no delivery since, that mean the engine is down rather than unlucky. */
 const ENGINE_DOWN_AFTER = 3;
-const QUALITY_ROWS = ['completion', 'playable', 'complete', 'length', 'lyricsAligned', 'approval'] as const;
+const QUALITY_ROWS = ['completion', 'playable', 'complete', 'length', 'lyricsAligned', 'approval', 'lyricCraft'] as const;
 
 interface Overview {
   mode: string;
@@ -54,6 +56,8 @@ interface Overview {
     /** Null when the queue is SQS: its dead letters are not countable from here. */
     deadLetteredMessages: number | null;
     ledgerDiscrepancies: number;
+    /** Which accounts disagree, on which counter (at most 20 batches). */
+    ledgerDrift?: Array<{ userId: string; email: string | null; batchId: string; counter: 'granted' | 'reserved' | 'consumed'; recorded: number; ledger: number }>;
     /** Published songs by plays. Staff only; never on a customer's track view. */
     listening?: { plays7d: number; top: Array<{ trackId: string; title: string; plays: number }> };
     /** Payments a sweep settled because the webhook never came, and failed repairs (7 days). */
@@ -200,11 +204,17 @@ function QualityCard({ q }: { q: NonNullable<Overview['quality']> }) {
           </tbody>
         </table>
       </div>
-      {QUALITY_ROWS.some((row) => q.all.week[row].misses.length > 0) && (
+      {QUALITY_ROWS.some((row) => (q.all.week[row]?.misses.length ?? 0) > 0) && (
         <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
-          {QUALITY_ROWS.filter((row) => q.all.week[row].misses.length > 0).map((row) => (
+          {QUALITY_ROWS.filter((row) => (q.all.week[row]?.misses.length ?? 0) > 0).map((row) => (
             <li key={row} className="num" style={{ overflowWrap: 'anywhere' }}>
-              {t(`admin.quality.${row}`)}: {q.all.week[row].misses.join(', ')}
+              {t(`admin.quality.${row}`)}:{' '}
+              {q.all.week[row]!.misses.map((id, i) => (
+                <span key={id}>
+                  {i > 0 && ', '}
+                  <Link to={`/admin/users?job=${encodeURIComponent(id)}`}>{id}</Link>
+                </span>
+              ))}
             </li>
           ))}
         </ul>
@@ -214,6 +224,12 @@ function QualityCard({ q }: { q: NonNullable<Overview['quality']> }) {
       {(q.all.week.lyricsFallback?.length ?? 0) > 0 && (
         <p className="small muted num" style={{ margin: 0, overflowWrap: 'anywhere' }}>
           {t('admin.quality.lyricsFallback')}: {q.all.week.lyricsFallback!.map((r) => `${r.reason} × ${r.n}`).join(' · ')}
+        </p>
+      )}
+      {/* Which writing rules the model broke this week (docs/LYRICS_MODEL.md): what to fix in the prompt. */}
+      {(q.all.week.lyricCraftBroken?.length ?? 0) > 0 && (
+        <p className="small muted num" style={{ margin: 0, overflowWrap: 'anywhere' }}>
+          {t('admin.quality.lyricCraftBroken')}: {q.all.week.lyricCraftBroken!.map((r) => `${r.rule} × ${r.n}`).join(' · ')}
         </p>
       )}
       {/* "Align it again" (docs/LYRIC_ALIGNMENT.md): only once anyone has asked. */}
@@ -504,6 +520,27 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
             <span className="small muted">
               {ops.ledgerDiscrepancies > 0 ? t('admin.ops.ledgerBad') : t('admin.ops.ledgerOk')}
             </span>
+            {ops.ledgerDrift && ops.ledgerDrift.length > 0 && (
+              <ul className="ledger-drift">
+                {ops.ledgerDrift.map((d) => (
+                  <li key={`${d.batchId}-${d.counter}`} className="small">
+                    {d.email ? (
+                      <Link to={`/admin/users?email=${encodeURIComponent(d.email)}`}>{d.email}</Link>
+                    ) : (
+                      <span className="muted">{t('admin.ops.drift.noEmail')}</span>
+                    )}
+                    <br />
+                    <span className="muted num">
+                      {t('admin.ops.drift.row', {
+                        counter: t(`admin.ops.drift.${d.counter}`),
+                        recorded: d.recorded,
+                        ledger: d.ledger,
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <Metric label={t('admin.ops.successRate')} m={ops.technicalSuccessRate} />
         </div>

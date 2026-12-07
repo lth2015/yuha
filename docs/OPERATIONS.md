@@ -115,6 +115,11 @@ curl -s -H "Authorization: Bearer $STAFF" https://$HOST/v1/admin/reconciliation 
 
 `ok: true` means the per-batch counters agree with the append-only ledger.
 
+The same check is on the console's operations tab (「台账不一致」). When it is
+not zero, the card lists each affected account by email with the counter that
+disagrees (granted / reserved / used) and both values, at most 20 batches;
+the email opens the customer console on that account, where compensation is.
+
 **A discrepancy is never auto-corrected.** It means a bug wrote a counter
 without a matching entry; automatically "fixing" it destroys the evidence needed
 to find the cause. Instead:
