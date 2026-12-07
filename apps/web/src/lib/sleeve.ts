@@ -111,3 +111,17 @@ export function sleeveColors(seed: number, styles?: readonly string[]) {
   const y = 8 + Math.floor(rand() * 84);
   return { lit, body, edge, x, y };
 }
+
+/**
+ * How many notes a sleeve draws at the width it is actually rendered: dense on
+ * a big sleeve, sparse on a small one, so the marks keep the same weight at
+ * every size the grid uses. Unmeasured (0 or undefined) reads as big, which is
+ * what every sleeve drew before the width was measured.
+ *
+ * The sparse score is the dense one's first 34 notes spread over the same
+ * width (`scoreFromSeed`), so a song keeps its opening shape at either size.
+ */
+export function sleeveNoteCount(renderedWidth: number | undefined): number {
+  if (!renderedWidth) return 52;
+  return renderedWidth >= 220 ? 52 : 34;
+}
