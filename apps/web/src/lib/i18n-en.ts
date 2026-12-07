@@ -1026,6 +1026,8 @@ const en: Dict = {
   'admin.quality.sceneMvs': "AI scene MV (last 7 days): started {started} · finished {ready} · failed {failed} · cancelled {cancelled} · median {minutes} min to finish",
   'admin.quality.bgmByGenre': "AI BGM by style (last 7 days, delivered/failed): {list}",
   'admin.quality.approval': 'Kept by the customer (24 h+)',
+  'admin.quality.lyricCraft': 'Model-written lyrics follow the writing rules',
+  'admin.quality.lyricCraftBroken': 'Writing rules broken by model-written lyrics (last 7 days)',
   'admin.quality.noteBuild': '"This build" counts only jobs created by the running {sha}. Cancellations by the customer are not counted. Kept = still there 24 h after delivery, with no problem report.',
   'admin.quality.noteNoBuild': 'This process has no build SHA, so only "all" is shown. Cancellations by the customer are not counted.',
   'admin.invariants.h3': 'Logic rules',

@@ -1,3 +1,4 @@
+import { checkLyricCraft } from '@yuha/contracts';
 import { query } from './pool.js';
 
 /**
@@ -69,6 +70,15 @@ export interface QualityReport {
    * hides that.
    */
   bgmByGenre: Array<{ genre: string; delivered: number; failed: number }>;
+  /**
+   * Delivered sung songs whose words the model wrote (simple mode, no lyrics
+   * from the creator) that follow every LYRIC_CRAFT rule ÷ those songs. The
+   * creator's own lyrics are never judged. Measured on the words the song
+   * was delivered with; nothing is refused on its account.
+   */
+  lyricCraft: QualityMetric;
+  /** The rules those songs broke, most often first. */
+  lyricCraftBroken: Array<{ rule: string; n: number }>;
 }
 
 /** How long a song must have existed before keeping it says anything. */
@@ -85,6 +95,7 @@ interface Row {
   timing: string | null;
   fallback: string | null;
   has_lyrics: number;
+  lyrics: string | null;
   byte_size: number | null;
   duration_ms: number | null;
   reports: number;
@@ -106,13 +117,18 @@ function count(m: QualityMetric, ok: boolean, id: string): void {
  * at songs delivered between `hours + 24` and 24 hours ago, the same span
  * shifted back by the time it takes for keeping a song to mean something.
  */
-export async function qualityReport(params: { hours: number; buildSha?: string | null }): Promise<QualityReport> {
+export async function qualityReport(params: {
+  hours: number;
+  buildSha?: string | null;
+  /** LYRIC_SECONDS_PER_LINE, which sizes the lyric length rule. */
+  lyricSecondsPerLine?: number;
+}): Promise<QualityReport> {
   const build = params.buildSha ? `AND j.build_sha = ?` : '';
   const rows = await query<Row>(
     `SELECT j.id, j.state, j.input, j.finished_at, t.id AS track_id, t.deleted_at,
             JSON_UNQUOTE(JSON_EXTRACT(t.lyric_timings, '$.source')) AS timing,
             JSON_UNQUOTE(JSON_EXTRACT(t.lyric_timings, '$.fallbackReason')) AS fallback,
-            (t.lyrics IS NOT NULL AND t.lyrics <> '') AS has_lyrics,
+            (t.lyrics IS NOT NULL AND t.lyrics <> '') AS has_lyrics, t.lyrics,
             a.byte_size, a.duration_ms,
             (SELECT COUNT(*) FROM issue_reports r WHERE r.track_id = t.id) AS reports
        FROM generation_jobs j
@@ -141,8 +157,11 @@ export async function qualityReport(params: { hours: number; buildSha?: string |
     lyricProposals: { asked: 0, aligned: 0, heardTooLittle: 0, failed: 0 },
     sceneMvs: { started: 0, ready: 0, failed: 0, cancelled: 0, inProgress: 0, failures: [], medianMinutesToReady: null },
     bgmByGenre: [],
+    lyricCraft: metric(),
+    lyricCraftBroken: [],
   };
   const reasons = new Map<string, number>();
+  const broken = new Map<string, number>();
 
   for (const r of rows) {
     const finished = r.finished_at.getTime();
@@ -150,6 +169,10 @@ export async function qualityReport(params: { hours: number; buildSha?: string |
     const input = (typeof r.input === 'string' ? JSON.parse(r.input) : r.input) as {
       durationSeconds?: number;
       instrumental?: boolean;
+      mode?: string;
+      prompt?: string;
+      title?: string | null;
+      lyrics?: string | null;
     };
 
     // Approval runs on its own, shifted window.
@@ -187,7 +210,21 @@ export async function qualityReport(params: { hours: number; buildSha?: string |
     }
 
     count(report.complete, longEnough && (!sung || aligned), r.id);
+
+    const modelWrote = sung && input.mode !== 'custom' && !input.lyrics?.trim() && !!r.lyrics?.trim() && !r.deleted_at;
+    if (modelWrote) {
+      const failed = checkLyricCraft(
+        { prompt: input.prompt?.trim() || (input.title ?? ''), durationSeconds: input.durationSeconds ?? 0 },
+        r.lyrics!,
+        params.lyricSecondsPerLine,
+      ).filter((c) => !c.ok);
+      count(report.lyricCraft, failed.length === 0, r.id);
+      for (const c of failed) broken.set(c.check, (broken.get(c.check) ?? 0) + 1);
+    }
   }
+  report.lyricCraftBroken = [...broken]
+    .map(([rule, n]) => ({ rule, n }))
+    .sort((a, b) => b.n - a.n || a.rule.localeCompare(b.rule));
   const asked = await query<{ status: string; failure: string | null; n: number }>(
     `SELECT status, failure, COUNT(*) AS n FROM lyric_proposals
       WHERE created_at >= UTC_TIMESTAMP(3) - INTERVAL ? HOUR GROUP BY status, failure`,

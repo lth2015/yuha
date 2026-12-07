@@ -96,6 +96,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
   app.get('/v1/admin/overview', { preHandler: staff }, async () => {
     const providerId = ctx.music.capabilities().providerId;
     const build = process.env['BUILD_SHA'] ?? null;
+    const spl = ctx.config.LYRIC_SECONDS_PER_LINE;
     const [ops, cost, revenue, funnel, discrepancies, queue, timings, invariants, qualityAllDay, qualityAllWeek, qualityNowDay, qualityNowWeek, listening, paymentRepairs] = await Promise.all([
       reporting.operationsSnapshot(),
       reporting.costSummary(30),
@@ -106,10 +107,10 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       recentGenerationTimings(providerId, 7),
       checkInvariants(),
       // docs/GENERATION_QUALITY_SPEC.md: all jobs, and this build's alone.
-      qualityReport({ hours: 24 }),
-      qualityReport({ hours: 24 * 7 }),
-      build ? qualityReport({ hours: 24, buildSha: build }) : Promise.resolve(null),
-      build ? qualityReport({ hours: 24 * 7, buildSha: build }) : Promise.resolve(null),
+      qualityReport({ hours: 24, lyricSecondsPerLine: spl }),
+      qualityReport({ hours: 24 * 7, lyricSecondsPerLine: spl }),
+      build ? qualityReport({ hours: 24, buildSha: build, lyricSecondsPerLine: spl }) : Promise.resolve(null),
+      build ? qualityReport({ hours: 24 * 7, buildSha: build, lyricSecondsPerLine: spl }) : Promise.resolve(null),
       reporting.listeningSnapshot(),
       reporting.paymentRepairsSnapshot(),
     ]);

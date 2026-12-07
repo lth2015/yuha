@@ -1043,6 +1043,8 @@ const zh: Dict = {
   'admin.quality.sceneMvs': "AI 场景 MV（近 7 天）：开始 {started} · 完成 {ready} · 失败 {failed} · 取消 {cancelled} · 完成用时中位数 {minutes} 分钟",
   'admin.quality.bgmByGenre': "AI 背景音乐按风格（近 7 天，成功/失败）：{list}",
   'admin.quality.approval': '用户认可度（交付满 24 小时）',
+  'admin.quality.lyricCraft': '模型写的歌词符合写词规则',
+  'admin.quality.lyricCraftBroken': '模型写的歌词违反的规则（近 7 天）',
   'admin.quality.noteBuild': '「当前版本」只算由正在运行的 {sha} 生成的任务。用户自己取消的不计入。认可度 = 交付满 24 小时后仍保留、没被报告问题的歌。',
   'admin.quality.noteNoBuild': '这个进程没有 build SHA，只能显示全部。用户自己取消的不计入。',
   'admin.invariants.h3': '逻辑规则',
