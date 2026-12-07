@@ -3447,7 +3447,9 @@ a.market-track__buy, .market-track__buy .btn { width: fit-content; max-width: 10
 .rights-lookup input { flex: 1; min-width: 0; }
 
 /* Admin: most-played published songs. Long titles wrap; counts stay on the right. */
-.listening-card__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.listening-card__list li { display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; }
-.listening-card__list a { overflow-wrap: anywhere; min-width: 0; }
+/* Each title is a link to the song: a 44px row, so it can be tapped on a phone
+   (check:ui flagged the 27px text link). The rows carry the spacing now. */
+.listening-card__list { margin: 0; padding: 0; list-style: none; display: grid; }
+.listening-card__list li { display: flex; justify-content: space-between; gap: var(--s3); align-items: center; }
+.listening-card__list a { display: flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; min-width: 0; }
 .listening-card__list .num { flex: none; }
