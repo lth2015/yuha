@@ -13,7 +13,7 @@
  * easing tokens; reduced-motion stills it.
  */
 :root {
-  /* the room — brand tokens (yuha-tokens.css) */
+  /* the room — published as brand tokens in public/brand/yuha-tokens.css (tests/brand-tokens.test.ts keeps them equal) */
   /*
    * 蓝调时刻 — the sky after sunset (product owner's photos, 2026-11-29;
    * docs/design/BLUE_HOUR.md). Sampled where no building stood: #aeb4c0 at the

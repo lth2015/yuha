@@ -1,3 +1,9 @@
+/*
+ * YUHA brand tokens, published for use outside the app (share cards, partner
+ * material, design files). The app itself draws from apps/web/src/styles.css;
+ * this file mirrors those values under --yuha-* names, and
+ * tests/brand-tokens.test.ts fails when the two disagree.
+ */
 :root {
   --yuha-bg: #EEF0F5;
   /* 蓝调时刻: the sky, top to bottom (docs/design/BLUE_HOUR.md). */
@@ -7,8 +13,8 @@
   --yuha-surface-soft: #ECEEF4;
   --yuha-ink: #1D2233;
   --yuha-muted: #545B6E;
-  --yuha-line: #D9DCE5;
-  --yuha-control-line: #7A8091;
+  --yuha-line: rgba(29, 34, 51, 0.1);
+  --yuha-control-line: rgba(29, 34, 51, 0.3);
   --yuha-petal: #D4838F;
   --yuha-petal-soft: #F6E1E3;
   --yuha-link: #8C3E52;
@@ -28,11 +34,11 @@
   --yuha-radius-control: 14px;
   --yuha-radius-card: 24px;
   --yuha-radius-sheet: 28px;
-  --yuha-shadow-raised: 0 8px 32px rgb(32 34 31 / 6%);
-  --yuha-duration-press: 100ms;
-  --yuha-duration-ui: 160ms;
-  --yuha-duration-panel: 240ms;
-  --yuha-duration-enter: 480ms;
+  --yuha-shadow-raised: 0 8px 28px rgb(32 34 31 / 8%), 0 1px 3px rgb(32 34 31 / 6%);
+  --yuha-duration-press: 120ms;
+  --yuha-duration-ui: 200ms;
+  --yuha-duration-panel: 320ms;
+  --yuha-duration-enter: 560ms;
   --yuha-ease-out: cubic-bezier(.22,1,.36,1);
   --yuha-ease-ui: cubic-bezier(.2,.8,.2,1);
 }
