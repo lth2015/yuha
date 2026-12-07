@@ -85,7 +85,7 @@ export function Panel({
     <section className="panel">
       {(title || action) && (
         <div className="row row--between" style={{ marginBottom: 'var(--s2)' }}>
-          {title && <h2 style={{ margin: 0, fontSize: 20 }}>{title}</h2>}
+          {title && <h2 style={{ margin: 0, fontSize: 'var(--t-title)' }}>{title}</h2>}
           {action}
         </div>
       )}

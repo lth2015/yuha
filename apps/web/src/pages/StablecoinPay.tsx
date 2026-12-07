@@ -597,7 +597,7 @@ export function StablecoinPay() {
 
       {step === 'install' && (
         <section className="panel stack">
-          <h2 style={{ fontSize: 20, margin: 0 }}>{t('scpay.install.title')}</h2>
+          <h2 style={{ fontSize: 'var(--t-title)', margin: 0 }}>{t('scpay.install.title')}</h2>
           <p className="muted">{t('scpay.install.body')}</p>
           <Link className="btn btn--primary" to={`/checkout/confirm?price=${priceKey}`}>
             {t('scpay.install.useCard')}
@@ -608,7 +608,7 @@ export function StablecoinPay() {
       {step !== 'install' && (
         <section className="panel stack">
           <div className="row row--between">
-            <h2 style={{ fontSize: 20, margin: 0 }}>{t('scpay.wallet.title')}</h2>
+            <h2 style={{ fontSize: 'var(--t-title)', margin: 0 }}>{t('scpay.wallet.title')}</h2>
             {account && (
               <span className="small" style={{ fontFamily: 'var(--mono)' }}>
                 {shorten(account)}
@@ -690,7 +690,7 @@ export function StablecoinPay() {
 
       {quote && (
         <section className="panel stack">
-          <h2 style={{ fontSize: 20, margin: 0 }}>{t('scpay.amount.title')}</h2>
+          <h2 style={{ fontSize: 'var(--t-title)', margin: 0 }}>{t('scpay.amount.title')}</h2>
           <div className="table-wrap">
             <table style={{ minWidth: 0 }}>
               <tbody>
@@ -784,7 +784,7 @@ export function StablecoinPay() {
 
       {step === 'waiting' && (
         <section className="panel stack">
-          <h2 style={{ fontSize: 20, margin: 0 }}>{t('scpay.waiting.title')}</h2>
+          <h2 style={{ fontSize: 'var(--t-title)', margin: 0 }}>{t('scpay.waiting.title')}</h2>
           <p className="muted">{t('scpay.waiting.body')}</p>
           {status?.intent?.state === 'review' && (
             <div className="alert alert--warn" role="alert">
@@ -809,7 +809,7 @@ export function StablecoinPay() {
 
       {step === 'done' && (
         <section className="panel stack">
-          <h2 style={{ fontSize: 20, margin: 0 }}>{t('scpay.done.title')}</h2>
+          <h2 style={{ fontSize: 'var(--t-title)', margin: 0 }}>{t('scpay.done.title')}</h2>
           <p className="muted">{t('scpay.done.body')}</p>
           {explorer && (
             <a className="small" href={explorer} target="_blank" rel="noreferrer noopener">

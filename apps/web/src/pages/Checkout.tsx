@@ -197,7 +197,7 @@ export function CheckoutConfirm() {
 
       <section className="panel stack">
         <div className="row row--between">
-          <h2 style={{ fontSize: 20, margin: 0 }}>{licence ? t(LICENCE_COPY[licence].name) : product.displayName}</h2>
+          <h2 style={{ fontSize: 'var(--t-title)', margin: 0 }}>{licence ? t(LICENCE_COPY[licence].name) : product.displayName}</h2>
           {product.autoRenew ? (
             <Badge tone="badge--warn">{t('checkout.badge.autoRenew')}</Badge>
           ) : (
@@ -283,7 +283,7 @@ export function CheckoutConfirm() {
       {/* SEC-13: the operating entity is disclosed on the payment screen itself. */}
       {disclosure && (
         <section className="panel panel--tight stack stack--tight">
-          <h2 style={{ fontSize: 16, margin: 0 }}>{t('checkout.seller')}</h2>
+          <h2 style={{ fontSize: 'var(--t-lead)', margin: 0 }}>{t('checkout.seller')}</h2>
           <div className="small muted">
             <div>{disclosure.entityName}</div>
             <div>{disclosure.contact}</div>
@@ -304,7 +304,7 @@ export function CheckoutConfirm() {
       )}
 
       <section className="panel stack" aria-labelledby="pay-method-title">
-        <h2 id="pay-method-title" style={{ fontSize: 20, margin: 0 }}>
+        <h2 id="pay-method-title" style={{ fontSize: 'var(--t-title)', margin: 0 }}>
           {t('checkout.method.title')}
         </h2>
         <div className="pay-methods" role="radiogroup" aria-labelledby="pay-method-title">
