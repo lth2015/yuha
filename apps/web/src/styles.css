@@ -3456,3 +3456,7 @@ a.market-track__buy, .market-track__buy .btn { width: fit-content; max-width: 10
 /* The accounts behind a ledger discrepancy, each a link to the customer console. */
 .ledger-drift { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
 .ledger-drift a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+/* Feature switches: name and state on one line, an operator's reason under it. */
+.switch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.switch-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }
+.switch-list__why { flex-basis: 100%; overflow-wrap: anywhere; }

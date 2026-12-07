@@ -56,6 +56,8 @@ interface Overview {
     /** Null when the queue is SQS: its dead letters are not countable from here. */
     deadLetteredMessages: number | null;
     ledgerDiscrepancies: number;
+    /** Every feature switch, effective state, and why one is off (config or an operator). */
+    switches?: Array<{ name: string; on: boolean; cause: 'config' | 'runtime' | null; reason: string | null; changedAt: string | null }>;
     /** Which accounts disagree, on which counter (at most 20 batches). */
     ledgerDrift?: Array<{ userId: string; email: string | null; batchId: string; counter: 'granted' | 'reserved' | 'consumed'; recorded: number; ledger: number }>;
     /** Published songs by plays. Staff only; never on a customer's track view. */
@@ -304,6 +306,41 @@ function InvariantsCard({ rules }: { rules: Array<{ name: string; rule: string; 
 }
 
 /**
+ * Which features are on, and why one is off. Switches are flipped with curl
+ * (docs/OPERATIONS.md §8); this is where the result is seen. Anything an
+ * operator turned off comes first, in red, with their reason and when —
+ * generation paused for an outage and never resumed otherwise looks exactly
+ * like a quiet day.
+ */
+function SwitchesCard({ switches }: { switches: NonNullable<Overview['operations']['switches']> }) {
+  const { t } = useI18n();
+  const rank = (s: (typeof switches)[number]) => (s.cause === 'runtime' ? 0 : s.on ? 2 : 1);
+  const ordered = [...switches].sort((a, b) => rank(a) - rank(b));
+  return (
+    <div className="card stack">
+      <h3>{t('admin.switches.h3')}</h3>
+      <ul className="switch-list">
+        {ordered.map((s) => (
+          <li key={s.name}>
+            <span>{t(`admin.switches.name.${s.name}`)}</span>
+            <strong className="small" style={{ color: s.on ? 'var(--ok)' : s.cause === 'runtime' ? 'var(--danger)' : 'var(--muted)' }}>
+              {s.on ? t('admin.switches.on') : s.cause === 'runtime' ? t('admin.switches.offRuntime') : t('admin.switches.offConfig')}
+            </strong>
+            {s.cause === 'runtime' && (
+              <span className="small muted switch-list__why">
+                {s.reason ?? '—'}
+                {s.changedAt && ` · ${formatJst(s.changedAt, true)}`}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="small muted" style={{ margin: 0 }}>{t('admin.switches.note')}</p>
+    </div>
+  );
+}
+
+/**
  * The generation queue as it stands and as it has run (docs/GENERATION_QUEUE_SPEC.md).
  * The concurrency shown is the one this API process was started with: the
  * production ConfigMap is not in the repository, so this is where it is read.
@@ -547,6 +584,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
 
         <p className="small muted">{t('admin.ops.rateBasis')}</p>
         {overview.quality && <QualityCard q={overview.quality} />}
+        {ops.switches && <SwitchesCard switches={ops.switches} />}
         {ops.invariants && <InvariantsCard rules={ops.invariants} />}
         {ops.queue && <QueueCard q={ops.queue} />}
         <div className="card stack">

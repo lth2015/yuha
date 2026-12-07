@@ -133,6 +133,9 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
         // Which accounts, and which counter: the console finds a customer by
         // email, so a count alone sent the operator to a SQL client.
         ledgerDrift: await ledgerDrift(discrepancies),
+        // Which features are on, and why one is off (runtime switches are set
+        // with curl by the runbook; nothing else showed their state).
+        switches: await runtimeSwitches(ctx),
         // What gets listened to (CLAUDE.md keeps play_count for this). Staff only.
         listening,
         // Payments a sweep settled because the webhook never came: a symptom to watch.
@@ -874,6 +877,46 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       .object({ subjectType: z.string().optional(), subjectId: z.string().optional(), limit: z.coerce.number().max(200).default(100) })
       .parse(req.query);
     return { items: await listAuditLogs(q) };
+  });
+}
+
+/**
+ * Every feature switch, as the product currently applies it. Off has two
+ * causes that call for different people: configuration (a deploy changes it)
+ * or an operator at runtime (PUT /v1/admin/settings, or the NETX pause), in
+ * which case the reason they gave and when are shown. An operator can only
+ * turn a feature off at runtime (`AppContext.features`), so a runtime cause
+ * exists only for a switch that is off.
+ */
+async function runtimeSwitches(ctx: AppContext) {
+  const [effective, settings] = await Promise.all([ctx.features(), listSettings()]);
+  const row = (key: string) => settings.find((s) => s.key === key);
+  const parse = <T,>(v: unknown): T | undefined => {
+    if (v == null) return undefined;
+    if (typeof v !== 'string') return v as T;
+    try {
+      return JSON.parse(v) as T;
+    } catch {
+      return undefined;
+    }
+  };
+  const overridesRow = row('feature_overrides');
+  const overrides = parse<Record<string, unknown>>(overridesRow?.value) ?? {};
+  const netxRow = row(NETX_PAUSE_SETTING);
+  const netx = parse<{ accepting?: boolean }>(netxRow?.value) ?? {};
+  return (Object.keys(effective) as Array<keyof typeof effective>).sort().map((name) => {
+    const on = effective[name];
+    const source = name === 'netxPaymentsEnabled'
+      ? (netx.accepting === false ? netxRow : undefined)
+      : (overrides[name] === false ? overridesRow : undefined);
+    const cause = on ? null : source ? ('runtime' as const) : ('config' as const);
+    return {
+      name,
+      on,
+      cause,
+      reason: cause === 'runtime' ? (source!.reason ?? null) : null,
+      changedAt: cause === 'runtime' ? new Date(source!.updated_at).toISOString() : null,
+    };
   });
 }
 
