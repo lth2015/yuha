@@ -18,8 +18,10 @@
  * a false "referenced" keeps a dead rule, a false "unreferenced" would demand
  * deleting a live one.
  *
- * KNOWN lists what is unreferenced today and is a question rather than a
- * deletion: `.art-panel`, which OPEN_ITEMS leaves to whoever wrote it.
+ * KNOWN is for a class that is unreferenced on purpose — a question rather
+ * than a deletion — with its reason beside it. It is empty: the last entry,
+ * `.art-panel`, turned out to be the home hero's brand card, removed on
+ * purpose on 2026-09-24 (0bf5fd4), whose stylesheet was simply left behind.
  * The test fails on a new unreferenced class, and on a KNOWN entry that is
  * no longer unreferenced, so the list only ever shrinks honestly.
  */
@@ -29,10 +31,7 @@ import { describe, expect, it } from 'vitest';
 
 const WEB = new URL('../apps/web/', import.meta.url).pathname;
 
-const KNOWN: string[] = [
-  // OPEN_ITEMS: ".art-panel is styled and never rendered" — a question for its author.
-  'art-panel__index', 'art-panel__petal', 'art-panel__caption', 'art-panel__line',
-];
+const KNOWN: string[] = [];
 
 function source(): string {
   const out: string[] = [readFileSync(join(WEB, 'index.html'), 'utf8')];

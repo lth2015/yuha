@@ -415,11 +415,11 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-so
  * only here. background-COLOR, never the shorthand — the shorthand resets
  * background-image and takes the sheen layer with it.
  *
- * `.art-panel` and `.plan` are in this list because they are in the flow, and
- * "in the flow is thin" has to be true of everything in the flow or it is not
- * a rule, just a description of two selectors. They were left on `--glass`
- * when the tiers were introduced, which made a pricing card more solid than
- * the panel beside it for no reason either one could state.
+ * `.plan` is in this list because it is in the flow, and "in the flow is
+ * thin" has to be true of everything in the flow or it is not a rule, just a
+ * description of a few selectors. It was left on `--glass` when the tiers
+ * were introduced, which made a pricing card more solid than the panel beside
+ * it for no reason either one could state.
  *
  * `.alert` is the one deliberate exception and keeps `--glass`. It is in the
  * flow, so by the rule above it should be thin — but an alert sits *inside* a
@@ -430,7 +430,6 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-so
  */
 .panel,
 .card,
-.art-panel,
 .plan {
   background-color: var(--glass-sunken);
   -webkit-backdrop-filter: none;
@@ -445,7 +444,6 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-so
 .glass,
 .panel,
 .composer,
-.art-panel,
 .topnav,
 .player-bar,
 .now-playing {
@@ -722,7 +720,6 @@ html:has(.player-bar) { scroll-padding-bottom: 100px; }
   /* Found by the gate, not by eye: six surfaces that blur their backdrop and
      ignored the setting entirely — a song card's play button, its state badges,
      the cover panel, the Now Playing dock. */
-  .art-panel,
   .cover-art__index,
   .song-card__play,
   .song-card__badge,
@@ -1025,29 +1022,6 @@ textarea.is-full { border-color: var(--danger); }
 .composer__cost { font-size: var(--t-body); color: var(--muted); line-height: 1.5; }
 .composer__feedback { min-height: 20px; font-size: var(--t-caption); color: var(--muted); margin: var(--s3) 0 0; }
 .composer__discard { margin-top: var(--s3); }
-
-/* art panel: the brand moment */
-.art-panel {
-  position: relative; isolation: isolate; overflow: hidden;
-  /* depth assigned with the other in-flow surfaces, near the material rule */
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(1.08);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(1.08);
-  border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 var(--glass-spec), inset 0 0 40px rgb(255 255 255 / 4%), var(--shadow-raised);
-  border-radius: 120px 120px var(--r-card) var(--r-card);
-  min-height: 560px; margin-top: 20px;
-  display: flex; flex-direction: column; justify-content: flex-end; padding: var(--s8);
-}
-.art-panel__index { position: absolute; top: var(--s8); left: var(--s8); right: var(--s8); display: flex; justify-content: space-between; font-size: var(--t-caption); letter-spacing: 0.08em; color: var(--faint); }
-.art-panel__petal {
-  position: absolute; left: 16%; top: 90px; width: 62% !important; height: auto;
-  animation: petal-enter 720ms var(--ease-out) both;
-}
-.art-panel__caption { z-index: 1; }
-.art-panel__line { display: block; width: 36px; height: 2px; background: var(--ink); margin-bottom: 18px; }
-.art-panel__caption h2 { font-size: var(--t-heading); font-weight: 500; letter-spacing: -0.02em; margin: 0 0 var(--s2); }
-.art-panel__caption p { font-size: var(--t-caption); color: var(--muted); margin: 0; }
-@keyframes petal-enter { from { opacity: 0; transform: translateY(18px) rotate(-16deg); } to { opacity: 1; transform: translateY(0) rotate(-10deg); } }
 
 /* ---------------------------------------------------------------- wait page */
 /* ---------------------------------------------------------------- recording */
@@ -1996,7 +1970,6 @@ textarea.is-full { border-color: var(--danger); }
 @media (max-width: 1023px) {
   .hero { gap: var(--s8); padding-top: 36px; }
   .hero__title { font-size: 48px; }
-  .art-panel { min-height: 520px; }
   .split { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
@@ -2049,11 +2022,6 @@ textarea.is-full { border-color: var(--danger); }
   .composer { padding: 20px; border-radius: 20px; }
   .composer__row { flex-direction: column-reverse; align-items: stretch; gap: var(--s3); }
   .composer__cost { text-align: center; }
-  .art-panel { margin-top: var(--s8); min-height: 220px; padding: var(--s6); border-radius: var(--r-card); }
-  .art-panel__index { display: none; }
-  .art-panel__petal { width: 52% !important; left: auto; right: -6px; top: 6px; }
-  .art-panel__caption h2 { font-size: var(--t-title); max-width: 160px; }
-  .art-panel__caption p { font-size: var(--t-caption); max-width: 140px; }
   .studio__dials { flex-direction: column; }
   .studio__dial .seg { width: 100%; }
   .studio__submit { flex-direction: column; align-items: stretch; }
@@ -2136,15 +2104,13 @@ textarea.is-full { border-color: var(--danger); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-.hero__copy > :not(.composer, .trial-song),
-.hero > .art-panel {
+.hero__copy > :not(.composer, .trial-song) {
   animation: rise var(--t-enter) var(--ease-spring) both;
 }
 .hero__copy > :nth-child(1) { animation-delay: 40ms; }
 .hero__copy > :nth-child(2) { animation-delay: 100ms; }
 .hero__copy > :nth-child(3) { animation-delay: 160ms; }
 .hero__copy > :nth-child(4) { animation-delay: 220ms; }
-.hero > .art-panel { animation-delay: 140ms; }
 
 /* `style={{ '--i': index }}` in SongCard had no reader. Keys are stable
    across a refetch, so this runs on mount only, not on every poll. */
@@ -2163,8 +2129,7 @@ textarea.is-full { border-color: var(--danger); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__copy > *,
-  .hero > .art-panel {
+  .hero__copy > * {
     animation: none;
   }
 }
