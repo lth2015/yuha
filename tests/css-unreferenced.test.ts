@@ -19,7 +19,7 @@
  * deleting a live one.
  *
  * KNOWN lists what is unreferenced today and is a question rather than a
- * deletion (`.art-panel` — OPEN_ITEMS — and a handful of small leftovers).
+ * deletion: `.art-panel`, which OPEN_ITEMS leaves to whoever wrote it.
  * The test fails on a new unreferenced class, and on a KNOWN entry that is
  * no longer unreferenced, so the list only ever shrinks honestly.
  */
@@ -32,9 +32,6 @@ const WEB = new URL('../apps/web/', import.meta.url).pathname;
 const KNOWN: string[] = [
   // OPEN_ITEMS: ".art-panel is styled and never rendered" — a question for its author.
   'art-panel__index', 'art-panel__petal', 'art-panel__caption', 'art-panel__line',
-  // Small leftovers, each a rule or two; not yet looked at one by one.
-  'linklike', 'section-head__more', 'field-count', 'seg--wide', 'state-note', 'chips__divider',
-  'song-spread__actions-end', 'song-page__hero', 'song-page__art', 'market-hero__note',
 ];
 
 function source(): string {

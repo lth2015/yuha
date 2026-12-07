@@ -267,7 +267,6 @@ p { margin: 0 0 var(--s4); }
 .muted { color: var(--muted); }
 .num { font-variant-numeric: tabular-nums; }
 code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-soft); border-radius: 6px; padding: 1px 6px; }
-.linklike { background: none; border: none; padding: 0; color: var(--link); font: inherit; cursor: pointer; text-decoration: underline; }
 .sr-only, .visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 ::selection { background: var(--petal-soft); }
 
@@ -780,8 +779,6 @@ html:has(.player-bar) { scroll-padding-bottom: 100px; }
 .studio__head h1 { display: inline-flex; align-items: center; gap: 10px; }
 .pricing__art { width: 150px; height: auto; margin: 0 auto var(--s2); }
 .empty__art { width: 130px; height: auto; margin: 0 auto var(--s3); }
-.section-head__more { font-size: var(--t-body); font-weight: 500; color: var(--muted); }
-.section-head__more:hover { color: var(--link); }
 
 /* Five screens end here when there is nothing yet — the library, search with
    no match, a project, the plan grid, 404 — and it was a flat grey column
@@ -879,7 +876,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, .btn:focus-vi
   outline: 2px solid var(--focus); outline-offset: 3px;
 }
 input:disabled { opacity: var(--o-disabled); }
-.field-count { text-align: right; font-size: var(--t-caption); color: var(--muted); margin-top: var(--s1); }
 .checkbox-row { display: flex; align-items: flex-start; gap: 10px; margin: var(--s2) 0; }
 .checkbox-row input[type='checkbox'] { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--ink); flex: none; }
 .checkbox-row label { margin: 0; font-weight: 400; }
@@ -946,7 +942,6 @@ input[type='range'] { width: 100%; accent-color: var(--ink); min-height: var(--t
 .badge--accent { color: var(--link); border-color: color-mix(in srgb, var(--petal) 55%, transparent); background-color: var(--petal-soft); }
 
 .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-control); background: var(--surface-soft); border: 1px solid var(--line); }
-.seg--wide { display: flex; }
 .seg__btn { min-height: 38px; padding: 6px 18px; border: none; border-radius: 11px; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; flex: 1; white-space: nowrap; }
 .seg__btn.is-active {
   background: var(--surface-solid);
@@ -1101,7 +1096,6 @@ textarea.is-full { border-color: var(--danger); }
 @media (prefers-reduced-motion: reduce) {
   .wait-page__rail .is-current .status-dot { animation: none; }
 }
-.state-note { font-size: var(--t-body); color: var(--danger); margin-bottom: var(--s4); }
 
 /* The 18+ / terms affirmation. Warm rather than alarming — it is a question,
    not an error — but it has to read as the first thing on the page. */
@@ -1358,7 +1352,6 @@ textarea.is-full { border-color: var(--danger); }
 .stages { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------------- library controls */
-.chips__divider { width: 1px; height: 22px; background: var(--line); align-self: center; margin: 0 var(--s1); }
 .library-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
 .library-search { display: flex; gap: var(--s2); flex: 1; min-width: 240px; max-width: 420px; margin-left: auto; }
 
@@ -1436,7 +1429,6 @@ textarea.is-full { border-color: var(--danger); }
   gap: var(--s3) var(--s6); flex-wrap: wrap; margin: 0 0 var(--s4);
 }
 .song-spread__actions-main,
-.song-spread__actions-end { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .song-spread__note { font-size: var(--t-caption); color: var(--muted); margin: 0 0 var(--s2); }
 /*
  * A song written for somebody opens with them (docs/GIFT_AND_SHARE_SPEC.md):
@@ -2062,8 +2054,6 @@ textarea.is-full { border-color: var(--danger); }
   .art-panel__petal { width: 52% !important; left: auto; right: -6px; top: 6px; }
   .art-panel__caption h2 { font-size: var(--t-title); max-width: 160px; }
   .art-panel__caption p { font-size: var(--t-caption); max-width: 140px; }
-  .song-page__hero { flex-direction: column; }
-  .song-page__art { width: min(220px, 60%); margin: 0 auto; }
   .studio__dials { flex-direction: column; }
   .studio__dial .seg { width: 100%; }
   .studio__submit { flex-direction: column; align-items: stretch; }
@@ -3320,7 +3310,6 @@ textarea.is-full { border-color: var(--danger); }
   .market-hero { grid-template-columns: 1fr; }
   .market-hero__art { max-width: 240px; justify-self: center; }
 }
-.market-hero .market-hero__note { margin-top: 20px; color: var(--muted); font-size: var(--t-body); }
 .market-filters {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
