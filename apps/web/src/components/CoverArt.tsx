@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { songWarmth, type Mood, type VocalMode } from '@yuha/contracts';
 import { useI18n } from '../lib/i18n';
 import { scoreFromSeed } from '../lib/score';
 import { Score } from './Score';
-import { sleeveColors } from '../lib/sleeve';
+import { sleeveColors, sleeveNoteCount } from '../lib/sleeve';
 
 /**
  * The sleeve.
@@ -57,27 +57,47 @@ export function CoverArt({
   const { t } = useI18n();
   const warmth = useMemo(() => songWarmth({ mood, styles, vocalMode }), [mood, styles, vocalMode]);
   const key = (styles ?? []).join('\u0000');
-  const art = useMemo(() => {
+  /*
+   * Denser on a big sleeve, sparser on a small one — decided by the width the
+   * sleeve is drawn at. It used to read the `size` prop, an upper bound almost
+   * no caller passes, so a 150px phone sleeve drew the 320px sleeve's notes.
+   * Only the count is state, so a resize that stays on one side of the
+   * threshold re-renders nothing.
+   */
+  const ref = useRef<HTMLSpanElement>(null);
+  const [notes, setNotes] = useState(() => sleeveNoteCount(size));
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setNotes(sleeveNoteCount(el.getBoundingClientRect().width));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const field = useMemo(() => {
     const { lit, body, edge, x, y } = sleeveColors(seed, styles);
-    const field = `radial-gradient(120% 100% at ${x}% ${y}%, ${lit} 0%, ${body} 60%, ${edge} 100%)`;
-    // Denser on a big sleeve, sparser on a small one, so the marks keep the
-    // same visual weight at every size the grid uses.
-    const notes = (size ?? 320) >= 220 ? 52 : 34;
-    return { field, score: scoreFromSeed(seed, notes) };
+    return `radial-gradient(120% 100% at ${x}% ${y}%, ${lit} 0%, ${body} 60%, ${edge} 100%)`;
     // `key` stands in for `styles`: the array identity changes on every render
     // of a parent that maps over a list, and the colours must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seed, size, key]);
+  }, [seed, key]);
+  const score = useMemo(() => scoreFromSeed(seed, notes), [seed, notes]);
 
   return (
     <span
+      ref={ref}
+      // How many notes the canvas below drew: a canvas cannot be counted from
+      // outside, and the count is the thing this component decides.
+      data-notes={notes}
       className={`cover-art${className ? ` ${className}` : ''}${playing ? ' is-playing' : ''}`}
-      style={{ background: art.field, width: '100%', maxWidth: size, aspectRatio: '1 / 1' }}
+      style={{ background: field, width: '100%', maxWidth: size, aspectRatio: '1 / 1' }}
       role="img"
       aria-label={t('cover.aria', { title })}
     >
       <Score
-        score={art.score}
+        score={score}
         compact
         height="52%"
         className="cover-art__score"
