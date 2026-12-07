@@ -480,6 +480,12 @@ curl -X PUT https://$HOST/v1/admin/settings/feature_overrides \
   -d '{"value": {"generationEnabled": false}, "reason": "provider outage, ref INC-123"}'
 ```
 
+The console's operations tab shows the result on the **运行开关 / 機能スイッチ /
+Feature switches** card: every feature, on or off, and for one an operator
+turned off, the reason given and when — first and in red. Resume with the same
+call and `"value": {}` once the incident is over; the card is how anyone can
+tell that it has not been.
+
 ### Pausing NETX
 
 Console → 運用指標 → NETX card, with a reason; or:
