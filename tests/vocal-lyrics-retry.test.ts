@@ -44,6 +44,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetData();
   asked = [];
+  logged = [];
   intentLyrics = 'drop';
   answer = () => ({ status: 'ok', lyrics: WRITTEN, requestId: null, usage });
 });
@@ -51,6 +52,10 @@ afterAll(async () => {
   await h?.close();
   await teardown();
 });
+
+type Logged = { level: string; msg: string; fields?: Record<string, unknown> };
+let logged: Logged[] = [];
+const craft = () => logged.filter((l) => l.msg === 'model-written lyrics break craft rules');
 
 async function make(user: TestUser, body: Record<string, unknown> = {}) {
   const res = await h.app.inject({
@@ -64,7 +69,7 @@ async function make(user: TestUser, body: Record<string, unknown> = {}) {
   const rows = await withTx((tx) => claimOutboxBatch(50, tx));
   for (const row of rows) await h.ctx.queue.send({ body: { ...row.payload, outboxId: row.id, eventType: row.event_type } });
   for (let i = 0; i < 6; i += 1) {
-    await runJobStep({ ctx: h.ctx, owner: `lr-${i}`, log: () => undefined }, jobId);
+    await runJobStep({ ctx: h.ctx, owner: `lr-${i}`, log: (level, msg, fields) => void logged.push({ level, msg, fields }) }, jobId);
     const t = await queryOne<{ lyrics: string | null }>(`SELECT lyrics FROM tracks WHERE job_id = ?`, [jobId]);
     if (t) return t;
   }
@@ -103,5 +108,35 @@ describe('asks nothing extra', () => {
     await make(user, { mode: 'custom', lyrics: '我自己写的歌词\n第二行' });
     await make(user, { instrumental: true });
     expect(asked).toHaveLength(0);
+  });
+});
+
+/*
+ * What the models write for real people is measured against the rules they
+ * are given (LYRIC_CRAFT), so the rate of digits, missing choruses and
+ * wrong-sized lyrics is a number in the logs rather than a guess from twelve
+ * fixed briefs. Measured only: nothing is changed or refused on its account.
+ */
+describe('model-written lyrics are checked against the craft rules', () => {
+  it('logs the rules broken by what the intent wrote, and still sings it', async () => {
+    intentLyrics = 'keep';
+    const user = await h.createUser({ credits: 3 });
+    const track = await make(user);
+    expect(track.lyrics).toBe('模型写的歌词\n第二行');
+    expect(craft()).toHaveLength(1);
+    expect(craft()[0]!.fields).toMatchObject({ source: 'intent', lines: 2 });
+    expect(craft()[0]!.fields!['failed']).toContain('sections');
+  });
+
+  it('marks lyrics from the second attempt as the retry', async () => {
+    const user = await h.createUser({ credits: 3 });
+    await make(user);
+    expect(craft().map((l) => l.fields!['source'])).toEqual(['retry']);
+  });
+
+  it('does not judge what the creator wrote', async () => {
+    const user = await h.createUser({ credits: 3 });
+    await make(user, { mode: 'custom', lyrics: '我自己写的歌词\n第2行' });
+    expect(craft()).toEqual([]);
   });
 });

@@ -25,6 +25,14 @@
 逐首读过：luna 的歌词更短、更像歌，副歌有一句能记住的话，细节来自描述本身（「七号线慢慢驶向终点」「コンビニの水はぬるく」）。
 nano 用了新规则仍然偏长、偏散。
 
+### 生产里的同一套检查
+
+这些自动检查（`checkLyricCraft`，`packages/providers/src/text/lyric-craft.ts`）现在也在 worker 里跑：
+模型为真实用户写的歌词（简单模式的 intent，或补写的那一次），每违反一条规则就记一行
+`model-written lyrics break craft rules`，字段 `source`（`intent` / `retry`）、`lines`、`failed`（违反的规则名）。
+只记录、不拦截，歌照样按这些词唱；用户自己写的词不检查。比较脚本 `pnpm lyrics:compare` 用的是同一个函数，
+不是副本。一分钟以下的歌不要求副歌回来（写词规则本身就只对一分钟以上的歌这样要求）。
+
 另外，luna 用同一套提示词生成歌曲参数（`extractIntent`，首页简单模式的歌词就在这一步写）也正常返回，
 带不带 `response_format` 都可以，约 12 秒。
 

@@ -23,7 +23,7 @@ import {
   withTx,
   type JobRow,
 } from '@yuha/db';
-import { checkLyrics, checkPrompt, fetchAudio, HttpMusicProvider, type MusicAudioRef } from '@yuha/providers';
+import { checkLyricCraft, checkLyrics, checkPrompt, fetchAudio, sungLyricLines, HttpMusicProvider, type MusicAudioRef } from '@yuha/providers';
 
 export interface PipelineDeps {
   ctx: AppContext;
@@ -240,6 +240,7 @@ async function submitJob(deps: PipelineDeps, job: JobRow): Promise<void> {
     log('warn', 'model-written lyrics failed screening; dropped', { jobId: job.id });
     resolvedLyrics = null;
   }
+  let lyricSource: 'intent' | 'retry' | null = resolvedLyrics && !input.lyrics ? 'intent' : null;
   /*
    * Vocals asked for and no words to sing: the intent came back without
    * lyrics, or its lyrics failed the screen. The engine would hum — a
@@ -255,6 +256,32 @@ async function submitJob(deps: PipelineDeps, job: JobRow): Promise<void> {
       styles: input.styles ?? [],
       durationSeconds: input.durationSeconds,
     });
+    if (resolvedLyrics) lyricSource = 'retry';
+  }
+  /*
+   * What the model wrote for this person, held against the rules it was given
+   * (LYRIC_CRAFT): digits, a missing or unreturned chorus, the wrong language,
+   * lyrics sized for a different song. Measured, not enforced — the words are
+   * sung either way — so how often production's models break each rule is a
+   * count in the logs rather than a guess from the comparison briefs. Only on
+   * a fresh intent, so a retried job is not counted twice; never the
+   * creator's own words.
+   */
+  if (askText && resolvedLyrics && lyricSource) {
+    const failed = checkLyricCraft(
+      // The language is the description's; a song described only by its title is asked in that.
+      { prompt: input.prompt.trim() || (input.title ?? ''), durationSeconds: input.durationSeconds },
+      resolvedLyrics,
+      ctx.config.LYRIC_SECONDS_PER_LINE,
+    ).filter((c) => !c.ok);
+    if (failed.length) {
+      log('info', 'model-written lyrics break craft rules', {
+        jobId: job.id,
+        source: lyricSource,
+        lines: sungLyricLines(resolvedLyrics).length,
+        failed: failed.map((c) => c.check),
+      });
+    }
   }
   // A BGM keeps its template; a note's English words are appended to the brief.
   const base =

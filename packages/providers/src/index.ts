@@ -25,6 +25,7 @@ export { STORYBOARD_SYSTEM, parseStoryboard, type StoryboardPlan, type Storyboar
 export { TokenStarsTextProvider, type TokenStarsConfig } from './text/tokenstars.js';
 export { LocalTextProvider } from './text/local.js';
 export { AnthropicTextProvider, type AnthropicTextConfig } from './text/anthropic.js';
+export { checkLyricCraft, lyricLanguage, sungLyricLines, type LyricCraftCheck } from './text/lyric-craft.js';
 export {
   checkLyrics,
   checkPrompt,
