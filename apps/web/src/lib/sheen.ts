@@ -14,7 +14,7 @@
  * rendering bug.
  */
 
-const SHEEN_TARGETS = '.panel, .glass, .glass--raised, .composer, .art-panel';
+const SHEEN_TARGETS = '.panel, .glass, .glass--raised, .composer';
 
 export function startSheen(): () => void {
   if (typeof window === 'undefined') return () => {};
