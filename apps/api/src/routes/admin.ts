@@ -21,6 +21,7 @@ import {
   listSettings,
   markAccountDeletionVerified,
   query,
+  queryOne,
   checkInvariants,
   qualityReport,
   queueState,
@@ -296,6 +297,19 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       [q.state ?? null, q.state ?? null, q.userId ?? null, q.userId ?? null, q.limit],
     );
     return { items: rows };
+  });
+
+  /**
+   * Whose job this is. The quality card lists the jobs that missed by id, and
+   * the customer console finds an account by email only, so a listed miss
+   * could not be opened. A job id is not a search — it names one row and
+   * enumerates nothing — so, unlike the email search, it is not audited.
+   */
+  app.get('/v1/admin/jobs/:id/owner', { preHandler: staff }, async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const job = await queryOne<{ user_id: string }>(`SELECT user_id FROM generation_jobs WHERE id = ?`, [id]);
+    if (!job) throw new AppError('NOT_FOUND', 'no such job');
+    return { userId: job.user_id };
   });
 
   /** Per-job upstream cost trail (AI-06). */

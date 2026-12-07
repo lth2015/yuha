@@ -208,7 +208,13 @@ function QualityCard({ q }: { q: NonNullable<Overview['quality']> }) {
         <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
           {QUALITY_ROWS.filter((row) => (q.all.week[row]?.misses.length ?? 0) > 0).map((row) => (
             <li key={row} className="num" style={{ overflowWrap: 'anywhere' }}>
-              {t(`admin.quality.${row}`)}: {q.all.week[row]!.misses.join(', ')}
+              {t(`admin.quality.${row}`)}:{' '}
+              {q.all.week[row]!.misses.map((id, i) => (
+                <span key={id}>
+                  {i > 0 && ', '}
+                  <Link to={`/admin/users?job=${encodeURIComponent(id)}`}>{id}</Link>
+                </span>
+              ))}
             </li>
           ))}
         </ul>

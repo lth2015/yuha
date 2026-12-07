@@ -150,6 +150,10 @@ export function CustomerConsole() {
     void search();
   }, [search]);
 
+  // /admin/users?job=… opens the account a job belongs to: the quality card
+  // lists the jobs that missed by id, and an id is not an email to search.
+  const linkedJob = useRef(params.get('job'));
+
   const open = async (userId: string) => {
     setBusy(true);
     setError(null);
@@ -162,6 +166,21 @@ export function CustomerConsole() {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    const job = linkedJob.current;
+    if (!job) return;
+    linkedJob.current = null;
+    void (async () => {
+      try {
+        const { userId } = await apiFetch<{ userId: string }>(`/v1/admin/jobs/${encodeURIComponent(job)}/owner`);
+        await open(userId);
+      } catch (err) {
+        setError(err);
+      }
+    })();
+    // Once, on arrival; `open` is a fresh closure every render.
+  }, []);
 
   /** Re-read the open record and keep the search row's figures in step. */
   const refresh = async () => {

@@ -460,6 +460,7 @@ never from a token claim.
 | `GET /v1/admin/overview` | support | Operations, cost, revenue, funnel |
 | `GET /v1/admin/jobs` | support | Job search |
 | `GET /v1/admin/jobs/:id/costs` | support | Per-job upstream cost trail |
+| `GET /v1/admin/jobs/:id/owner` | support | `{ userId }` of the account a job belongs to (opens a quality-card miss in the customer console) |
 | `GET /v1/admin/rights-cases` | support | Case queue (reporter email masked below admin) |
 | `POST /v1/admin/rights-cases/:id/resolve` | **admin** | Dismiss / uphold / restore |
 | `GET /v1/admin/settings` · `PUT /v1/admin/settings/:key` | **admin** | Runtime switches |
