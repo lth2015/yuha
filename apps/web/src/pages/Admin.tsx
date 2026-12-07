@@ -143,7 +143,7 @@ function Metric({ label, m, percent = true }: { label: string; m: Measured; perc
         </>
       ) : (
         <>
-          <strong className="num" style={{ fontSize: 24 }}>
+          <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
             {percent ? `${(m.value * 100).toFixed(1)}%` : m.value.toFixed(1)}
           </strong>
           <span className="small muted">
@@ -446,7 +446,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
         <div className="grid">
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.ops.outbox')}</span>
-            <strong className="num" style={{ fontSize: 24 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
               {ops.oldestPendingOutboxSeconds === null
                 ? '—'
                 : t('admin.seconds', { n: ops.oldestPendingOutboxSeconds })}
@@ -454,7 +454,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
           </div>
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.ops.webhook')}</span>
-            <strong className="num" style={{ fontSize: 24 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
               {ops.webhookBacklog}
             </strong>
           </div>
@@ -462,14 +462,14 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
             <span className="small muted">{t('admin.ops.stale')}</span>
             <strong
               className="num"
-              style={{ fontSize: 24, color: ops.staleUnknownJobs > 0 ? 'var(--warning)' : undefined }}
+              style={{ fontSize: 'var(--t-heading)', color: ops.staleUnknownJobs > 0 ? 'var(--warning)' : undefined }}
             >
               {ops.staleUnknownJobs}
             </strong>
           </div>
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.ops.dlq')}</span>
-            <strong className="num" style={{ fontSize: 24 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
               {ops.deadLetteredMessages ?? '—'}
             </strong>
             {ops.deadLetteredMessages === null && <span className="small muted">{t('admin.ops.dlqElsewhere')}</span>}
@@ -481,7 +481,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
             return (
               <div className="card" style={{ gap: 4 }}>
                 <span className="small muted">{t('admin.ops.repairs')}</span>
-                <strong className="num" style={{ fontSize: 24, color: bad ? 'var(--warning)' : undefined }}>{settled}</strong>
+                <strong className="num" style={{ fontSize: 'var(--t-heading)', color: bad ? 'var(--warning)' : undefined }}>{settled}</strong>
                 <span className="small muted">
                   {t('admin.ops.repairsSplit', { c: r.checkouts7d, s: r.subscriptions7d })}
                   {r.failed7d > 0 && <> · {t('admin.ops.repairsFailed', { n: r.failed7d })}</>}
@@ -495,7 +495,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
             <strong
               className="num"
               style={{
-                fontSize: 24,
+                fontSize: 'var(--t-heading)',
                 color: ops.ledgerDiscrepancies > 0 ? 'var(--danger)' : 'var(--ok)',
               }}
             >
@@ -568,13 +568,13 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
         <div className="grid">
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.cost.actual')}</span>
-            <strong className="num" style={{ fontSize: 24 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
               {formatMoney(overview.cost.actualCostMinor, overview.cost.currency)}
             </strong>
           </div>
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.cost.modelled')}</span>
-            <strong className="num" style={{ fontSize: 24, color: 'var(--muted)' }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)', color: 'var(--muted)' }}>
               {formatMoney(overview.cost.estimatedCostMinor, overview.cost.currency)}
             </strong>
             {/* §11.2: modelled cost is never added to the invoiced figure. */}
@@ -582,7 +582,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
           </div>
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.cost.failures')}</span>
-            <strong className="num" style={{ fontSize: 24 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
               {formatMoney(overview.cost.billableFailureCostMinor, overview.cost.currency)}
             </strong>
             <span className="small muted">{t('admin.cost.notBilled')}</span>
@@ -591,7 +591,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
           <Metric label={t('admin.cost.perAdopted')} m={overview.cost.costPerAdoptedResult} percent={false} />
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.cost.exportsAdopted')}</span>
-            <strong className="num" style={{ fontSize: 24 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
               {overview.cost.exportCount} / {overview.cost.adoptedCount}
             </strong>
             <span className="small muted">{t('admin.cost.downloadNote')}</span>
@@ -604,7 +604,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
         <div className="grid">
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.rev.grossLabel')}</span>
-            <strong className="num" style={{ fontSize: 20 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-title)' }}>
               {formatMoney(overview.revenue.grossMinor, overview.revenue.currency)}
             </strong>
             <span className="small muted num">
@@ -616,7 +616,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
           </div>
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.rev.paidOrders')}</span>
-            <strong className="num" style={{ fontSize: 24 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
               {overview.revenue.paidOrderCount}
             </strong>
           </div>
@@ -625,7 +625,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
             <strong
               className="num"
               style={{
-                fontSize: 24,
+                fontSize: 'var(--t-heading)',
                 color: overview.revenue.ungrantedPaidOrders > 0 ? 'var(--danger)' : 'var(--ok)',
               }}
             >
@@ -635,7 +635,7 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
           </div>
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.rev.refundDispute')}</span>
-            <strong className="num" style={{ fontSize: 24 }}>
+            <strong className="num" style={{ fontSize: 'var(--t-heading)' }}>
               {overview.revenue.refundCount} / {overview.revenue.disputeCount}
             </strong>
           </div>

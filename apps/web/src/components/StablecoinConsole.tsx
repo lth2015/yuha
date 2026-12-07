@@ -258,7 +258,7 @@ export function StablecoinConsole() {
       {!mayDecide && <p className="small muted">{t('admin.sc.readOnly')}</p>}
 
       {/* ---------------------------------------------- payments in review */}
-      <h3 style={{ fontSize: 16, margin: 0 }}>{t('admin.sc.review.h3')}</h3>
+      <h3 style={{ fontSize: 'var(--t-lead)', margin: 0 }}>{t('admin.sc.review.h3')}</h3>
       <p className="small muted" style={{ margin: 0 }}>
         {t('admin.sc.review.note')}
       </p>
@@ -343,7 +343,7 @@ export function StablecoinConsole() {
       )}
 
       {/* ------------------------------------------- money with no order */}
-      <h3 style={{ fontSize: 16, margin: 0 }}>{t('admin.sc.orphan.h3')}</h3>
+      <h3 style={{ fontSize: 'var(--t-lead)', margin: 0 }}>{t('admin.sc.orphan.h3')}</h3>
       <p className="small muted" style={{ margin: 0 }}>
         {t('admin.sc.orphan.note')}
       </p>
@@ -415,7 +415,7 @@ export function StablecoinConsole() {
       )}
 
       {/* ------------------------------------------------- refunds owed */}
-      <h3 style={{ fontSize: 16, margin: 0 }}>{t('admin.sc.owed.h3')}</h3>
+      <h3 style={{ fontSize: 'var(--t-lead)', margin: 0 }}>{t('admin.sc.owed.h3')}</h3>
       <p className="small muted" style={{ margin: 0 }}>
         {t('admin.sc.owed.note')}
       </p>
@@ -453,7 +453,7 @@ export function StablecoinConsole() {
       )}
 
       {/* ---------------------------------------------- monthly export */}
-      <h3 style={{ fontSize: 16, margin: 0 }}>{t('admin.sc.export.h3')}</h3>
+      <h3 style={{ fontSize: 'var(--t-lead)', margin: 0 }}>{t('admin.sc.export.h3')}</h3>
       <p className="small muted" style={{ margin: 0 }}>
         {t('admin.sc.export.note')}
       </p>

@@ -169,7 +169,7 @@ const surfaces = src.tokushoho === undefined ? [] : [
     // The 最終確認画面 carries the seller block too, and is the screen the
     // statute actually cares about — a buyer reaches it holding a card.
     label: 'checkout seller block (Checkout.tsx)',
-    text: src.checkout && sliceOf(src.checkout, "<h2 style={{ fontSize: 16, margin: 0 }}>{t('checkout.seller')}", '</section>'),
+    text: src.checkout && sliceOf(src.checkout, "{t('checkout.seller')}</h2>", '</section>'),
     marker: 'disclosure.',
     mustContain: ['disclosure.entityName', 'disclosure.contact'],
   },
