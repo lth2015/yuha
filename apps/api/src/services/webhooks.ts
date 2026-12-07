@@ -1123,6 +1123,23 @@ function numberToDate(v: unknown): Date | null {
 }
 
 /**
+ * A repair is a symptom: each one means a Stripe delivery never reached us.
+ * Recorded as an event so the operations board can count them
+ * (`paymentRepairsSnapshot`); a log line alone was seen by nobody. `.catch`:
+ * the money is already settled, and failing to record that must not undo the
+ * sweep's work or stop it reaching the next order.
+ */
+async function recordRepair(ctx: AppContext, kind: 'checkout' | 'subscription', order: OrderRow): Promise<void> {
+  await trackEvent({
+    name: 'payment_settled_by_sweep',
+    userRef: order.user_id,
+    props: { kind, order_id: order.id },
+    runMode: ctx.config.mode,
+    isInternal: ctx.config.isDemo,
+  }).catch(() => undefined);
+}
+
+/**
  * Reconciliation sweep: orders the provider settled and never told us about.
  *
  * `recoverUngrantedOrders` below starts from `status = 'paid'`, so it can only
@@ -1186,6 +1203,7 @@ export async function reconcilePendingCheckouts(
           data: { object: { id: sessionId } },
         });
         settled += 1;
+        await recordRepair(ctx, 'checkout', order);
       } else if (live.status === 'expired') {
         // The customer never paid and never will on this session. Closing it
         // keeps the sweep's working set from growing without bound.
@@ -1255,7 +1273,9 @@ export async function reconcileUngrantedSubscriptions(ctx: AppContext, limit = 5
     // sweep is the only repair for a lost `invoice.paid`, so one order that
     // throws must not stop it reaching the others.
     try {
-      repaired += await reconcileOneSubscription(ctx, order);
+      const granted = await reconcileOneSubscription(ctx, order);
+      repaired += granted;
+      if (granted > 0) await recordRepair(ctx, 'subscription', order);
     } catch (err) {
       // `.catch` for the reason given in `reconcilePendingCheckouts`: recording
       // a failure must not be able to cause one.

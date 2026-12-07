@@ -371,6 +371,40 @@ export async function listeningSnapshot(limit = 10): Promise<ListeningSnapshot> 
   };
 }
 
+/**
+ * Money the sweeps settled because Stripe's webhook never told us
+ * (`payment_settled_by_sweep`), and repairs that themselves failed, over the
+ * last seven days. A repair is the symptom, not the cure: one or two are a
+ * blip, a run of them means deliveries are not arriving and the sweep is doing
+ * the webhook's job. Nothing else an operator reads can show that —
+ * `WebhookBacklog` counts events that did arrive.
+ */
+export interface PaymentRepairsSnapshot {
+  checkouts7d: number;
+  subscriptions7d: number;
+  failed7d: number;
+}
+
+export async function paymentRepairsSnapshot(): Promise<PaymentRepairsSnapshot> {
+  const row = await queryOne<Record<string, unknown>>(
+    `SELECT
+       SUM(name = 'payment_settled_by_sweep'
+           AND JSON_UNQUOTE(JSON_EXTRACT(props, '$.kind')) = 'checkout')      AS checkouts,
+       SUM(name = 'payment_settled_by_sweep'
+           AND JSON_UNQUOTE(JSON_EXTRACT(props, '$.kind')) = 'subscription')  AS subscriptions,
+       SUM(name IN ('reconcile_checkout_failed', 'reconcile_subscription_failed')) AS failed
+       FROM analytics_events
+      WHERE name IN ('payment_settled_by_sweep', 'reconcile_checkout_failed', 'reconcile_subscription_failed')
+        AND is_internal = 0
+        AND occurred_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 7 DAY)`,
+  );
+  return {
+    checkouts7d: num(row?.['checkouts']),
+    subscriptions7d: num(row?.['subscriptions']),
+    failed7d: num(row?.['failed']),
+  };
+}
+
 export async function operationsSnapshot(budgetWindowHours = 24): Promise<OperationsSnapshot> {
   const states = await query<{ state: string; n: number }>(
     `SELECT state, COUNT(*) AS n FROM generation_jobs GROUP BY state`,

@@ -56,6 +56,8 @@ interface Overview {
     ledgerDiscrepancies: number;
     /** Published songs by plays. Staff only; never on a customer's track view. */
     listening?: { plays7d: number; top: Array<{ trackId: string; title: string; plays: number }> };
+    /** Payments a sweep settled because the webhook never came, and failed repairs (7 days). */
+    paymentRepairs?: { checkouts7d: number; subscriptions7d: number; failed7d: number };
     technicalSuccessRate: Measured;
     budgetSpentTodayMinor: number;
     generationFailures: Array<{ code: string; state: string; count: number }>;
@@ -472,6 +474,22 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
             </strong>
             {ops.deadLetteredMessages === null && <span className="small muted">{t('admin.ops.dlqElsewhere')}</span>}
           </div>
+          {ops.paymentRepairs && (() => {
+            const r = ops.paymentRepairs;
+            const settled = r.checkouts7d + r.subscriptions7d;
+            const bad = settled > 0 || r.failed7d > 0;
+            return (
+              <div className="card" style={{ gap: 4 }}>
+                <span className="small muted">{t('admin.ops.repairs')}</span>
+                <strong className="num" style={{ fontSize: 24, color: bad ? 'var(--warning)' : undefined }}>{settled}</strong>
+                <span className="small muted">
+                  {t('admin.ops.repairsSplit', { c: r.checkouts7d, s: r.subscriptions7d })}
+                  {r.failed7d > 0 && <> · {t('admin.ops.repairsFailed', { n: r.failed7d })}</>}
+                </span>
+                <span className="small muted">{t(bad ? 'admin.ops.repairsBad' : 'admin.ops.repairsOk')}</span>
+              </div>
+            );
+          })()}
           <div className="card" style={{ gap: 4 }}>
             <span className="small muted">{t('admin.ops.ledger')}</span>
             <strong
