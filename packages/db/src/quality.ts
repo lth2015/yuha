@@ -79,11 +79,30 @@ export interface QualityReport {
   lyricCraft: QualityMetric;
   /** The rules those songs broke, most often first. */
   lyricCraftBroken: Array<{ rule: string; n: number }>;
+  /**
+   * Japanese songs whose morae the worker could not count (its reader
+   * failed; `generation_jobs.lyric_check.unchecked`). In neither side of
+   * `lyricCraft`: their morae are unknown, not passing.
+   */
+  lyricCraftUnchecked: number;
 }
 
 /** How long a song must have existed before keeping it says anything. */
 const SETTLE_HOURS = 24;
 const LENGTH_FLOOR = 0.9;
+/** The rules only the worker can judge (it holds the Japanese reader); read from the kept result. */
+const MORA_RULES = new Set(['even morae', 'morae per line']);
+
+/** The worker's kept check; a row that does not parse is read as none, not allowed to blank the whole card. */
+function keptCheck(v: unknown): { failed?: string[]; unchecked?: string } | null {
+  if (v == null) return null;
+  if (typeof v !== 'string') return v as { failed?: string[]; unchecked?: string };
+  try {
+    return JSON.parse(v) as { failed?: string[]; unchecked?: string };
+  } catch {
+    return null;
+  }
+}
 
 interface Row {
   id: string;
@@ -96,6 +115,7 @@ interface Row {
   fallback: string | null;
   has_lyrics: number;
   lyrics: string | null;
+  lyric_check: unknown;
   byte_size: number | null;
   duration_ms: number | null;
   reports: number;
@@ -128,7 +148,7 @@ export async function qualityReport(params: {
     `SELECT j.id, j.state, j.input, j.finished_at, t.id AS track_id, t.deleted_at,
             JSON_UNQUOTE(JSON_EXTRACT(t.lyric_timings, '$.source')) AS timing,
             JSON_UNQUOTE(JSON_EXTRACT(t.lyric_timings, '$.fallbackReason')) AS fallback,
-            (t.lyrics IS NOT NULL AND t.lyrics <> '') AS has_lyrics, t.lyrics,
+            (t.lyrics IS NOT NULL AND t.lyrics <> '') AS has_lyrics, t.lyrics, j.lyric_check,
             a.byte_size, a.duration_ms,
             (SELECT COUNT(*) FROM issue_reports r WHERE r.track_id = t.id) AS reports
        FROM generation_jobs j
@@ -159,6 +179,7 @@ export async function qualityReport(params: {
     bgmByGenre: [],
     lyricCraft: metric(),
     lyricCraftBroken: [],
+    lyricCraftUnchecked: 0,
   };
   const reasons = new Map<string, number>();
   const broken = new Map<string, number>();
@@ -217,9 +238,17 @@ export async function qualityReport(params: {
         { prompt: input.prompt?.trim() || (input.title ?? ''), durationSeconds: input.durationSeconds ?? 0 },
         r.lyrics!,
         params.lyricSecondsPerLine,
-      ).filter((c) => !c.ok);
+      ).filter((c) => !c.ok).map((c) => c.check as string);
+      // Morae are not re-read here: the worker read them once and kept the
+      // result on the job (docs/LYRIC_MORA_SPEC.md §6).
+      const kept = keptCheck(r.lyric_check);
+      if (kept?.unchecked) {
+        report.lyricCraftUnchecked += 1;
+        continue;
+      }
+      for (const rule of kept?.failed ?? []) if (MORA_RULES.has(rule)) failed.push(rule);
       count(report.lyricCraft, failed.length === 0, r.id);
-      for (const c of failed) broken.set(c.check, (broken.get(c.check) ?? 0) + 1);
+      for (const rule of failed) broken.set(rule, (broken.get(rule) ?? 0) + 1);
     }
   }
   report.lyricCraftBroken = [...broken]

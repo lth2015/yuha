@@ -19,7 +19,8 @@
  * written by a model from these fixed briefs contain nothing about anyone.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { AnthropicTextProvider, TokenStarsTextProvider } from '../packages/providers/dist/index.js';
+import { AnthropicTextProvider, TokenStarsTextProvider, readJapaneseLines, sungLyricLines } from '../packages/providers/dist/index.js';
+import { checkMorae } from '../packages/contracts/dist/index.js';
 import { checkLyrics } from './lib/lyric-checks.mjs';
 
 const args = process.argv.slice(2);
@@ -76,6 +77,13 @@ for (const brief of briefs) {
     const res = await m.writeLyrics({ prompt: brief.prompt, styles: brief.styles, durationSeconds: brief.durationSeconds });
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     const checks = res.status === 'ok' ? checkLyrics(brief, res.lyrics, secondsPerLine) : [];
+    // Japanese lyrics are also counted in morae, as production counts them (docs/LYRIC_MORA_SPEC.md).
+    if (res.status === 'ok' && brief.lang === 'ja') {
+      const lines = sungLyricLines(res.lyrics);
+      const readings = await readJapaneseLines(lines);
+      const morae = checkMorae(res.lyrics, new Map(lines.map((l, i) => [l, readings[i] ?? ''])), { secondsPerLine });
+      checks.push(...morae.checks);
+    }
     const failed = checks.filter((c) => !c.ok).map((c) => c.check);
     console.log(res.status === 'ok' ? `${failed.length ? 'checks failed: ' + failed.join(', ') : 'ok'} (${seconds}s, ¥${res.usage.costMinor})` : `${res.status}: ${res.reason}`);
     results.push({ brief, model: `${m.providerId}/${m.model}`, res, checks, seconds });

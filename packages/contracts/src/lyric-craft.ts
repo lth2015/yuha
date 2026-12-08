@@ -114,3 +114,82 @@ export function checkLyricCraft(
   }
   return checks;
 }
+
+/*
+ * Japanese is sung by the mora (docs/LYRIC_MORA_SPEC.md §3): roughly one
+ * note per mora, so a line's count says whether it fits its bar. From a kana
+ * reading the count is fixed by rule: each kana is one, the small ya/yu/yo
+ * and small vowels fold into the kana before them, and the small tsu, the
+ * moraic n and the long-vowel mark are one each.
+ */
+const SMALL_KANA = /[ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]/;
+const KANA = /[ぁ-ゖァ-ヺー]/;
+const IGNORED = /[\s\p{P}\p{S}]/u;
+
+/**
+ * Morae in a kana reading, or null when anything is left that is not kana
+ * (a kanji, a Latin letter, a digit): that means the reading failed, and a
+ * count that skipped it would look right and be wrong.
+ */
+export function countMorae(reading: string): number | null {
+  let n = 0;
+  for (const ch of reading) {
+    if (SMALL_KANA.test(ch)) continue;
+    if (KANA.test(ch)) n += 1;
+    else if (!IGNORED.test(ch)) return null;
+  }
+  return n;
+}
+
+export interface MoraeCheck {
+  checks: Array<{ check: 'even morae' | 'morae per line'; ok: boolean; detail: string }>;
+  /** Every sung line in order, with its morae, or null when it could not be read. */
+  lines: Array<{ text: string; morae: number | null }>;
+  /** Lines the reader could not read: left out of both rules, never guessed. */
+  unread: number;
+}
+
+/**
+ * The two Japanese rules of docs/LYRIC_MORA_SPEC.md §5, given each sung
+ * line's kana reading (`readings`, keyed by the line as written):
+ *
+ * - even morae: in a section of three or more read lines, the longest is at
+ *   most twice the shortest;
+ * - morae per line: every line between 4 morae and what one line's time
+ *   (LYRIC_SECONDS_PER_LINE) leaves room for, 16/3 a second (24 at 4.5 s).
+ *
+ * Both thresholds are first guesses, loose on purpose, to be set from a
+ * week of production data.
+ */
+export function checkMorae(lyrics: string, readings: Map<string, string>, opts: { secondsPerLine: number }): MoraeCheck {
+  const sections = lyricSections(lyrics).map((s) => ({
+    tag: s.tag,
+    lines: s.lines.map((text) => {
+      const reading = readings.get(text);
+      return { text, morae: reading === undefined ? null : countMorae(reading) };
+    }),
+  }));
+  const lines = sections.flatMap((s) => s.lines);
+  const most = Math.round((opts.secondsPerLine * 16) / 3);
+  const ragged: string[] = [];
+  for (const s of sections) {
+    const sizes = s.lines.map((l) => l.morae).filter((n): n is number => n !== null && n > 0);
+    if (sizes.length < 3) continue;
+    const lo = Math.min(...sizes);
+    const hi = Math.max(...sizes);
+    if (hi > lo * 2) ragged.push(`${s.tag || 'untagged'} ${lo}-${hi}`);
+  }
+  const outside = lines.filter((l) => l.morae !== null && (l.morae < 4 || l.morae > most));
+  return {
+    checks: [
+      { check: 'even morae', ok: ragged.length === 0, detail: ragged.length ? ragged.slice(0, 2).join(' / ') : 'none' },
+      {
+        check: 'morae per line',
+        ok: outside.length === 0,
+        detail: outside.length ? outside.slice(0, 2).map((l) => `${l.morae}: ${l.text}`).join(' / ') : `4-${most}`,
+      },
+    ],
+    lines,
+    unread: lines.filter((l) => l.morae === null).length,
+  };
+}

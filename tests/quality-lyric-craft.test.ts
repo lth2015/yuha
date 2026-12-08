@@ -57,3 +57,30 @@ describe('model-written lyrics on the quality card', () => {
     expect(r.lyricCraftBroken).toEqual([{ rule: 'no digits', n: 1 }]);
   });
 });
+
+/*
+ * Japanese morae are read once, by the worker, and kept on the job
+ * (generation_jobs.lyric_check); the report counts the kept result rather
+ * than reading Japanese again on every visit. A job the reader could not
+ * check is counted as unchecked, never as passing.
+ */
+describe('Japanese morae on the quality card', () => {
+  const keep = (jobId: string, record: unknown) =>
+    execute(`UPDATE generation_jobs SET lyric_check = ? WHERE id = ?`, [JSON.stringify(record), jobId]);
+
+  it('fails a song whose kept check broke a mora rule, and counts unchecked ones apart', async () => {
+    const u = await h.createUser({ credits: 12 });
+    const tight = await song(u, { instrumental: false });
+    await words(tight.trackId, CLEAN);
+    await keep(tight.jobId, { version: 1, source: 'intent', lang: 'ja', failed: ['morae per line'], morae: { reader: 'x', lines: [], unread: 0 } });
+    const unread = await song(u, { instrumental: false });
+    await words(unread.trackId, CLEAN);
+    await keep(unread.jobId, { version: 1, source: 'intent', lang: 'ja', failed: [], unchecked: 'japanese reader failed: x' });
+
+    const r = await qualityReport({ hours: 24 });
+    // The unchecked song is in neither side of the rate: its morae are unknown.
+    expect(r.lyricCraft).toMatchObject({ numerator: 0, denominator: 1, misses: [tight.jobId] });
+    expect(r.lyricCraftBroken).toEqual([{ rule: 'morae per line', n: 1 }]);
+    expect(r.lyricCraftUnchecked).toBe(1);
+  });
+});

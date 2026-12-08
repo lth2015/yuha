@@ -38,6 +38,8 @@ type QualityReport = Record<'completion' | 'playable' | 'complete' | 'length' | 
   bgmByGenre?: Array<{ genre: string; delivered: number; failed: number }>;
   /** LYRIC_CRAFT rules broken by model-written lyrics, most often first. */
   lyricCraftBroken?: Array<{ rule: string; n: number }>;
+  /** Japanese songs whose morae the worker could not count: neither passing nor failing. */
+  lyricCraftUnchecked?: number;
 };
 /** Failures in a row, with no delivery since, that mean the engine is down rather than unlucky. */
 const ENGINE_DOWN_AFTER = 3;
@@ -232,6 +234,11 @@ function QualityCard({ q }: { q: NonNullable<Overview['quality']> }) {
       {(q.all.week.lyricCraftBroken?.length ?? 0) > 0 && (
         <p className="small muted num" style={{ margin: 0, overflowWrap: 'anywhere' }}>
           {t('admin.quality.lyricCraftBroken')}: {q.all.week.lyricCraftBroken!.map((r) => `${r.rule} × ${r.n}`).join(' · ')}
+        </p>
+      )}
+      {(q.all.week.lyricCraftUnchecked ?? 0) > 0 && (
+        <p className="small muted num" style={{ margin: 0 }}>
+          {t('admin.quality.lyricCraftUnchecked', { n: q.all.week.lyricCraftUnchecked! })}
         </p>
       )}
       {/* "Align it again" (docs/LYRIC_ALIGNMENT.md): only once anyone has asked. */}
