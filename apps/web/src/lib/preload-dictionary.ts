@@ -10,10 +10,19 @@
  * the browser's, then Chinese. Classic ES5 and no imports, because it runs
  * before any module.
  *
- * `files` maps each language to its built chunk's URL; vite.config.ts
- * fills it from the bundle at build time.
+ * The language's local CJK font stylesheets are awaited before the first
+ * render in the same place (Noto Sans SC + Noto Serif SC for Chinese, Noto
+ * Sans JP for Japanese), and are preloaded here too: measured on production
+ * on 2026-12-08, the Chinese ones started only at 2.5 s and the page drew at
+ * 3.4 s. The font files themselves are not preloaded; the stylesheets pick
+ * the unicode ranges a page needs.
+ *
+ * `files` maps each language to its built dictionary chunk and font
+ * stylesheets; vite.config.ts fills it from the bundle at build time.
  */
-export function dictionaryPreloadScript(files: Record<'zh' | 'ja' | 'en', string>): string {
+export type PreloadFiles = Record<'zh' | 'ja' | 'en', { dictionary: string; styles: string[] }>;
+
+export function dictionaryPreloadScript(files: PreloadFiles): string {
   return `(function () {
   var files = ${JSON.stringify(files)};
   var lang = null;
@@ -22,7 +31,17 @@ export function dictionaryPreloadScript(files: Record<'zh' | 'ja' | 'en', string
   if (!lang) { var nav = String(navigator.language || 'zh').toLowerCase(); lang = nav.indexOf('ja') === 0 ? 'ja' : nav.indexOf('en') === 0 ? 'en' : 'zh'; }
   var link = document.createElement('link');
   link.rel = 'modulepreload';
-  link.href = files[lang];
+  link.href = files[lang].dictionary;
   document.head.appendChild(link);
+  for (var i = 0; i < files[lang].styles.length; i++) {
+    var style = document.createElement('link');
+    style.rel = 'preload';
+    style.as = 'style';
+    // As Vite's own stylesheet link sets it (crossOrigin = ""): a preload
+    // whose mode differs is not reused, and the file is fetched twice.
+    style.crossOrigin = '';
+    style.href = files[lang].styles[i];
+    document.head.appendChild(style);
+  }
 })();`;
 }
