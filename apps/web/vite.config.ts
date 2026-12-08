@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { robotsTxt, sitemapXml } from './src/lib/seo';
-import { dictionaryPreloadScript } from './src/lib/preload-dictionary';
+import { dictionaryPreloadScript, type PreloadFiles } from './src/lib/preload-dictionary';
 
 /**
  * Where `/v1` goes in development.
@@ -59,17 +59,34 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
       apply: 'build' as const,
       transformIndexHtml: {
         order: 'post' as const,
-        handler(html: string, ctx: { bundle?: Record<string, { type: string; name?: string; fileName: string }> }) {
-          const files: Partial<Record<'zh' | 'ja' | 'en', string>> = {};
+        handler(
+          html: string,
+          ctx: { bundle?: Record<string, { type: string; name?: string; fileName: string; source?: string | Uint8Array }> },
+        ) {
+          const files: PreloadFiles = { zh: { dictionary: '', styles: [] }, ja: { dictionary: '', styles: [] }, en: { dictionary: '', styles: [] } };
+          // The local CJK faces loadLang awaits: the Chinese sans and serif, the
+          // Japanese sans. Each is a stylesheet of its own in the bundle (a
+          // dynamic CSS import leaves no chunk to name), found by the family it
+          // declares.
+          const FONT_LANG: Record<string, 'zh' | 'ja'> = { 'Noto Sans SC Variable': 'zh', 'Noto Serif SC Variable': 'zh', 'Noto Sans JP Variable': 'ja' };
           for (const out of Object.values(ctx.bundle ?? {})) {
-            const m = out.type === 'chunk' ? /^i18n-(zh|ja|en)$/.exec(out.name ?? '') : null;
-            if (m) files[m[1] as 'zh' | 'ja' | 'en'] = `/${out.fileName}`;
+            const dict = out.type === 'chunk' ? /^i18n-(zh|ja|en)$/.exec(out.name ?? '') : null;
+            if (dict) files[dict[1] as 'zh' | 'ja' | 'en'].dictionary = `/${out.fileName}`;
+            if (out.type !== 'asset' || !out.fileName.endsWith('.css')) continue;
+            const css = typeof out.source === 'string' ? out.source : new TextDecoder().decode(out.source);
+            const families = new Set([...css.matchAll(/font-family:\s*['"]?([^;'"]+)['"]?/g)].map((m) => m[1]!.trim()));
+            // Only a stylesheet that is nothing but one of these faces.
+            const only = families.size === 1 ? [...families][0]! : '';
+            if (FONT_LANG[only]) files[FONT_LANG[only]].styles.push(`/${out.fileName}`);
           }
-          // A build that lost a dictionary chunk is a build to stop, not to ship without the preload.
-          if (!files.zh || !files.ja || !files.en) throw new Error(`preload-dictionary: dictionary chunks not found (${JSON.stringify(files)})`);
+          // A build that lost one of these is a build to stop, not to ship without the preload.
+          const complete = files.zh.dictionary && files.ja.dictionary && files.en.dictionary
+            && files.zh.styles.length === 2 && files.ja.styles.length === 1;
+          if (!complete) throw new Error(`preload-dictionary: chunks not found as expected (${JSON.stringify(files)})`);
+          for (const l of ['zh', 'ja'] as const) files[l].styles.sort();
           return {
             html,
-            tags: [{ tag: 'script', children: dictionaryPreloadScript(files as Record<'zh' | 'ja' | 'en', string>), injectTo: 'head-prepend' as const }],
+            tags: [{ tag: 'script', children: dictionaryPreloadScript(files), injectTo: 'head-prepend' as const }],
           };
         },
       },
