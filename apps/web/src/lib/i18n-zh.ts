@@ -1095,6 +1095,7 @@ const zh: Dict = {
   'admin.switches.on': '开',
   'admin.switches.offRuntime': '已被人工关闭',
   'admin.switches.offConfig': '配置未开启',
+  'admin.switches.offBoth': '配置未开启，另有人工关闭',
   'admin.switches.note': '人工关闭的开关用 PUT /v1/admin/settings 恢复（运维手册 §8）；配置未开启的需要改配置并重新部署。',
   'admin.switches.name.cardPaymentsEnabled': '银行卡支付',
   'admin.switches.name.commercialDeliveryEnabled': '商用交付',

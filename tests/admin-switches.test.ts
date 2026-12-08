@@ -21,7 +21,7 @@ beforeEach(async () => {
 });
 afterAll(async () => { await h?.close(); await teardown(); });
 
-type Switch = { name: string; on: boolean; cause: 'config' | 'runtime' | null; reason: string | null; changedAt: string | null };
+type Switch = { name: string; on: boolean; cause: 'config' | 'runtime' | 'both' | null; reason: string | null; changedAt: string | null };
 
 async function switches(): Promise<Switch[]> {
   const res = await h.app.inject({ method: 'GET', url: '/v1/admin/overview', headers: admin.authHeader });
@@ -50,6 +50,24 @@ describe('runtime switches on the operations board', () => {
     const generation = (await switches()).find((s) => s.name === 'generationEnabled')!;
     expect(generation).toMatchObject({ on: false, cause: 'runtime', reason: 'provider outage, ref INC-1' });
     expect(generation.changedAt).toBeTruthy();
+  });
+
+  it('says both when configuration keeps one off and an operator also turned it off', async () => {
+    // Restoring the override alone would not turn such a feature on, so the
+    // card must not present it as an operator's switch to undo.
+    const overridable = ['subscriptionsEnabled', 'freeTrialEnabled', 'wavExportEnabled', 'photoVideoEnabled',
+      'lyricAutoAlignEnabled', 'sceneMvEnabled', 'guestTrialEnabled', 'commercialDeliveryEnabled'];
+    const target = (await switches()).find((s) => s.cause === 'config' && overridable.includes(s.name));
+    expect(target, 'the harness keeps at least one overridable feature off by configuration').toBeTruthy();
+    const put = await h.app.inject({
+      method: 'PUT',
+      url: '/v1/admin/settings/feature_overrides',
+      headers: admin.authHeader,
+      payload: { value: { [target!.name]: false }, reason: 'belt and braces' } as never,
+    });
+    expect(put.statusCode, put.body).toBe(200);
+    const after = (await switches()).find((s) => s.name === target!.name)!;
+    expect(after).toMatchObject({ on: false, cause: 'both', reason: 'belt and braces' });
   });
 
   it('says configuration, not an operator, when the run mode keeps one off', async () => {
