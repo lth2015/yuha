@@ -63,14 +63,24 @@
       Classic and inline: it has to be running before the module it guards.
     -->
     <!--
-      The no-JavaScript block is for readers that never run scripts. A person
-      sees it only if the app has not drawn after a few seconds; on a normal
-      load React replaces it long before then, so it no longer flashes up on a
-      slow phone. Crawlers read the HTML, not the paint, and lose nothing.
+      Before the app draws, a person sees a quiet loading mark, not text.
+      The no-JavaScript block below is for readers that never run scripts:
+      crawlers read the HTML, not the paint, and lose nothing. It used to
+      become visible at 2.5 s, and a first visit on a phone took longer than
+      that (1.9-4.5 s measured on 2026-12-08, the assets served uncompressed),
+      so people saw a page of plain text in three languages and asked what it
+      was. It now appears only at 8 s, when the app has really failed to start
+      and the text and links are more use than a mark that keeps pulsing; the
+      mark goes at the same moment. React replaces both when it draws.
     -->
     <style>
-      .nojs-shell { animation: nojs-shell-in 0s 2.5s both; }
-      @keyframes nojs-shell-in { from { visibility: hidden; } to { visibility: visible; } }
+      .nojs-shell { animation: boot-reveal 0s 8s both; }
+      @keyframes boot-reveal { from { visibility: hidden; } to { visibility: visible; } }
+      .boot-mark { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; animation: boot-hide 0s 8s both; }
+      .boot-mark::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: #d4838f; animation: boot-pulse 1.2s ease-in-out infinite; }
+      @keyframes boot-hide { to { visibility: hidden; } }
+      @keyframes boot-pulse { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+      @media (prefers-reduced-motion: reduce) { .boot-mark::after { animation: none; opacity: 0.6; } }
     </style>
     <script>
       (function () {
@@ -109,6 +119,7 @@
       the build replaces this block in those files.
     -->
     <div id="root">
+      <div class="boot-mark" aria-hidden="true"></div>
       <main class="nojs-shell" style="max-width: 40rem; margin: 15vh auto; padding: 0 1rem; font: 16px/1.7 system-ui, sans-serif; color: #5b5d57">
         <h1 style="font-size: 1.5rem; color: #1f201c">YUHA｜AI 写歌，做照片 MV · Create AI Songs &amp; Photo Music Videos</h1>
         <p lang="zh-CN">写下一种心情，生成一首完整的歌：有人声或纯音乐，30 秒到 4 分钟，中文、日文、英文歌词都可以。作品默认私密。</p>

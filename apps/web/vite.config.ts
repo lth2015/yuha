@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { robotsTxt, sitemapXml } from './src/lib/seo';
+import { dictionaryPreloadScript } from './src/lib/preload-dictionary';
 
 /**
  * Where `/v1` goes in development.
@@ -51,6 +52,26 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
         const origin = process.env['SITE_ORIGIN'] ?? 'https://yuha.studio';
         this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robotsTxt(origin) });
         this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(origin) });
+      },
+    }, {
+      // The visitor's dictionary downloads alongside the app (src/lib/preload-dictionary.ts).
+      name: 'preload-dictionary',
+      apply: 'build' as const,
+      transformIndexHtml: {
+        order: 'post' as const,
+        handler(html: string, ctx: { bundle?: Record<string, { type: string; name?: string; fileName: string }> }) {
+          const files: Partial<Record<'zh' | 'ja' | 'en', string>> = {};
+          for (const out of Object.values(ctx.bundle ?? {})) {
+            const m = out.type === 'chunk' ? /^i18n-(zh|ja|en)$/.exec(out.name ?? '') : null;
+            if (m) files[m[1] as 'zh' | 'ja' | 'en'] = `/${out.fileName}`;
+          }
+          // A build that lost a dictionary chunk is a build to stop, not to ship without the preload.
+          if (!files.zh || !files.ja || !files.en) throw new Error(`preload-dictionary: dictionary chunks not found (${JSON.stringify(files)})`);
+          return {
+            html,
+            tags: [{ tag: 'script', children: dictionaryPreloadScript(files as Record<'zh' | 'ja' | 'en', string>), injectTo: 'head-prepend' as const }],
+          };
+        },
       },
     }]), ...(ios ? [{
       name: 'ios-document',

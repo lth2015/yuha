@@ -95,6 +95,7 @@ model card read first, not a configuration change.
 | Item | Missing | Consequence |
 | --- | --- | --- |
 | Cognito | User pool, app client, SES sender + verified domain | Real token verification and the email-OTP UI unverified. |
+| **CloudFront compression for yuha.studio** | "Compress objects automatically" on the web distribution's default behaviour, with a cache policy that accepts gzip and Brotli (the managed `CachingOptimized` does). **Owner: SRE**, asked 2026-12-08. | Measured 2026-12-08: no `content-encoding` on any asset, so a first visit downloads ~730 KB (app JS 475 KB, CSS 135 KB, dictionary 121 KB) that gzip makes ~210 KB. On a slow phone the app drew at 5.7-7 s, and visitors saw the crawler text block (now shown only after 8 s). Verify with `curl -sI -H 'Accept-Encoding: gzip, br' https://yuha.studio/assets/<any>.js` showing `content-encoding`; the hashed files are cached for a year, so an invalidation of `/assets/*` is needed for already-cached copies. |
 | AWS | An authorised account. **Owner: SRE**, applying with their own tooling — the environment has specifics this repository does not model. | Terraform `validate`s and Helm renders. Whether anything was ever **applied** is unknown from here: `terraform state list` has not been run, and this repository holds no state file. Until it is, treat deployment, S3, SQS, monitoring, rollback and recovery as unexercised. |
 
 ### No longer blocked, as of 2026-09-27
