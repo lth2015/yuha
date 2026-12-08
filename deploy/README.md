@@ -17,6 +17,13 @@ qa-music-github-actions-deploy-role
     └── build web (+ apps/air → dist/air) → S3: qa-music-web → CloudFront invalidation
 ```
 
+What starts a release: a push to master runs `CI` (`.github/workflows/ci.yml`);
+its success starts `Artifact Build`, whose success starts `Deploy QA`. The iOS
+app's compile check is a workflow of its own (`ios.yml`) and gates nothing:
+GitHub's macOS runners twice failed to arrive within a day, and a website
+release should not wait on an app this pipeline does not ship
+(`tests/ci-gates.test.ts`).
+
 Runtime secrets use the existing EKS add-ons:
 
 ```text

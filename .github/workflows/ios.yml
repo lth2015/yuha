@@ -1,0 +1,57 @@
+# The iOS app compiles: every pull request and every master push.
+#
+# Its own workflow, not a job in ci.yml, on purpose (product owner,
+# 2026-12-08). A merge to master releases through CI -> Artifact Build ->
+# Deploy QA, and Artifact Build waits for the whole CI workflow to succeed.
+# This job runs on GitHub's macOS runners, and twice in a day those never
+# arrived: the job was cancelled unstarted, CI "failed", and a website release
+# waited on an app nobody was shipping. Deploy QA publishes the web, the API
+# and the worker, never the iOS app. So this still runs and still shows red
+# when it fails, but nothing waits on it to release (tests/ci-gates.test.ts).
+name: iOS
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @yuha/contracts build
+      - name: Build and sync the anonymous iOS preview
+        run: pnpm ios:sync --environment production
+      - name: Start from an empty Swift package cache
+        # Twice on 2026-12-01 (master after #246 and #247) the hosted runner
+        # already held ~/Library/Caches/org.swift.swiftpm/artifacts/…Capacitor…
+        # from an earlier job, and xcodebuild refused to fetch over it:
+        # "failed downloading … already exists in file system". Nothing in
+        # this repository caches it; the machine does. Clear it, and keep this
+        # job's package checkouts in its own temp directory.
+        run: rm -rf ~/Library/Caches/org.swift.swiftpm "$RUNNER_TEMP/spm"
+      - name: Compile iPhone app without signing or App Store credentials
+        run: >-
+          xcodebuild -project apps/web/ios/App/App.xcodeproj -scheme App
+          -configuration Debug -destination 'generic/platform=iOS Simulator'
+          -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+          -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
