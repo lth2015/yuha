@@ -1028,6 +1028,7 @@ const en: Dict = {
   'admin.quality.approval': 'Kept by the customer (24 h+)',
   'admin.quality.lyricCraft': 'Model-written lyrics follow the writing rules',
   'admin.quality.lyricCraftBroken': 'Writing rules broken by model-written lyrics (last 7 days)',
+  'admin.quality.lyricCraftUnchecked': 'Japanese lyrics whose morae could not be counted (reader failed, last 7 days): {n}, left out of the rate above',
   'admin.quality.noteBuild': '"This build" counts only jobs created by the running {sha}. Cancellations by the customer are not counted. Kept = still there 24 h after delivery, with no problem report.',
   'admin.quality.noteNoBuild': 'This process has no build SHA, so only "all" is shown. Cancellations by the customer are not counted.',
   'admin.invariants.h3': 'Logic rules',

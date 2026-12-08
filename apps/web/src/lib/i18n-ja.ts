@@ -1028,6 +1028,7 @@ const ja: Dict = {
   'admin.quality.approval': '利用者の評価（納品から 24 時間以上）',
   'admin.quality.lyricCraft': 'モデルが書いた歌詞が作詞ルールどおり',
   'admin.quality.lyricCraftBroken': 'モデルが書いた歌詞が破ったルール（直近 7 日）',
+  'admin.quality.lyricCraftUnchecked': '拍数を数えられなかった日本語の歌詞（読み取り失敗、直近 7 日）：{n} 曲、上の割合には含めていません',
   'admin.quality.noteBuild': '「現行版」は稼働中の {sha} が作成したタスクだけを数えます。利用者のキャンセルは含みません。評価 = 納品から 24 時間後も残っていて、問題報告のない曲。',
   'admin.quality.noteNoBuild': 'このプロセスには build SHA がないため、全体のみ表示します。利用者のキャンセルは含みません。',
   'admin.invariants.h3': '論理ルール',

@@ -26,6 +26,7 @@ export { TokenStarsTextProvider, type TokenStarsConfig } from './text/tokenstars
 export { LocalTextProvider } from './text/local.js';
 export { AnthropicTextProvider, type AnthropicTextConfig } from './text/anthropic.js';
 export { checkLyricCraft, lyricLanguage, sungLyricLines, type LyricCraftCheck } from './text/lyric-craft.js';
+export { readJapaneseLines } from './text/ja-reading.js';
 export {
   checkLyrics,
   checkPrompt,

@@ -1,6 +1,6 @@
 import type { AppContext } from '@yuha/api';
 import { alignerFor, deliver, failJob, handleLateResult, quarantineKey } from '@yuha/api';
-import { bgmIntent, bgmRequest, musicIntent, withDedication, type Dedication, type MusicIntent, type VoiceChoice } from '@yuha/contracts';
+import { bgmIntent, bgmRequest, checkMorae, lyricLanguage, musicIntent, withDedication, type Dedication, type MusicIntent, type VoiceChoice } from '@yuha/contracts';
 import {
   extendLease,
   deferJobStep,
@@ -15,6 +15,7 @@ import {
   releaseLease,
   releaseReservation,
   enqueueLyricSync,
+  execute,
   getMasterAsset,
   getUser,
   storeDeliveredLyricTimings,
@@ -23,12 +24,14 @@ import {
   withTx,
   type JobRow,
 } from '@yuha/db';
-import { checkLyricCraft, checkLyrics, checkPrompt, fetchAudio, sungLyricLines, HttpMusicProvider, type MusicAudioRef } from '@yuha/providers';
+import { checkLyricCraft, checkLyrics, checkPrompt, fetchAudio, readJapaneseLines, sungLyricLines, HttpMusicProvider, type MusicAudioRef } from '@yuha/providers';
 
 export interface PipelineDeps {
   ctx: AppContext;
   owner: string;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
+  /** Kana readings of Japanese lines (docs/LYRIC_MORA_SPEC.md); a test stands in a failing one. */
+  readJapanese?: (lines: string[]) => Promise<string[]>;
 }
 
 /**
@@ -268,20 +271,13 @@ async function submitJob(deps: PipelineDeps, job: JobRow): Promise<void> {
    * creator's own words.
    */
   if (askText && resolvedLyrics && lyricSource) {
-    const failed = checkLyricCraft(
+    await checkModelLyrics(deps, job.id, {
+      lyrics: resolvedLyrics,
+      source: lyricSource,
       // The language is the description's; a song described only by its title is asked in that.
-      { prompt: input.prompt.trim() || (input.title ?? ''), durationSeconds: input.durationSeconds },
-      resolvedLyrics,
-      ctx.config.LYRIC_SECONDS_PER_LINE,
-    ).filter((c) => !c.ok);
-    if (failed.length) {
-      log('info', 'model-written lyrics break craft rules', {
-        jobId: job.id,
-        source: lyricSource,
-        lines: sungLyricLines(resolvedLyrics).length,
-        failed: failed.map((c) => c.check),
-      });
-    }
+      prompt: input.prompt.trim() || (input.title ?? ''),
+      durationSeconds: input.durationSeconds,
+    });
   }
   // A BGM keeps its template; a note's English words are appended to the brief.
   const base =
@@ -722,6 +718,47 @@ async function autoSyncFor(ctx: AppContext, ownerId: string): Promise<boolean> {
   const role = (await getUser(ownerId).catch(() => undefined))?.role;
   // Unknown (the lookup failed) is not staff: the song is aligned during delivery, as for anyone.
   return role === 'admin' || role === 'support';
+}
+
+/** Which reader counted a Japanese line's morae; stored with every result it made. */
+const JA_READER = 'kuromoji-ipadic+lyric-table-1';
+
+/**
+ * The writing-rule check on lyrics a model wrote (see the call site), logged
+ * and kept on the job as `lyric_check` (migration 0049). Japanese lyrics are
+ * also counted in morae (docs/LYRIC_MORA_SPEC.md); a reader that fails leaves
+ * the result marked unchecked, with why, rather than guessed. Never throws:
+ * a measurement must not cost anyone their song.
+ */
+async function checkModelLyrics(
+  { ctx, log, readJapanese = readJapaneseLines }: PipelineDeps,
+  jobId: string,
+  req: { lyrics: string; source: 'intent' | 'retry'; prompt: string; durationSeconds: number },
+): Promise<void> {
+  const secondsPerLine = ctx.config.LYRIC_SECONDS_PER_LINE;
+  const lines = sungLyricLines(req.lyrics);
+  const lang = lyricLanguage(lines.join('\n'));
+  const failed = checkLyricCraft({ prompt: req.prompt, durationSeconds: req.durationSeconds }, req.lyrics, secondsPerLine)
+    .filter((c) => !c.ok)
+    .map((c) => c.check as string);
+  const record: Record<string, unknown> = { version: 1, source: req.source, lang, failed };
+  if (lang === 'ja') {
+    try {
+      const readings = await readJapanese(lines);
+      const morae = checkMorae(req.lyrics, new Map(lines.map((l, i) => [l, readings[i] ?? ''])), { secondsPerLine });
+      failed.push(...morae.checks.filter((c) => !c.ok).map((c) => c.check));
+      record['morae'] = { reader: JA_READER, lines: morae.lines, unread: morae.unread };
+    } catch (err) {
+      record['unchecked'] = `japanese reader failed: ${String(err).slice(0, 200)}`;
+      log('warn', 'japanese lyrics not counted in morae', { jobId, error: String(err) });
+    }
+  }
+  if (failed.length) {
+    log('info', 'model-written lyrics break craft rules', { jobId, source: req.source, lines: lines.length, failed });
+  }
+  await execute(`UPDATE generation_jobs SET lyric_check = ? WHERE id = ?`, [JSON.stringify(record), jobId]).catch(
+    (err: unknown) => log('warn', 'lyric check not recorded', { jobId, error: String(err) }),
+  );
 }
 
 /** The second ask for words (see the call site). Null on any failure; never throws. */
