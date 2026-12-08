@@ -1078,6 +1078,7 @@ const ja: Dict = {
   'admin.switches.on': 'オン',
   'admin.switches.offRuntime': '手動でオフ',
   'admin.switches.offConfig': '設定でオフ',
+  'admin.switches.offBoth': '設定でオフ（手動でもオフ）',
   'admin.switches.note': '手動でオフにしたものは PUT /v1/admin/settings で戻します（運用手順 §8）。設定でオフのものは設定変更と再デプロイが必要です。',
   'admin.switches.name.cardPaymentsEnabled': 'カード決済',
   'admin.switches.name.commercialDeliveryEnabled': '商用納品',

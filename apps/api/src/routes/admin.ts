@@ -40,6 +40,7 @@ import {
 } from '@yuha/db';
 import { NETX_BSC } from '@yuha/providers';
 import { NETX_PAUSE_SETTING, type AppContext } from '../context.js';
+import { baseFeatures } from '../config.js';
 import { executeAccountDeletion } from '../services/deletion.js';
 import { percentiles } from '../services/estimate.js';
 import { decideHeldOrder, heldOrderQueue } from '../services/order-review.js';
@@ -884,9 +885,11 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
  * Every feature switch, as the product currently applies it. Off has two
  * causes that call for different people: configuration (a deploy changes it)
  * or an operator at runtime (PUT /v1/admin/settings, or the NETX pause), in
- * which case the reason they gave and when are shown. An operator can only
- * turn a feature off at runtime (`AppContext.features`), so a runtime cause
- * exists only for a switch that is off.
+ * which case the reason they gave and when are shown — or both, when the
+ * operator's switch is on top of a configuration that keeps it off anyway.
+ * An operator can only turn a feature off at runtime
+ * (`AppContext.features`), so a runtime cause exists only for a switch that
+ * is off.
  */
 async function runtimeSwitches(ctx: AppContext) {
   const [effective, settings] = await Promise.all([ctx.features(), listSettings()]);
@@ -909,13 +912,16 @@ async function runtimeSwitches(ctx: AppContext) {
     const source = name === 'netxPaymentsEnabled'
       ? (netx.accepting === false ? netxRow : undefined)
       : (overrides[name] === false ? overridesRow : undefined);
-    const cause = on ? null : source ? ('runtime' as const) : ('config' as const);
+    // Off in configuration too: lifting the override alone would not turn it
+    // on, so it is not presented as an operator's switch to undo.
+    const configured = baseFeatures(ctx.config)[name];
+    const cause = on ? null : source ? (configured ? ('runtime' as const) : ('both' as const)) : ('config' as const);
     return {
       name,
       on,
       cause,
-      reason: cause === 'runtime' ? (source!.reason ?? null) : null,
-      changedAt: cause === 'runtime' ? new Date(source!.updated_at).toISOString() : null,
+      reason: source ? (source.reason ?? null) : null,
+      changedAt: source ? new Date(source.updated_at).toISOString() : null,
     };
   });
 }

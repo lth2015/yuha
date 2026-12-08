@@ -57,7 +57,7 @@ interface Overview {
     deadLetteredMessages: number | null;
     ledgerDiscrepancies: number;
     /** Every feature switch, effective state, and why one is off (config or an operator). */
-    switches?: Array<{ name: string; on: boolean; cause: 'config' | 'runtime' | null; reason: string | null; changedAt: string | null }>;
+    switches?: Array<{ name: string; on: boolean; cause: 'config' | 'runtime' | 'both' | null; reason: string | null; changedAt: string | null }>;
     /** Which accounts disagree, on which counter (at most 20 batches). */
     ledgerDrift?: Array<{ userId: string; email: string | null; batchId: string; counter: 'granted' | 'reserved' | 'consumed'; recorded: number; ledger: number }>;
     /** Published songs by plays. Staff only; never on a customer's track view. */
@@ -314,7 +314,7 @@ function InvariantsCard({ rules }: { rules: Array<{ name: string; rule: string; 
  */
 function SwitchesCard({ switches }: { switches: NonNullable<Overview['operations']['switches']> }) {
   const { t } = useI18n();
-  const rank = (s: (typeof switches)[number]) => (s.cause === 'runtime' ? 0 : s.on ? 2 : 1);
+  const rank = (s: (typeof switches)[number]) => (s.cause === 'runtime' ? 0 : s.cause === 'both' ? 1 : s.on ? 3 : 2);
   const ordered = [...switches].sort((a, b) => rank(a) - rank(b));
   return (
     <div className="card stack">
@@ -324,9 +324,15 @@ function SwitchesCard({ switches }: { switches: NonNullable<Overview['operations
           <li key={s.name}>
             <span>{t(`admin.switches.name.${s.name}`)}</span>
             <strong className="small" style={{ color: s.on ? 'var(--ok)' : s.cause === 'runtime' ? 'var(--danger)' : 'var(--muted)' }}>
-              {s.on ? t('admin.switches.on') : s.cause === 'runtime' ? t('admin.switches.offRuntime') : t('admin.switches.offConfig')}
+              {s.on
+                ? t('admin.switches.on')
+                : s.cause === 'runtime'
+                  ? t('admin.switches.offRuntime')
+                  : s.cause === 'both'
+                    ? t('admin.switches.offBoth')
+                    : t('admin.switches.offConfig')}
             </strong>
-            {s.cause === 'runtime' && (
+            {(s.cause === 'runtime' || s.cause === 'both') && (
               <span className="small muted switch-list__why">
                 {s.reason ?? '—'}
                 {s.changedAt && ` · ${formatJst(s.changedAt, true)}`}

@@ -1078,6 +1078,7 @@ const en: Dict = {
   'admin.switches.on': 'On',
   'admin.switches.offRuntime': 'Turned off by an operator',
   'admin.switches.offConfig': 'Off in configuration',
+  'admin.switches.offBoth': 'Off in configuration (and by an operator)',
   'admin.switches.note': 'A switch an operator turned off is restored with PUT /v1/admin/settings (runbook §8); one off in configuration needs a config change and a deploy.',
   'admin.switches.name.cardPaymentsEnabled': 'Card payments',
   'admin.switches.name.commercialDeliveryEnabled': 'Commercial delivery',
