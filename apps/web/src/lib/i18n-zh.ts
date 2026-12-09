@@ -1045,7 +1045,7 @@ const zh: Dict = {
   'admin.quality.approval': '用户认可度（交付满 24 小时）',
   'admin.quality.lyricCraft': '模型写的歌词符合写词规则',
   'admin.quality.lyricCraftBroken': '模型写的歌词违反的规则（近 7 天）',
-  'admin.quality.lyricCraftUnchecked': '日文歌词未能数拍（读音失败，近 7 天）：{n} 首，不计入上面的比例',
+  'admin.quality.lyricCraftUnchecked': '未能完成检查的歌词（日文读音或中文拼音读取失败，近 7 天）：{n} 首，不计入上面的比例',
   'admin.quality.noteBuild': '「当前版本」只算由正在运行的 {sha} 生成的任务。用户自己取消的不计入。认可度 = 交付满 24 小时后仍保留、没被报告问题的歌。',
   'admin.quality.noteNoBuild': '这个进程没有 build SHA，只能显示全部。用户自己取消的不计入。',
   'admin.invariants.h3': '逻辑规则',

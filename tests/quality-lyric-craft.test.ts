@@ -84,3 +84,18 @@ describe('Japanese morae on the quality card', () => {
     expect(r.lyricCraftUnchecked).toBe(1);
   });
 });
+
+describe('Chinese end rhyme on the quality card', () => {
+  it('fails a song whose kept check found a chorus that does not rhyme', async () => {
+    const u = await h.createUser({ credits: 12 });
+    const flat = await song(u, { instrumental: false, prompt: '夜班回家' });
+    await words(flat.trackId, '[verse]\n路灯一盏盏\n照着回家路\n[chorus]\n回家\n下雨天\n灯火\n你的手');
+    await execute(`UPDATE generation_jobs SET lyric_check = ? WHERE id = ?`, [
+      JSON.stringify({ version: 1, source: 'intent', lang: 'zh', failed: ['chorus rhyme'], rhyme: { reader: 'x', lines: [], unread: 0 } }),
+      flat.jobId,
+    ]);
+    const r = await qualityReport({ hours: 24 });
+    expect(r.lyricCraftBroken.find((b) => b.rule === 'chorus rhyme')).toEqual({ rule: 'chorus rhyme', n: 1 });
+    expect(r.lyricCraft.misses).toContain(flat.jobId);
+  });
+});

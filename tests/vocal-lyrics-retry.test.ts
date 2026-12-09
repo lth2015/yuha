@@ -153,6 +153,7 @@ type LyricCheck = {
   lang: string;
   failed: string[];
   morae?: { reader: string; lines: Array<{ text: string; morae: number | null }>; unread: number };
+  rhyme?: { reader: string; lines: Array<{ text: string; final: string | null; group: string | null }>; unread: number };
   unchecked?: string;
 };
 const stored = async (jobId: string) => {
@@ -183,6 +184,22 @@ describe('Japanese lyrics are counted in morae and the result is kept', () => {
     const check = await stored(jobId);
     expect(check).toMatchObject({ version: 1, source: 'retry', lang: 'zh' });
     expect(check!.morae).toBeUndefined();
+  });
+
+  /*
+   * Chinese lyrics are checked for end rhyme the same way (LYRIC_CRAFT:
+   * "natural end rhyme"): each line's last final, grouped as 十三辙, kept on
+   * the job, and a chorus with no common rhyme named.
+   */
+  it('keeps each Chinese line\'s final and names a chorus that does not rhyme', async () => {
+    answer = () => ({ status: 'ok', lyrics: '[verse]\n花落无声\n听雨到天明\n[chorus]\n回家\n下雨天\n灯火\n你的手', requestId: null, usage });
+    const user = await h.createUser({ credits: 3 });
+    const { jobId } = await make(user);
+    const check = await stored(jobId);
+    expect(check!.lang).toBe('zh');
+    expect(check!.rhyme!.reader).toMatch(/^pinyin-pro/);
+    expect(check!.rhyme!.lines.find((l) => l.text === '听雨到天明')).toMatchObject({ final: 'ing' });
+    expect(check!.failed).toContain('chorus rhyme');
   });
 
   it('says unchecked, with why, when the reader fails — and the song is still made', async () => {

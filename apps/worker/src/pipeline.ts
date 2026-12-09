@@ -1,6 +1,6 @@
 import type { AppContext } from '@yuha/api';
 import { alignerFor, deliver, failJob, handleLateResult, quarantineKey } from '@yuha/api';
-import { bgmIntent, bgmRequest, checkMorae, lyricLanguage, musicIntent, withDedication, type Dedication, type MusicIntent, type VoiceChoice } from '@yuha/contracts';
+import { bgmIntent, bgmRequest, checkMorae, checkRhyme, lyricLanguage, musicIntent, withDedication, type Dedication, type MusicIntent, type VoiceChoice } from '@yuha/contracts';
 import {
   extendLease,
   deferJobStep,
@@ -24,7 +24,7 @@ import {
   withTx,
   type JobRow,
 } from '@yuha/db';
-import { checkLyricCraft, checkLyrics, checkPrompt, fetchAudio, readJapaneseLines, sungLyricLines, HttpMusicProvider, type MusicAudioRef } from '@yuha/providers';
+import { checkLyricCraft, checkLyrics, checkPrompt, chineseLineFinals, fetchAudio, readJapaneseLines, sungLyricLines, HttpMusicProvider, type MusicAudioRef } from '@yuha/providers';
 
 export interface PipelineDeps {
   ctx: AppContext;
@@ -722,11 +722,14 @@ async function autoSyncFor(ctx: AppContext, ownerId: string): Promise<boolean> {
 
 /** Which reader counted a Japanese line's morae; stored with every result it made. */
 const JA_READER = 'kuromoji-ipadic+lyric-table-1';
+/** Which reader gave a Chinese line's last final (zh-finals.ts); stored likewise. */
+const ZH_READER = 'pinyin-pro-3.29+syllable-finals-1';
 
 /**
  * The writing-rule check on lyrics a model wrote (see the call site), logged
  * and kept on the job as `lyric_check` (migration 0049). Japanese lyrics are
- * also counted in morae (docs/LYRIC_MORA_SPEC.md); a reader that fails leaves
+ * also counted in morae (docs/LYRIC_MORA_SPEC.md), Chinese checked for end
+ * rhyme (docs/LYRICS_MODEL.md); a reader that fails leaves
  * the result marked unchecked, with why, rather than guessed. Never throws:
  * a measurement must not cost anyone their song.
  */
@@ -751,6 +754,23 @@ async function checkModelLyrics(
     } catch (err) {
       record['unchecked'] = `japanese reader failed: ${String(err).slice(0, 200)}`;
       log('warn', 'japanese lyrics not counted in morae', { jobId, error: String(err) });
+    }
+  }
+  if (lang === 'zh') {
+    // Chinese end rhyme (LYRIC_CRAFT: "natural end rhyme"), by 十三辙 group.
+    try {
+      const finals = await chineseLineFinals(lines);
+      const known = new Map<string, string>();
+      lines.forEach((l, i) => {
+        const f = finals[i];
+        if (f) known.set(l, f);
+      });
+      const rhyme = checkRhyme(req.lyrics, known);
+      failed.push(...rhyme.checks.filter((c) => !c.ok).map((c) => c.check));
+      record['rhyme'] = { reader: ZH_READER, lines: rhyme.lines, unread: rhyme.unread };
+    } catch (err) {
+      record['unchecked'] = `chinese reader failed: ${String(err).slice(0, 200)}`;
+      log('warn', 'chinese lyrics not checked for rhyme', { jobId, error: String(err) });
     }
   }
   if (failed.length) {

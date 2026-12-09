@@ -25,6 +25,7 @@
     "@yuha/db": "workspace:*",
     "kuromoji": "0.1.2",
     "nodemailer": "~10.0.16",
+    "pinyin-pro": "3.29.5",
     "stripe": "^17.5.0",
     "viem": "2.57.3",
     "zod": "^3.24.1"
