@@ -542,6 +542,117 @@ signature.
 
 ---
 
+## Every other endpoint
+
+Until 2026-12-09 this file described the routes above and nothing compared it
+with the server: of the 166 routes it registers, 76 had neither a heading nor a
+row. These are those 76, one line each, so that every route is at least named
+with who may call it; `tests/api-doc.test.ts` now fails on a route added,
+renamed or removed without this file saying so. Access: **public** (no
+session), **optional** (works signed out, says more signed in), **user** (a
+signed-in account), **user or guest** (a guest trial session too), **18+**
+(a signed-in account that has confirmed its age and the terms), **support**
+and **admin** (operator roles).
+
+### Account and sign-in
+
+| Route | Access | What it does |
+| --- | --- | --- |
+| `GET /v1/me` | user or guest | The current account: id, email, name, avatar, role, age confirmation, marketing choice and credits available |
+| `GET /v1/auth/config` | public | Which sign-in methods to show |
+| `GET /v1/auth/mfa/status` | user | Whether a second factor is enrolled |
+| `POST /v1/auth/mfa/enroll` | user | Start enrolling an authenticator app (returns the secret to scan) |
+| `POST /v1/auth/mfa/confirm` | user | Finish enrolling with a code from the app |
+| `POST /v1/auth/mfa/disable` | user | Remove the second factor, with a current code |
+| `POST /v1/auth/mfa/verify` | public, rate-limited | Exchange an MFA challenge and a valid code for a session that has presented the factor |
+| `POST /v1/me/consent` | user | Record age confirmation and terms acceptance (UI-02), with the wording version, and the marketing choice kept separate |
+| `POST /v1/me/marketing` | user | Opt in or out of marketing mail, kept apart from the terms |
+| `POST /v1/me/source` | user, rate-limited | The campaign this browser arrived through, once, for an account made in the last day (docs/ATTRIBUTION_SPEC.md) |
+| `POST /v1/me/deletion-request` | user | Ask for the account to be erased; lands in the console's deletion queue for identity verification |
+
+### Songs, projects and generation
+
+| Route | Access | What it does |
+| --- | --- | --- |
+| `GET /v1/projects` · `POST /v1/projects` | user | List the account's projects; create one |
+| `GET /v1/projects/:id` · `PATCH /v1/projects/:id` · `DELETE /v1/projects/:id` | user | One project; rename it (never re-generates, UI-05); delete it |
+| `POST /v1/jobs/:id/dismiss` | user or guest | Hide a job that ended without a song from the recovery list (docs/TASK_RECOVERY_SPEC.md) |
+| `POST /v1/tracks/:id/edit` | 18+ | Revise a delivered song: rewrite its lyrics and styles from instructions and generate a new take (1 credit); the original is untouched |
+| `POST /v1/tracks/:id/visibility` | user or guest | Make a song private, or openable by anyone holding its link |
+| `POST /v1/explore/:id/plays` | public, rate-limited | Count a play. Never shown to anyone (CLAUDE.md) |
+| `POST /v1/tracks/:id/dedication` | user | Correct who the song is for and the occasion |
+| `POST /v1/tracks/:id/lyric-timings` | user | Retired: answers 409 telling an old open tab to refresh (lyrics now sync automatically) |
+| `GET /v1/tracks/:id/waveform` | user | The song's loudness over time, for the player |
+| `POST /v1/lyrics/line` | 18+ | Three other ways to say one line of lyrics (docs/LYRIC_LINE_SPEC.md) |
+| `GET /v1/tracks/:id/lyric-proposal` · `POST /v1/tracks/:id/lyric-proposal` | user | "Align it again": the current proposal for a song's lyric timing; ask for one |
+| `POST /v1/tracks/:id/lyric-proposal/:proposalId/apply` | user | Use a proposed timing on the song |
+| `POST /v1/market/tracks/:id/license` | 18+ | Buy a licence for one of your own songs (202 with the checkout URL) |
+
+### Guest trial
+
+| Route | Access | What it does |
+| --- | --- | --- |
+| `POST /v1/trial/start` | public, rate-limited | Open a guest trial session for this browser (docs/GROWTH_SPEC.md, part three) |
+| `GET /v1/trial/song` | user or guest | Which song is this guest's trial, once made |
+| `POST /v1/trial/claim` | 18+ | The account signed in now takes the song this browser made as a guest, when the person says so |
+
+### Gifts
+
+| Route | Access | What it does |
+| --- | --- | --- |
+| `POST /v1/tracks/:id/gifts` · `GET /v1/tracks/:id/gifts` | user | Make a gift invitation for a song; list a song's invitations |
+| `PATCH /v1/gifts/:id` · `POST /v1/gifts/:id/revoke` | user | Edit an invitation (who it is for, from, the message, the theme), screened as on creation; revoke it |
+| `GET /v1/gift/:token` | public (the token) | What the recipient opens |
+| `GET /v1/gift/:token/audio` | public (the token) | A short-lived address for the gift's audio |
+| `POST /v1/gift/:token/events` | public (the token), rate-limited | The recipient opened, played or saved it; previews and crawlers are not counted |
+
+### Videos
+
+| Route | Access | What it does |
+| --- | --- | --- |
+| `POST /v1/tracks/:id/photo-video` | user | The owner's photos on the song's audio, encoded and returned as an MP4; nothing is stored |
+| `POST /v1/tracks/:id/video-taken` | user or guest, rate-limited | The person downloaded or shared a video (which kind and how; nothing of its content) |
+| `POST /v1/tracks/:id/scene-mvs` · `GET /v1/tracks/:id/scene-mvs` | user | Draft an AI scene MV for a song; list a song's scene MVs (docs/AI_SCENE_MV_SPEC.md) |
+| `GET /v1/scene-mvs/:id` · `PATCH /v1/scene-mvs/:id` · `DELETE /v1/scene-mvs/:id` | user | One scene MV; edit its shot descriptions; delete it |
+| `POST /v1/scene-mvs/:id/start` · `POST /v1/scene-mvs/:id/cancel` | user | Start rendering (202); cancel a render |
+| `GET /v1/scene-mvs/:id/download` | user | The finished video |
+
+### Official BGM library
+
+| Route | Access | What it does |
+| --- | --- | --- |
+| `GET /v1/marketplace/bgm` | optional | The library's listed tracks |
+| `GET /v1/marketplace/bgm/:id` · `GET /v1/marketplace/bgm/:id/preview` | optional | One listed track, for the purchase page; its preview audio |
+| `POST /v1/marketplace/bgm/:id/purchase` | 18+ | Buy a licence for one track (202 with the checkout URL) |
+| `GET /v1/me/bgm-licences` | user | Every BGM licence held, including tracks since taken out of the library |
+| `GET /v1/marketplace/bgm/:id/master` | user (a licence holder) | The full master; a licence outlives the track being taken down |
+
+### Problem reports
+
+| Route | Access | What it does |
+| --- | --- | --- |
+| `POST /v1/tracks/:id/issues` · `GET /v1/tracks/:id/issues` | user | Report a problem with a song; see its reports |
+
+### Operations console (the rest)
+
+| Route | Access | What it does |
+| --- | --- | --- |
+| `GET /v1/admin/issues` | support | Problem reports across accounts |
+| `POST /v1/admin/issues/:id/audio-url` | support | A short-lived link to a reported song's audio, only with the owner's consent; every opening audited |
+| `GET /v1/admin/rights-cases/:id` | support | One rights case, in full |
+| `POST /v1/admin/orders/:id/manual-refund` | admin | Record a refund made outside Stripe (stablecoin orders) and close what it paid for |
+| `POST /v1/admin/users/:id/reactivate` | admin | Lift a suspension, with a reason |
+| `GET /v1/admin/lyric-realignments` · `POST /v1/admin/lyric-realignments` | admin | How many songs a lyric re-alignment run would visit and the recent runs; start one (202) |
+| `GET /v1/admin/lyric-realignments/:id` | admin | One run's progress |
+| `GET /v1/admin/marketplace/bgm` | admin | Every official BGM track, in any state |
+| `GET /v1/admin/marketplace/bgm/:id/preview` · `GET /v1/admin/marketplace/bgm/:id/cover` | admin | A track's preview and cover, before it is listed |
+| `POST /v1/admin/marketplace/bgm/import` | admin | Upload a prepared batch (multipart; one upload at a time) |
+| `POST /v1/admin/marketplace/bgm/:id/catalog` · `POST /v1/admin/marketplace/bgm/:id/catalog/draft` | admin | Edit a track's catalogue copy; have the text model draft it |
+| `GET /v1/admin/marketplace/bgm/copy-missing` | admin | Tracks still without catalogue copy |
+| `POST /v1/admin/marketplace/bgm/:id/sale-rights` · `GET /v1/admin/marketplace/bgm/sale-rights-queue` | admin | Decide whether a track may be sold; the tracks waiting for that decision |
+| `POST /v1/admin/marketplace/bgm/sale-rights-all` | admin | Clear sale rights for every waiting track at once, with a reason |
+| `POST /v1/admin/marketplace/bgm/publish-all` · `POST /v1/admin/marketplace/bgm/:id/state` | admin | List every ready track; list, unlist or retire one |
+
 ## Rate limits
 
 | Route | Limit |

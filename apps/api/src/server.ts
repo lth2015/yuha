@@ -31,6 +31,18 @@ import trialRoutes from './routes/trial.js';
 import { redactUrlSecrets } from './log-redaction.js';
 import { keepsRawBody } from './webhook-paths.js';
 
+export interface RegisteredRoute {
+  method: string;
+  url: string;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Every route registered on this server (see buildServer). */
+    registeredRoutes: RegisteredRoute[];
+  }
+}
+
 export async function buildServer(ctx: AppContext): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
@@ -85,6 +97,18 @@ export async function buildServer(ctx: AppContext): Promise<FastifyInstance> {
     trustProxy: 'loopback, linklocal, uniquelocal',
     bodyLimit: 1_000_000,
   });
+
+  /*
+   * Every route this server answers, as registered: docs/API.md and the
+   * generated docs/openapi.json are checked against it
+   * (tests/api-doc.test.ts), so a route cannot be added, renamed or removed
+   * without the documentation saying so. Recorded only; changes nothing.
+   */
+  const routes: RegisteredRoute[] = [];
+  app.addHook('onRoute', (r) => {
+    for (const method of [r.method].flat()) if (method !== 'HEAD') routes.push({ method, url: r.url });
+  });
+  app.decorate('registeredRoutes', routes);
 
   await app.register(errorPlugin);
   await app.register(cors, {
