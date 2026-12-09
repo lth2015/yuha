@@ -3460,3 +3460,5 @@ a.market-track__buy, .market-track__buy .btn { width: fit-content; max-width: 10
 .switch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .switch-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }
 .switch-list__why { flex-basis: 100%; overflow-wrap: anywhere; }
+/* A quality-card miss: a job id that opens its account, a full touch target on a phone. */
+.miss-link { display: inline-flex; align-items: center; min-height: 44px; }

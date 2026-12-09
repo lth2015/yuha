@@ -216,7 +216,7 @@ function QualityCard({ q }: { q: NonNullable<Overview['quality']> }) {
               {q.all.week[row]!.misses.map((id, i) => (
                 <span key={id}>
                   {i > 0 && ', '}
-                  <Link to={`/admin/users?job=${encodeURIComponent(id)}`}>{id}</Link>
+                  <Link className="miss-link" to={`/admin/users?job=${encodeURIComponent(id)}`}>{id}</Link>
                 </span>
               ))}
             </li>
