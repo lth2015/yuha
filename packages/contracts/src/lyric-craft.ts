@@ -193,3 +193,70 @@ export function checkMorae(lyrics: string, readings: Map<string, string>, opts: 
     unread: lines.filter((l) => l.morae === null).length,
   };
 }
+
+/*
+ * Chinese end rhyme (LYRIC_CRAFT: "natural end rhyme"). A line rhymes by its
+ * last character's final, grouped as 十三辙 groups them, so ang, iang and
+ * uang rhyme and an does not. Finals are pinyin without tone, ü written v.
+ */
+const RHYME_GROUPS: Record<string, string[]> = {
+  发花: ['a', 'ia', 'ua'],
+  梭波: ['o', 'uo', 'e'],
+  乜斜: ['ie', 've', 'üe', 'ue'],
+  一七: ['i', 'v', 'ü', 'er'],
+  姑苏: ['u'],
+  怀来: ['ai', 'uai'],
+  灰堆: ['ei', 'ui', 'uei'],
+  遥条: ['ao', 'iao'],
+  油求: ['ou', 'iu', 'iou'],
+  言前: ['an', 'ian', 'uan', 'van', 'üan'],
+  人辰: ['en', 'in', 'un', 'uen', 'vn', 'ün'],
+  江阳: ['ang', 'iang', 'uang'],
+  中东: ['eng', 'ing', 'ong', 'iong', 'ueng'],
+};
+const FINAL_GROUP = new Map(Object.entries(RHYME_GROUPS).flatMap(([group, finals]) => finals.map((f) => [f, group] as const)));
+
+/** The 十三辙 group of a pinyin final (no tone, ü as v), or null for one it does not know. */
+export function rhymeGroup(final: string): string | null {
+  return FINAL_GROUP.get(final) ?? null;
+}
+
+export interface RhymeCheck {
+  checks: Array<{ check: 'chorus rhyme'; ok: boolean; detail: string }>;
+  /** Every sung line, with its last character's final and group, or null when unknown. */
+  lines: Array<{ text: string; final: string | null; group: string | null }>;
+  /** Lines with no known final (no Han character at the end, say): left out, never guessed. */
+  unread: number;
+}
+
+/**
+ * In each [chorus] of two or more lines with a known final, at least half
+ * end in one rhyme group. `finals` maps each sung line, as written, to its
+ * last character's final (the worker reads them with a pinyin library).
+ * Loose on purpose: a chorus that does not rhyme at all is what it catches.
+ */
+export function checkRhyme(lyrics: string, finals: Map<string, string>): RhymeCheck {
+  const sections = lyricSections(lyrics).map((s) => ({
+    tag: s.tag,
+    lines: s.lines.map((text) => {
+      const final = finals.get(text) ?? null;
+      return { text, final, group: final === null ? null : rhymeGroup(final) };
+    }),
+  }));
+  const lines = sections.flatMap((s) => s.lines);
+  const flat: string[] = [];
+  for (const s of sections) {
+    if (s.tag !== 'chorus') continue;
+    const groups = s.lines.map((l) => l.group).filter((g): g is string => g !== null);
+    if (groups.length < 2) continue;
+    const counts = new Map<string, number>();
+    for (const g of groups) counts.set(g, (counts.get(g) ?? 0) + 1);
+    const most = Math.max(...counts.values());
+    if (most / groups.length < 0.5) flat.push(groups.join(' '));
+  }
+  return {
+    checks: [{ check: 'chorus rhyme', ok: flat.length === 0, detail: flat.length ? flat.slice(0, 2).join(' / ') : 'none' }],
+    lines,
+    unread: lines.filter((l) => l.group === null).length,
+  };
+}

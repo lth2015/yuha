@@ -80,9 +80,9 @@ export interface QualityReport {
   /** The rules those songs broke, most often first. */
   lyricCraftBroken: Array<{ rule: string; n: number }>;
   /**
-   * Japanese songs whose morae the worker could not count (its reader
+   * Songs the worker could not fully check (its Japanese or Chinese reader
    * failed; `generation_jobs.lyric_check.unchecked`). In neither side of
-   * `lyricCraft`: their morae are unknown, not passing.
+   * `lyricCraft`: what it could not read is unknown, not passing.
    */
   lyricCraftUnchecked: number;
 }
@@ -90,8 +90,8 @@ export interface QualityReport {
 /** How long a song must have existed before keeping it says anything. */
 const SETTLE_HOURS = 24;
 const LENGTH_FLOOR = 0.9;
-/** The rules only the worker can judge (it holds the Japanese reader); read from the kept result. */
-const MORA_RULES = new Set(['even morae', 'morae per line']);
+/** The rules only the worker can judge (it holds the Japanese and Chinese readers); read from the kept result. */
+const WORKER_RULES = new Set(['even morae', 'morae per line', 'chorus rhyme']);
 
 /** The worker's kept check; a row that does not parse is read as none, not allowed to blank the whole card. */
 function keptCheck(v: unknown): { failed?: string[]; unchecked?: string } | null {
@@ -246,7 +246,7 @@ export async function qualityReport(params: {
         report.lyricCraftUnchecked += 1;
         continue;
       }
-      for (const rule of kept?.failed ?? []) if (MORA_RULES.has(rule)) failed.push(rule);
+      for (const rule of kept?.failed ?? []) if (WORKER_RULES.has(rule)) failed.push(rule);
       count(report.lyricCraft, failed.length === 0, r.id);
       for (const rule of failed) broken.set(rule, (broken.get(rule) ?? 0) + 1);
     }

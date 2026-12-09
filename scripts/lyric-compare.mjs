@@ -19,8 +19,8 @@
  * written by a model from these fixed briefs contain nothing about anyone.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { AnthropicTextProvider, TokenStarsTextProvider, readJapaneseLines, sungLyricLines } from '../packages/providers/dist/index.js';
-import { checkMorae } from '../packages/contracts/dist/index.js';
+import { AnthropicTextProvider, TokenStarsTextProvider, chineseLineFinals, readJapaneseLines, sungLyricLines } from '../packages/providers/dist/index.js';
+import { checkMorae, checkRhyme } from '../packages/contracts/dist/index.js';
 import { checkLyrics } from './lib/lyric-checks.mjs';
 
 const args = process.argv.slice(2);
@@ -83,6 +83,13 @@ for (const brief of briefs) {
       const readings = await readJapaneseLines(lines);
       const morae = checkMorae(res.lyrics, new Map(lines.map((l, i) => [l, readings[i] ?? ''])), { secondsPerLine });
       checks.push(...morae.checks);
+    }
+    // Chinese lyrics are checked for end rhyme, as production checks them.
+    if (res.status === 'ok' && brief.lang === 'zh') {
+      const lines = sungLyricLines(res.lyrics);
+      const finals = await chineseLineFinals(lines);
+      const known = new Map(lines.flatMap((l, i) => (finals[i] ? [[l, finals[i]]] : [])));
+      checks.push(...checkRhyme(res.lyrics, known).checks);
     }
     const failed = checks.filter((c) => !c.ok).map((c) => c.check);
     console.log(res.status === 'ok' ? `${failed.length ? 'checks failed: ' + failed.join(', ') : 'ok'} (${seconds}s, ¥${res.usage.costMinor})` : `${res.status}: ${res.reason}`);
