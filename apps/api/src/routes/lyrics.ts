@@ -1,7 +1,11 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import {
   AppError,
+  LYRICS_MAX_CODEPOINTS,
   LYRIC_ANGLES,
+  measureLyricLines,
+  sungLyricLines,
   isSungLine,
   lyricDraftRequest,
   lyricLineRequest,
@@ -10,6 +14,7 @@ import {
   type LyricLineResponse,
 } from '@yuha/contracts';
 import { claimLyricDrafts, recordCostEvent, settleLyricDraft, trackEvent } from '@yuha/db';
+import { readJapaneseLines } from '@yuha/providers';
 import type { AppContext } from '../context.js';
 import { assertWithinDailyBudget } from '../services/generation.js';
 
@@ -28,6 +33,37 @@ import { assertWithinDailyBudget } from '../services/generation.js';
  */
 export default async function lyricsRoutes(app: FastifyInstance, opts: { ctx: AppContext }) {
   const { ctx } = opts;
+
+  /**
+   * POST /v1/lyrics/measure — the hint under a creator's own lyrics: each
+   * line's length in what is sung (Chinese characters, Japanese morae,
+   * English syllables) and which lines may not fit (product owner,
+   * 2026-12-09). Never refuses or changes a word. Here rather than in the
+   * browser because Japanese needs the reader's 18 MB dictionary. Costs no
+   * model call, so it is only rate-limited; the box asks after a pause in
+   * typing, not on every key.
+   */
+  const measureBody = z.object({
+    lyrics: z.string().refine((s) => [...s].length <= LYRICS_MAX_CODEPOINTS, 'too long'),
+  });
+  app.post(
+    '/v1/lyrics/measure',
+    { preHandler: app.requireAuth, config: { guestAllowed: true, rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (req) => {
+      const { lyrics } = measureBody.parse(req.body);
+      const secondsPerLine = ctx.config.LYRIC_SECONDS_PER_LINE;
+      const first = measureLyricLines(lyrics, { secondsPerLine });
+      if (first.lang !== 'ja') return first;
+      const lines = sungLyricLines(lyrics);
+      try {
+        const readings = await readJapaneseLines(lines);
+        return measureLyricLines(lyrics, { secondsPerLine, readings: new Map(lines.map((l, i) => [l, readings[i] ?? ''])) });
+      } catch {
+        // Unread lines stay uncounted; a hint that cannot read is a hint that says less.
+        return first;
+      }
+    },
+  );
 
   app.post(
     '/v1/lyrics/draft',

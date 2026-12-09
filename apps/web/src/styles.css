@@ -3462,3 +3462,7 @@ a.market-track__buy, .market-track__buy .btn { width: fit-content; max-width: 10
 .switch-list__why { flex-basis: 100%; overflow-wrap: anywhere; }
 /* A quality-card miss: a job id that opens its account, a full touch target on a phone. */
 .miss-link { display: inline-flex; align-items: center; min-height: 44px; }
+/* Under a creator's own lyrics: what a line has room for, quietly; the lines worth a second look, plainly. */
+.lyric-meter { margin-top: var(--s2); display: grid; gap: var(--s1); }
+.lyric-meter__room { margin: 0; }
+.lyric-meter__lines { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s1); overflow-wrap: anywhere; }

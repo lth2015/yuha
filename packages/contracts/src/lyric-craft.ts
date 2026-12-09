@@ -260,3 +260,83 @@ export function checkRhyme(lyrics: string, finals: Map<string, string>): RhymeCh
     unread: lines.filter((l) => l.group === null).length,
   };
 }
+
+/**
+ * English syllables in one word, by vowel groups: good enough to size a
+ * line, not a dictionary. A silent final e is dropped (home, time), but not
+ * in -le after a consonant (table) or a word of three letters or fewer.
+ */
+export function countSyllables(word: string): number {
+  const w = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return 0;
+  if (w.length <= 3) return 1;
+  const trimmed = w.replace(/(?:[^laeiouy]es|[^laeiouy]e)$/, (m) => m.slice(0, 1)).replace(/^y/, '');
+  return Math.max(1, (trimmed.match(/[aeiouy]+/g) ?? []).length);
+}
+
+export interface LyricMeter {
+  lang: 'zh' | 'ja' | 'en';
+  /** What a line is counted in: what is sung, per language. */
+  unit: 'char' | 'mora' | 'syllable';
+  /** About what one line has room for (LYRIC_SECONDS_PER_LINE seconds of song). */
+  perLineMax: number;
+  /**
+   * Each sung line, by its index among the box's lines (blank lines and
+   * [section] tags are skipped but still counted, so `line` is the line the
+   * person sees). `count` is null when a Japanese line could not be read.
+   * `long`: over perLineMax. `uneven`: more than twice its section's median,
+   * in a section of three or more counted lines.
+   */
+  lines: Array<{ line: number; count: number | null; long: boolean; uneven: boolean }>;
+}
+
+/** Per second of song: 3.5 Chinese characters, 16/3 Japanese morae, 3 English syllables. */
+const PER_SECOND = { zh: 3.5, ja: 16 / 3, en: 3 } as const;
+const UNIT = { zh: 'char', ja: 'mora', en: 'syllable' } as const;
+
+/**
+ * The hint under a creator's own lyrics (docs/LYRICS_MODEL.md): how long each
+ * line is in what is sung, and which lines may not fit. Never refuses or
+ * changes anything. Japanese needs `readings` (line → kana), which only the
+ * server has; a line without one is left uncounted.
+ */
+export function measureLyricLines(
+  lyrics: string,
+  opts: { secondsPerLine: number; readings?: Map<string, string> },
+): LyricMeter {
+  const lang = lyricLanguage(sungLyricLines(lyrics).join('\n'));
+  const perLineMax = Math.round(opts.secondsPerLine * PER_SECOND[lang]);
+  const sections: Array<Array<{ line: number; count: number | null }>> = [[]];
+  lyrics.split(/\r?\n/).forEach((raw, line) => {
+    const text = raw.trim();
+    if (!text) return;
+    if (/^\[[^\]]*\]$/.test(text)) {
+      sections.push([]);
+      return;
+    }
+    const count =
+      lang === 'zh'
+        ? (text.match(/\p{Script=Han}/gu) ?? []).length + (text.match(/[A-Za-z]+/g) ?? []).length
+        : lang === 'en'
+          ? text.split(/\s+/).reduce((n, w) => n + countSyllables(w), 0)
+          : (() => {
+              const reading = opts.readings?.get(text);
+              return reading === undefined ? null : countMorae(reading);
+            })();
+    sections[sections.length - 1]!.push({ line, count });
+  });
+  const lines: LyricMeter['lines'] = [];
+  for (const s of sections) {
+    const sizes = s.map((l) => l.count).filter((n): n is number => n !== null && n > 0).sort((a, b) => a - b);
+    const median = sizes.length ? (sizes[(sizes.length - 1) >> 1]! + sizes[sizes.length >> 1]!) / 2 : 0;
+    for (const l of s) {
+      lines.push({
+        line: l.line,
+        count: l.count,
+        long: l.count !== null && l.count > perLineMax,
+        uneven: sizes.length >= 3 && l.count !== null && l.count > median * 2,
+      });
+    }
+  }
+  return { lang, unit: UNIT[lang], perLineMax, lines };
+}

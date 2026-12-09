@@ -584,6 +584,7 @@ and **admin** (operator roles).
 | `POST /v1/tracks/:id/lyric-timings` | user | Retired: answers 409 telling an old open tab to refresh (lyrics now sync automatically) |
 | `GET /v1/tracks/:id/waveform` | user | The song's loudness over time, for the player |
 | `POST /v1/lyrics/line` | 18+ | Three other ways to say one line of lyrics (docs/LYRIC_LINE_SPEC.md) |
+| `POST /v1/lyrics/measure` | user or guest, rate-limited | The hint under a creator's own lyrics: each line's length in what is sung (Chinese characters, Japanese morae, English syllables), what a line has room for, and which lines may not fit. Never refuses or changes a word |
 | `GET /v1/tracks/:id/lyric-proposal` · `POST /v1/tracks/:id/lyric-proposal` | user | "Align it again": the current proposal for a song's lyric timing; ask for one |
 | `POST /v1/tracks/:id/lyric-proposal/:proposalId/apply` | user | Use a proposed timing on the song |
 | `POST /v1/market/tracks/:id/license` | 18+ | Buy a licence for one of your own songs (202 with the checkout URL) |
