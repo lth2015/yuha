@@ -1329,6 +1329,17 @@
         }
       }
     },
+    "/v1/lyrics/measure": {
+      "post": {
+        "summary": "The hint under a creator's own lyrics: each line's length in what is sung (Chinese characters, Japanese morae, English syllables), what a line has room for, and which lines may not fit. Never refuses or changes a word",
+        "x-access": "user or guest, rate-limited",
+        "responses": {
+          "default": {
+            "description": "See docs/API.md"
+          }
+        }
+      }
+    },
     "/v1/market/tracks/{id}/license": {
       "post": {
         "summary": "Buy a licence for one of your own songs (202 with the checkout URL)",

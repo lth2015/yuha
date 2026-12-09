@@ -25,6 +25,7 @@ import { clampToCodePoints, codePointLength } from '../lib/codepoints';
 import { FIELDS_IN_MORE_PANEL, focusFieldFor } from '../lib/messages';
 import { useI18n } from '../lib/i18n';
 import { LineRewrite } from '../components/LineRewrite';
+import { LyricMeter } from '../components/LyricMeter';
 import { LyricVersions } from '../components/LyricVersions';
 import { startersFor } from '../lib/scenes';
 import { applyCreateLink } from '../lib/create-link';
@@ -1184,7 +1185,7 @@ export default function Create() {
                 onSelect={(e) => setEditCaretLine(e.currentTarget.value.slice(0, e.currentTarget.selectionStart).split('\n').length - 1)}
                 onClick={(e) => setEditCaretLine(e.currentTarget.value.slice(0, e.currentTarget.selectionStart).split('\n').length - 1)}
                 onKeyUp={(e) => setEditCaretLine(e.currentTarget.value.slice(0, e.currentTarget.selectionStart).split('\n').length - 1)}
-                aria-describedby="edit-lyrics-hint"
+                aria-describedby="edit-lyrics-hint edit-lyrics-meter"
               />
               <div className="composer__meta">
                 <span>{editLyricsChanged ? t('create.edit.lyricsChanged') : t('create.edit.lyricsSame')}</span>
@@ -1197,6 +1198,7 @@ export default function Create() {
                   )}
                 </span>
               </div>
+              <LyricMeter lyrics={editLyrics} id="edit-lyrics-meter" />
               {editLyrics.trim() && (
                 <LineRewrite
                   lyrics={editLyrics}
@@ -1781,7 +1783,7 @@ export default function Create() {
               onClick={(e) => noteCaret(e.currentTarget)}
               onKeyUp={(e) => noteCaret(e.currentTarget)}
               placeholder={t('create.lyrics.placeholder')}
-              aria-describedby="lyrics-hint lyrics-count"
+              aria-describedby="lyrics-hint lyrics-count lyrics-meter"
             />
             {draft.lyrics.trim() && (
               <LineRewrite
@@ -1818,6 +1820,8 @@ export default function Create() {
                 {lyricsLength} / {LYRICS_MAX_CODEPOINTS}
               </span>
             </div>
+            {/* What a line has room for, and the lines that may not fit (components/LyricMeter.tsx). */}
+            <LyricMeter lyrics={draft.lyrics} id="lyrics-meter" />
           </div>
         )}
           </div>
