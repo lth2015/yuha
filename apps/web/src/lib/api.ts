@@ -234,6 +234,21 @@ function errorFrom(res: Response, text: string, requestToken: string | null): Ap
 }
 
 /**
+ * What the inline script in index.html already asked for on this page
+ * (lib/preload-dictionary.ts, a landing route's `data`), taken once: a
+ * promise of the JSON, or of null when the early answer was not a success —
+ * then the caller asks again itself, so an error reaches the page as
+ * apiFetch reports it. Null when nothing was asked for this path.
+ */
+export function takePrefetched<T>(path: string): Promise<T | null> | null {
+  const kept = typeof window === 'undefined' ? undefined : (window as { __yuhaPrefetch?: Record<string, Promise<unknown>> }).__yuhaPrefetch;
+  const early = kept?.[path];
+  if (!early) return null;
+  delete kept[path];
+  return early as Promise<T | null>;
+}
+
+/**
  * A per-attempt idempotency key.
  *
  * Generated once when the user opens the create form and reused for every retry
