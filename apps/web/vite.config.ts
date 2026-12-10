@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { robotsTxt, sitemapXml } from './src/lib/seo';
-import { dictionaryPreloadScript, type PreloadFiles } from './src/lib/preload-dictionary';
+import { dictionaryPreloadScript, type PreloadFiles, type PreloadRoute } from './src/lib/preload-dictionary';
 
 /**
  * Where `/v1` goes in development.
@@ -14,6 +14,9 @@ const API_TARGET = process.env['VITE_DEV_API_PROXY'] ?? 'http://localhost:4000';
 
 export default defineConfig(({ command, mode, isSsrBuild }) => {
   const ios = process.env['VITE_APP_PLATFORM'] === 'ios';
+  // Where the app calls the API, as src/lib/api.ts does: an early request from
+  // index.html (preload-dictionary.ts) must go to the same place.
+  const apiBase = loadEnv(mode, import.meta.dirname, '')['VITE_API_URL'] ?? '';
   /*
    * `VITE_API_URL` unset means the client calls `/v1` on its own origin
    * (see `src/lib/api.ts`). In development that is the proxy below. In a
@@ -61,7 +64,7 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
         order: 'post' as const,
         handler(
           html: string,
-          ctx: { bundle?: Record<string, { type: string; name?: string; fileName: string; source?: string | Uint8Array }> },
+          ctx: { bundle?: Record<string, { type: string; name?: string; fileName: string; source?: string | Uint8Array; isEntry?: boolean; imports?: string[] }> },
         ) {
           const files: PreloadFiles = { zh: { dictionary: '', styles: [] }, ja: { dictionary: '', styles: [] }, en: { dictionary: '', styles: [] } };
           // The local CJK faces loadLang awaits: the Chinese sans and serif, the
@@ -84,9 +87,20 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
             && files.zh.styles.length === 2 && files.ja.styles.length === 1;
           if (!complete) throw new Error(`preload-dictionary: chunks not found as expected (${JSON.stringify(files)})`);
           for (const l of ['zh', 'ja'] as const) files[l].styles.sort();
+          // Landing routes whose page is a chunk of its own: preloaded on arrival
+          // (src/lib/preload-dictionary.ts, PreloadRoute). The entry chunk is
+          // already on its way, so only the page and what it imports besides.
+          const bundle = Object.values(ctx.bundle ?? {});
+          const LANDING: Array<[string, string, string]> = [['/gift/', 'Gift', '/v1/gift/{rest}']];
+          const routes: PreloadRoute[] = LANDING.map(([prefix, name, data]) => {
+            const page = bundle.find((o) => o.type === 'chunk' && o.name === name && !o.isEntry);
+            if (!page) throw new Error(`preload-dictionary: no chunk named ${name} for ${prefix}`);
+            const entry = bundle.find((o) => o.type === 'chunk' && o.isEntry)?.fileName;
+            return { prefix, data, files: [page.fileName, ...(page.imports ?? []).filter((f) => f !== entry)].map((f) => `/${f}`) };
+          });
           return {
             html,
-            tags: [{ tag: 'script', children: dictionaryPreloadScript(files), injectTo: 'head-prepend' as const }],
+            tags: [{ tag: 'script', children: dictionaryPreloadScript(files, routes, apiBase), injectTo: 'head-prepend' as const }],
           };
         },
       },

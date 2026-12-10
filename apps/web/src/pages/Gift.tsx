@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { PublicGiftView } from '@yuha/contracts';
 import { CoverArt } from '../components/CoverArt';
 import { ErrorNotice, Loading } from '../components/common';
-import { ApiError, apiFetch } from '../lib/api';
+import { ApiError, apiFetch, takePrefetched } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { formatTime } from '../lib/player';
 import { GIFT_ORIGIN_KEY, giftEvent } from '../lib/gift';
@@ -63,7 +63,11 @@ function GiftPage({ token }: { token: string }) {
 
   useEffect(() => {
     let gone = false;
-    apiFetch<PublicGiftView>(`/v1/gift/${token}`)
+    // The gift the page's inline script already asked for on arrival, if it did
+    // and it came back; otherwise asked for here, as before.
+    const path = `/v1/gift/${token}`;
+    const early = loadAttempt === 0 ? takePrefetched<PublicGiftView>(path) : null;
+    (early ? early.then((g) => g ?? apiFetch<PublicGiftView>(path)) : apiFetch<PublicGiftView>(path))
       .then((g) => {
         if (gone) return;
         setGift(g);
