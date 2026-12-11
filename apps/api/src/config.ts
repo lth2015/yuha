@@ -747,20 +747,81 @@ type MysqlCredentials = {
   database?: string;
 };
 
-function databaseUrlFromFile(): string | undefined {
-  const file =
-    process.env.DATABASE_SECRET_FILE ?? join(process.cwd(), 'secrets', 'mysql-credentials.json');
-  if (!existsSync(file)) return undefined;
+function databaseUrlFromCredentials(raw: string, env: NodeJS.ProcessEnv): string | undefined {
   try {
-    const value = JSON.parse(readFileSync(file, 'utf8')) as MysqlCredentials;
-    const host = value.host ?? process.env.DATABASE_HOST;
-    const port = value.port ?? process.env.DATABASE_PORT ?? 3306;
-    const database = value.dbname ?? value.database ?? process.env.DATABASE_NAME;
+    const value = JSON.parse(raw) as MysqlCredentials;
+    const host = value.host ?? env.DATABASE_HOST;
+    const port = value.port ?? env.DATABASE_PORT ?? 3306;
+    const database = value.dbname ?? value.database ?? env.DATABASE_NAME;
     if (!host || !value.username || value.password === undefined || !database) return undefined;
     return `mysql://${encodeURIComponent(value.username)}:${encodeURIComponent(value.password)}@${host}:${port}/${encodeURIComponent(database)}`;
   } catch {
     return undefined;
   }
+}
+
+function databaseUrlFromFile(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const file = env.DATABASE_SECRET_FILE ?? join(process.cwd(), 'secrets', 'mysql-credentials.json');
+  if (!existsSync(file)) return undefined;
+  try {
+    return databaseUrlFromCredentials(readFileSync(file, 'utf8'), env);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reads a Secrets Manager secret's string. Injected in tests. */
+export type SecretReader = (secretId: string) => Promise<string | undefined>;
+
+const readSecretsManager: SecretReader = async (secretId) => {
+  const { SecretsManagerClient, GetSecretValueCommand } = await import('@aws-sdk/client-secrets-manager');
+  const client = new SecretsManagerClient({});
+  try {
+    const out = await client.send(new GetSecretValueCommand({ SecretId: secretId }));
+    return out.SecretString;
+  } finally {
+    client.destroy();
+  }
+};
+
+/**
+ * The database URL as it is NOW, for a pool whose password was refused
+ * (packages/db/src/pool.ts, `currentConnectionString`).
+ *
+ * Production's credentials are an RDS-managed secret, which RDS rotates on
+ * its own schedule; the file mounted from it is a copy taken when the pod
+ * started. So the secret itself is read when `DATABASE_SECRET_ID` names it
+ * (the pod's role reads it already, to mount it), and the file is read again
+ * otherwise or when that fails — in case the secrets driver re-synced it. An
+ * explicit `DATABASE_URL` is the operator's and is left alone: undefined.
+ */
+export async function currentDatabaseUrl(
+  env: NodeJS.ProcessEnv = process.env,
+  readSecret: SecretReader = readSecretsManager,
+): Promise<string | undefined> {
+  if (env.DATABASE_URL) return undefined;
+  const secretId = env.DATABASE_SECRET_ID?.trim();
+  if (secretId) {
+    try {
+      const raw = await readSecret(secretId);
+      const url = raw ? databaseUrlFromCredentials(raw, env) : undefined;
+      if (url) return url;
+    } catch (err) {
+      console.log(JSON.stringify({ level: 'error', component: 'db', ts: new Date().toISOString(), msg: 'db_secret_read_failed', secretId, error: (err as Error).message }));
+    }
+  }
+  return databaseUrlFromFile(env);
+}
+
+/**
+ * The source the pool asks after a refused password, when the URL in use came
+ * from the credentials file — the only case in which there is anything newer
+ * to find. A URL set by the operator (environment, ConfigMap or a secret
+ * named DATABASE_URL) has no source: a refusal stays the error it is.
+ */
+export function databaseUrlSource(inUse: string): (() => Promise<string | undefined>) | undefined {
+  if (process.env.DATABASE_URL || databaseUrlFromFile() !== inUse) return undefined;
+  return () => currentDatabaseUrl();
 }
 
 /**

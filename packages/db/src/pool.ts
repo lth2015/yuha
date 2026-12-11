@@ -10,7 +10,22 @@ export interface DbOptions {
   connectionString: string;
   max?: number;
   ssl?: boolean;
+  /**
+   * Where the credentials are now, asked when the server refuses a new
+   * connection's password (see `renewCredentials`). Absent: a refusal is
+   * simply the error.
+   */
+  currentConnectionString?: () => Promise<string | undefined>;
 }
+
+let options: DbOptions | undefined;
+let renewing: Promise<boolean> | undefined;
+/** When the source last had nothing new: it is not asked again for a while. */
+let nothingNewAt = 0;
+const NOTHING_NEW_PAUSE_MS = 30_000;
+/** How long a replaced pool keeps serving the statements already on it. */
+const RETIRED_POOL_GRACE_MS = 60_000;
+const ER_ACCESS_DENIED_ERROR = 1045;
 
 /**
  * Ids are generated in the application rather than by the database.
@@ -61,8 +76,83 @@ export function dbReady(): boolean {
 }
 
 export function initDb(opts: DbOptions): mysql.Pool {
-  pool ??= createPool(opts);
+  if (!pool) {
+    options = opts;
+    nothingNewAt = 0;
+    pool = createPool(opts);
+  }
   return pool;
+}
+
+function isAccessDenied(err: unknown): boolean {
+  return (err as { errno?: number } | null)?.errno === ER_ACCESS_DENIED_ERROR;
+}
+
+function logDb(msg: string, extra: Record<string, unknown> = {}): void {
+  console.log(JSON.stringify({ level: msg.endsWith('failed') ? 'error' : 'warn', component: 'db', ts: new Date().toISOString(), msg, ...extra }));
+}
+
+/**
+ * The password changed under a running process: move the pool onto the
+ * current one.
+ *
+ * Production's credentials are an RDS-managed secret that RDS rotates on its
+ * own schedule, read once at start. After a rotation the connections already
+ * open keep working and every NEW one is refused, so the site fails at random
+ * until something restarts the pods (2026-12-11: an admin's two-step sign-in,
+ * whose code was right, failed reading the balance). A refusal now asks
+ * `currentConnectionString` once — concurrent refusals share the answer — and
+ * swaps in a pool built from it. The old pool is ended after a grace period,
+ * so statements already running on it finish.
+ *
+ * Resolves true when there is a new pool to retry on.
+ */
+async function renewCredentials(failed: mysql.Pool): Promise<boolean> {
+  if (pool !== failed) return pool !== undefined; // another refusal already renewed
+  const opts = options;
+  if (!opts?.currentConnectionString) return false;
+  if (renewing) return renewing;
+  if (Date.now() - nothingNewAt < NOTHING_NEW_PAUSE_MS) return false;
+  renewing = (async () => {
+    let next: string | undefined;
+    try {
+      next = await opts.currentConnectionString!();
+    } catch (err) {
+      nothingNewAt = Date.now();
+      logDb('db_credentials_renew_failed', { error: (err as Error).message });
+      return false;
+    }
+    if (!next || next === opts.connectionString) {
+      nothingNewAt = Date.now();
+      logDb('db_credentials_renew_failed', { error: 'the credential source has nothing newer than what was refused' });
+      return false;
+    }
+    if (pool !== failed) return pool !== undefined; // closed or replaced meanwhile
+    const renewed = { ...opts, connectionString: next };
+    options = renewed;
+    pool = createPool(renewed);
+    setTimeout(() => void failed.end().catch(() => undefined), RETIRED_POOL_GRACE_MS).unref();
+    logDb('db_credentials_renewed');
+    return true;
+  })().finally(() => {
+    renewing = undefined;
+  });
+  return renewing;
+}
+
+/**
+ * Runs `fn` on the pool, once more on a renewed pool if the server refused
+ * the password. Safe to repeat: a refusal happens while connecting, before a
+ * statement is sent, so the statement has not run.
+ */
+async function onPool<T>(fn: (p: mysql.Pool) => Promise<T>): Promise<T> {
+  const p = db();
+  try {
+    return await fn(p);
+  } catch (err) {
+    if (!isAccessDenied(err) || !(await renewCredentials(p))) throw err;
+    return fn(db());
+  }
 }
 
 export function db(): mysql.Pool {
@@ -70,7 +160,14 @@ export function db(): mysql.Pool {
   return pool;
 }
 
+/** A connection of its own from the pool, renewing a refused password as `query` does. */
+export async function connect(): Promise<mysql.PoolConnection> {
+  return onPool((p) => p.getConnection());
+}
+
 export async function closeDb(): Promise<void> {
+  options = undefined;
+  renewing = undefined;
   if (pool) {
     const p = pool;
     pool = undefined;
@@ -83,8 +180,9 @@ export async function query<T extends object = QueryResultRow>(
   params: readonly unknown[] = [],
   client?: Sql,
 ): Promise<T[]> {
-  const runner = client ?? db();
-  const [rows] = await runner.query(sql, params as unknown[]);
+  const [rows] = client
+    ? await client.query(sql, params as unknown[])
+    : await onPool((p) => p.query(sql, params as unknown[]));
   return rows as T[];
 }
 
@@ -103,8 +201,9 @@ export async function execute(
   params: readonly unknown[] = [],
   client?: Sql,
 ): Promise<{ affectedRows: number; changedRows: number }> {
-  const runner = client ?? db();
-  const [result] = await runner.query(sql, params as unknown[]);
+  const [result] = client
+    ? await client.query(sql, params as unknown[])
+    : await onPool((p) => p.query(sql, params as unknown[]));
   const r = result as mysql.ResultSetHeader;
   return { affectedRows: r.affectedRows ?? 0, changedRows: r.changedRows ?? 0 };
 }
@@ -129,7 +228,7 @@ export async function withTx<T>(
   existing?: mysql.PoolConnection,
 ): Promise<T> {
   if (existing) return fn(existing);
-  const conn = await db().getConnection();
+  const conn = await connect();
   try {
     await conn.beginTransaction();
     const out = await fn(conn);

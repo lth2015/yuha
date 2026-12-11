@@ -38,7 +38,7 @@ import {
   type VideoProvider,
 } from '@yuha/providers';
 import { getSetting, initDb } from '@yuha/db';
-import { baseFeatures, type AppConfig, type FeatureFlags } from './config.js';
+import { baseFeatures, databaseUrlSource, type AppConfig, type FeatureFlags } from './config.js';
 import { resolveFromRoot } from './paths.js';
 
 
@@ -381,6 +381,7 @@ export function createContext(config: AppConfig): AppContext {
     connectionString: config.DATABASE_URL,
     max: config.DATABASE_POOL_MAX,
     ssl: config.DATABASE_SSL,
+    currentConnectionString: databaseUrlSource(config.DATABASE_URL),
   });
 
   const statics = baseFeatures(config);
