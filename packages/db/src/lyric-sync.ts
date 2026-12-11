@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type mysql from 'mysql2/promise';
-import { db, execute, query, queryOne, withTx } from './pool.js';
+import { connect, execute, query, queryOne, withTx } from './pool.js';
 
 /**
  * The automatic lyric sync queue (migration 0039; docs/AUTOMATIC_LYRIC_SYNC_TICKETS.md L4a).
@@ -140,7 +140,7 @@ export async function requestLyricBackfill(params: {
   dailyQuota: number;
 }): Promise<'syncing' | 'deferred' | 'none' | 'busy'> {
   const sha = lyricsSha(params.lyrics);
-  const conn: mysql.PoolConnection = await db().getConnection();
+  const conn: mysql.PoolConnection = await connect();
   try {
     // Briefly: an owner is waiting on this page load. Not getting the lock is
     // a busy moment, not a measured quota — 'busy', and the next open tries

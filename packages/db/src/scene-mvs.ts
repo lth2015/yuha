@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type mysql from 'mysql2/promise';
-import { db, execute, query, queryOne, withTx } from './pool.js';
+import { connect, execute, query, queryOne, withTx } from './pool.js';
 import { compensateUnits, consumeReservation, releaseReservation, reserveUnit } from './ledger.js';
 
 /**
@@ -119,7 +119,7 @@ async function roomFor(b: SceneMvBudget, extra: number, conn: mysql.PoolConnecti
  * failed 5 runs in 6).
  */
 async function holdingBudgetLock<T>(work: () => Promise<T>): Promise<T | 'locked'> {
-  const conn: mysql.PoolConnection = await db().getConnection();
+  const conn: mysql.PoolConnection = await connect();
   try {
     return await withBudgetLock(conn, work);
   } finally {
@@ -358,7 +358,7 @@ export async function claimNextShot(
   worker: string,
   opts: { retryAfterSeconds?: number; budget?: SceneMvBudget | null } = {},
 ): Promise<SceneMvShotRow | null> {
-  const conn: mysql.PoolConnection = await db().getConnection();
+  const conn: mysql.PoolConnection = await connect();
   try {
     const got = await queryOne<{ ok: number | null }>(`SELECT GET_LOCK('yuha_scene_mv_shot_claim', 10) AS ok`, [], conn);
     if (Number(got?.ok) !== 1) return null;

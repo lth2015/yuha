@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LyricTimings } from '@yuha/contracts';
-import { advanceSceneMv, db, forgetShotClips, getMasterAsset, getSceneMv, getTrack, queryOne } from '@yuha/db';
+import { advanceSceneMv, connect, forgetShotClips, getMasterAsset, getSceneMv, getTrack, queryOne } from '@yuha/db';
 import type { StorageAdapter } from '@yuha/providers';
 
 /**
@@ -57,7 +57,7 @@ const asset = (name: string) => fileURLToPath(new URL(`../assets/brand/${name}`,
 
 /** Composes the oldest MV waiting to be, if this worker can take the turn. Returns its id, or null. */
 export async function composeNextSceneMv(d: ComposeDeps): Promise<string | null> {
-  const conn = await db().getConnection();
+  const conn = await connect();
   try {
     const got = await queryOne<{ ok: number | null }>(`SELECT GET_LOCK('yuha_scene_mv_compose', 0) AS ok`, [], conn);
     if (Number(got?.ok) !== 1) return null;

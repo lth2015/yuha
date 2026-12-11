@@ -115,6 +115,13 @@ spec:
               value: "production"
             - name: APP_SECRET_DIR
               value: /app/app-secrets
+            # The RDS-managed secret mounted below as mysql-credentials.json.
+            # RDS rotates it; the mounted copy is from pod start, so after a
+            # refused password the pool reads the secret itself (config.ts,
+            # currentDatabaseUrl) rather than failing every new connection
+            # until a restart. Same name as yuha-database-secrets' objectName.
+            - name: DATABASE_SECRET_ID
+              value: "rds!db-acd50008-7e86-4dbd-b5c8-92c67396f239"
             # Switched on by the product owner on 2026-11-24, ahead of counsel's
             # formal review (the disclosures are on the legal pages, marked as
             # under review). An explicit env value beats the ConfigMap; to turn
@@ -299,6 +306,13 @@ spec:
               value: "production"
             - name: APP_SECRET_DIR
               value: /app/app-secrets
+            # The RDS-managed secret mounted below as mysql-credentials.json.
+            # RDS rotates it; the mounted copy is from pod start, so after a
+            # refused password the pool reads the secret itself (config.ts,
+            # currentDatabaseUrl) rather than failing every new connection
+            # until a restart. Same name as yuha-database-secrets' objectName.
+            - name: DATABASE_SECRET_ID
+              value: "rds!db-acd50008-7e86-4dbd-b5c8-92c67396f239"
             # Switched on by the product owner on 2026-11-24, ahead of counsel's
             # formal review (the disclosures are on the legal pages, marked as
             # under review). An explicit env value beats the ConfigMap; to turn
