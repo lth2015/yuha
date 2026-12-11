@@ -577,7 +577,7 @@ and **admin** (operator roles).
 | `GET /v1/projects` · `POST /v1/projects` | user | List the account's projects; create one |
 | `GET /v1/projects/:id` · `PATCH /v1/projects/:id` · `DELETE /v1/projects/:id` | user | One project; rename it (never re-generates, UI-05); delete it |
 | `POST /v1/jobs/:id/dismiss` | user or guest | Hide a job that ended without a song from the recovery list (docs/TASK_RECOVERY_SPEC.md) |
-| `POST /v1/tracks/:id/edit` | 18+ | Revise a delivered song: rewrite its lyrics and styles from instructions and generate a new take (1 credit); the original is untouched |
+| `POST /v1/tracks/:id/edit` | 18+ | Revise a delivered song: rewrite its lyrics and styles from instructions and generate a new take (1 credit) with the original's voice, energy and length unless the instructions name a voice; the original is untouched |
 | `POST /v1/tracks/:id/visibility` | user or guest | Make a song private, or openable by anyone holding its link |
 | `POST /v1/explore/:id/plays` | public, rate-limited | Count a play. Never shown to anyone (CLAUDE.md) |
 | `POST /v1/tracks/:id/dedication` | user | Correct who the song is for and the occasion |

@@ -31,14 +31,18 @@ let keyN = 0;
 const key = () => `edit-test-key-${++keyN}-${Date.now()}`;
 
 /** A finished song with the given lyrics, made the way the worker makes them. */
-async function song(user: TestUser, opts: { instrumental?: boolean } = {}): Promise<string> {
+async function song(user: TestUser, opts: { instrumental?: boolean; voice?: string; energy?: number } = {}): Promise<string> {
   const res = await h.app.inject({
     method: 'POST',
     url: '/v1/generations',
     headers: { ...user.authHeader, 'idempotency-key': key() },
     payload: (opts.instrumental
       ? { mode: 'simple', prompt: '湖边的晚风', styles: ['chill'], instrumental: true, durationSeconds: 60 }
-      : { mode: 'custom', prompt: '湖边的晚风', lyrics: LYRICS, styles: ['chill'], instrumental: false, durationSeconds: 60 }) as never,
+      : {
+          mode: 'custom', prompt: '湖边的晚风', lyrics: LYRICS, styles: ['chill'], instrumental: false, durationSeconds: 60,
+          ...(opts.voice ? { voice: opts.voice } : {}),
+          ...(opts.energy !== undefined ? { energy: opts.energy } : {}),
+        }) as never,
   });
   expect(res.statusCode).toBe(202);
   const jobId = res.json().jobId as string;
@@ -62,7 +66,9 @@ const edit = (user: TestUser, trackId: string, body: Record<string, unknown>) =>
 
 const inputOf = async (jobId: string) => {
   const row = await queryOne<{ input: unknown }>('SELECT input FROM generation_jobs WHERE id = ?', [jobId]);
-  return (typeof row!.input === 'string' ? JSON.parse(row!.input) : row!.input) as { lyrics?: string; prompt: string; title?: string; styles: string[] };
+  return (typeof row!.input === 'string' ? JSON.parse(row!.input) : row!.input) as {
+    lyrics?: string; prompt: string; title?: string; styles: string[]; voice?: string; energy?: number; durationSeconds?: number;
+  };
 };
 
 async function withRevise<T>(reviseSong: TextProvider['reviseSong'], run: () => Promise<T>): Promise<T> {
@@ -151,4 +157,41 @@ describe('AI re-create', () => {
     const res = await edit(user, trackId, { lyrics: '[verse]\n一句歌词' });
     expect(res.statusCode).toBe(400);
   }, 60_000);
+
+  // The edit screen shows a description and the lyrics, nothing else. What it
+  // does not show, it must not change: a duet edited for one line used to come
+  // back as whatever voice the model picked, at the default energy, and a 60 s
+  // song delivered a little short (58.6 s is inside the duration tolerance)
+  // came back two minutes long.
+  describe('keeps what the edit screen does not show', () => {
+    it('the voice, the energy and the length the song was made with', async () => {
+      const user = await h.createUser({ credits: 3 });
+      const trackId = await song(user, { voice: 'duet', energy: 0.8 });
+      await query('UPDATE tracks SET duration_ms = 58600 WHERE id = ?', [trackId]);
+      const mine = LYRICS.replace('灯一盏一盏亮起', '路灯一盏一盏地亮');
+      const res = await edit(user, trackId, { lyrics: mine });
+      expect(res.statusCode).toBe(202);
+      const input = await inputOf(res.json().jobId);
+      expect(input.voice).toBe('duet');
+      expect(input.energy).toBe(0.8);
+      expect(input.durationSeconds).toBe(60);
+    }, 60_000);
+
+    it('through a described change too', async () => {
+      const user = await h.createUser({ credits: 5 });
+      const trackId = await song(user, { voice: 'female', energy: 0.3 });
+      const first = await edit(user, trackId, { instructions: '更欢快一点' });
+      expect(first.statusCode).toBe(202);
+      expect(await inputOf(first.json().jobId)).toMatchObject({ voice: 'female', energy: 0.3, durationSeconds: 60 });
+    }, 60_000);
+
+    it('but a description that names a voice is not overruled by the old one', async () => {
+      const user = await h.createUser({ credits: 3 });
+      const trackId = await song(user, { voice: 'female' });
+      const res = await edit(user, trackId, { instructions: '换成男声来唱' });
+      expect(res.statusCode).toBe(202);
+      // `auto` leaves the voice to the description, which is in the brief.
+      expect((await inputOf(res.json().jobId)).voice).toBe('auto');
+    }, 60_000);
+  });
 });
