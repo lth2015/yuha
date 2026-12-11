@@ -19,7 +19,7 @@ const write = (v: object) => writeFileSync(file, JSON.stringify(v));
 
 const baseEnv = (extra: Record<string, string> = {}): NodeJS.ProcessEnv => ({
   DATABASE_SECRET_FILE: file,
-  DATABASE_HOST: 'db.internal',
+  DATABASE_HOST: 'example.test',
   DATABASE_NAME: 'music',
   ...extra,
 });
@@ -29,9 +29,9 @@ afterEach(() => write({}));
 describe('the current database URL', () => {
   it('reads the mounted file again, so a re-synced file is picked up', async () => {
     write({ username: 'music_app', password: 'first' });
-    expect(await currentDatabaseUrl(baseEnv())).toBe('mysql://music_app:first@db.internal:3306/music');
+    expect(await currentDatabaseUrl(baseEnv())).toBe('mysql://music_app:first@example.test:3306/music');
     write({ username: 'music_app', password: 'second' });
-    expect(await currentDatabaseUrl(baseEnv())).toBe('mysql://music_app:second@db.internal:3306/music');
+    expect(await currentDatabaseUrl(baseEnv())).toBe('mysql://music_app:second@example.test:3306/music');
   });
 
   it('asks the secret itself when its id is configured, keeping host and database', async () => {
@@ -42,7 +42,7 @@ describe('the current database URL', () => {
       return JSON.stringify({ username: 'music_app', password: 'fresh/+=' });
     });
     expect(asked).toEqual(['rds!db-example']);
-    expect(url).toBe('mysql://music_app:fresh%2F%2B%3D@db.internal:3306/music');
+    expect(url).toBe('mysql://music_app:fresh%2F%2B%3D@example.test:3306/music');
   });
 
   it('falls back to the file when the secret cannot be read', async () => {
@@ -50,7 +50,7 @@ describe('the current database URL', () => {
     const url = await currentDatabaseUrl(baseEnv({ DATABASE_SECRET_ID: 'rds!db-example' }), async () => {
       throw new Error('AccessDeniedException');
     });
-    expect(url).toBe('mysql://music_app:from-file@db.internal:3306/music');
+    expect(url).toBe('mysql://music_app:from-file@example.test:3306/music');
   });
 
   it('never replaces a DATABASE_URL the operator set explicitly', async () => {
@@ -67,10 +67,10 @@ describe('the current database URL', () => {
     try {
       Object.assign(process.env, baseEnv());
       delete process.env.DATABASE_URL;
-      expect(databaseUrlSource('mysql://music_app:p@db.internal:3306/music')).toBeTypeOf('function');
+      expect(databaseUrlSource('mysql://music_app:p@example.test:3306/music')).toBeTypeOf('function');
       expect(databaseUrlSource('mysql://someone:else@elsewhere/db')).toBeUndefined();
-      process.env.DATABASE_URL = 'mysql://music_app:p@db.internal:3306/music';
-      expect(databaseUrlSource('mysql://music_app:p@db.internal:3306/music')).toBeUndefined();
+      process.env.DATABASE_URL = 'mysql://music_app:p@example.test:3306/music';
+      expect(databaseUrlSource('mysql://music_app:p@example.test:3306/music')).toBeUndefined();
     } finally {
       for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
       Object.assign(process.env, saved);
