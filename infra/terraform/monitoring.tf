@@ -191,3 +191,33 @@ resource "aws_cloudwatch_log_group" "app" {
   kms_key_id        = aws_kms_key.media.arn
   tags              = local.tags
 }
+
+resource "aws_cloudwatch_metric_alarm" "payments_settled_by_sweep" {
+  alarm_name          = "${local.name}-payments-settled-by-sweep"
+  alarm_description   = "A sweep settled a payment no webhook told us about in the last hour: deliveries are being lost (docs/STRIPE_WEBHOOK.md)."
+  namespace           = local.metric_ns
+  metric_name         = "PaymentsSettledBySweep"
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  alarm_actions       = local.alarm_actions
+  treat_missing_data  = "breaching"
+  tags                = local.tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "payment_repair_failures" {
+  alarm_name          = "${local.name}-payment-repair-failures"
+  alarm_description   = "A sweep failed to repair a payment in the last hour."
+  namespace           = local.metric_ns
+  metric_name         = "PaymentRepairFailures"
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  alarm_actions       = local.alarm_actions
+  treat_missing_data  = "breaching"
+  tags                = local.tags
+}

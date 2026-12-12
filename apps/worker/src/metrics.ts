@@ -25,6 +25,10 @@ export interface AlarmMetrics {
   LedgerDiscrepancies: number;
   UngrantedPaidOrders: number;
   StaleUnknownJobs: number;
+  /** Payments a sweep settled because no webhook told us, last hour. */
+  PaymentsSettledBySweep: number;
+  /** Sweep repairs that themselves failed, last hour. */
+  PaymentRepairFailures: number;
 }
 
 const COUNTS: ReadonlySet<keyof AlarmMetrics> = new Set([
@@ -32,10 +36,12 @@ const COUNTS: ReadonlySet<keyof AlarmMetrics> = new Set([
   'LedgerDiscrepancies',
   'UngrantedPaidOrders',
   'StaleUnknownJobs',
+  'PaymentsSettledBySweep',
+  'PaymentRepairFailures',
 ]);
 
 export async function collectAlarmMetrics(ctx: Pick<AppContext, 'config'>): Promise<AlarmMetrics> {
-  const [ops, discrepancies, ungranted, engine] = await Promise.all([
+  const [ops, discrepancies, ungranted, engine, repairs] = await Promise.all([
     reporting.operationsSnapshot(),
     reconcileBalances(),
     listUngrantedPaidOrders(),
@@ -50,6 +56,19 @@ export async function collectAlarmMetrics(ctx: Pick<AppContext, 'config'>): Prom
         WHERE state IN ('DELIVERED', 'FAILED')
           AND finished_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)`,
     ),
+    /*
+     * A repair is a webhook that never arrived (OPEN_ITEMS, "An alarm on
+     * settlement-by-sweep"); none of the six above can see one. The last hour,
+     * so the alarm clears once deliveries resume.
+     */
+    queryOne<{ settled: unknown; failed: unknown }>(
+      `SELECT SUM(name = 'payment_settled_by_sweep') AS settled,
+              SUM(name IN ('reconcile_checkout_failed', 'reconcile_subscription_failed')) AS failed
+         FROM analytics_events
+        WHERE name IN ('payment_settled_by_sweep', 'reconcile_checkout_failed', 'reconcile_subscription_failed')
+          AND is_internal = 0
+          AND occurred_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)`,
+    ),
   ]);
   const finished = Number(engine?.finished ?? 0);
   const budget = ctx.config.DAILY_BUDGET_MINOR;
@@ -60,6 +79,8 @@ export async function collectAlarmMetrics(ctx: Pick<AppContext, 'config'>): Prom
     LedgerDiscrepancies: discrepancies.length,
     UngrantedPaidOrders: ungranted.length,
     StaleUnknownJobs: ops.staleUnknownJobs,
+    PaymentsSettledBySweep: Number(repairs?.settled ?? 0),
+    PaymentRepairFailures: Number(repairs?.failed ?? 0),
   };
 }
 
