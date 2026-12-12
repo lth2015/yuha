@@ -2095,7 +2095,7 @@
     },
     "/v1/tracks/{id}/edit": {
       "post": {
-        "summary": "Revise a delivered song: rewrite its lyrics and styles from instructions and generate a new take (1 credit); the original is untouched",
+        "summary": "Revise a delivered song: rewrite its lyrics and styles from instructions and generate a new take (1 credit) with the original's voice, energy and length unless the instructions name a voice; the original is untouched",
         "x-access": "18+",
         "parameters": [
           {

@@ -6,6 +6,7 @@ import {
   LYRICS_MAX_CODEPOINTS,
   createGenerationRequest,
   idempotencyKeySchema,
+  VoiceChoice,
 } from '@yuha/contracts';
 import { dismissUnfinishedJob, getBalance, getJob, getTrackForUser, listOpenJobs, listUnfinishedJobs, trackEvent } from '@yuha/db';
 import type { AppContext } from '../context.js';
@@ -192,9 +193,11 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
             },
           })
         : unchanged;
-      // What the song is about, for a change with no description of its own.
-      const source = body.instructions ? null : await getJob(track.job_id);
-      const aboutSong = (source?.input as { prompt?: string } | undefined)?.prompt?.trim() || track.title || '';
+      // The job the song was made from: what it is about, for a change with no
+      // description of its own, and the choices the edit screen does not show.
+      const source = await getJob(track.job_id);
+      const made = (source?.input ?? {}) as { prompt?: string; voice?: unknown; energy?: unknown; durationSeconds?: unknown };
+      const aboutSong = made.prompt?.trim() || track.title || '';
 
       await trackEvent({
         name: 'song_edit_requested',
@@ -208,8 +211,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
         throw new AppError('GENERATION_FAILED', `the editor could not process these instructions: ${revision.reason}`);
       }
 
-      const raw = Math.round(track.duration_ms / 1000);
-      const duration: 30 | 60 | 120 | 180 | 240 = ([30, 60, 120, 180, 240] as const).includes(raw as 30) ? (raw as 30 | 60 | 120 | 180 | 240) : 120;
+      const kept = keptChoices(made, track.duration_ms, body.instructions);
       const result = await createGeneration(ctx, {
         userId: req.user!.id,
         idempotencyKey: parsedKey.data,
@@ -221,14 +223,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
           ...((ownLyrics ?? revision.lyrics) && sung ? { lyrics: (ownLyrics ?? revision.lyrics)! } : {}),
           styles: revision.styles,
           instrumental: track.vocal_mode === 'instrumental',
-          // KNOWN GAP: an edit does not carry the original voice choice over,
-          // so editing a duet re-generates it as whatever the model picks.
-          // `tracks` has no column for it; the value is on the source job's
-          // resolved_params. Recorded in docs/OPEN_ITEMS.md §4 rather than
-          // guessed at here. Energy has the same shape of gap and predates it.
-          voice: 'auto',
-          energy: 0.5,
-          durationSeconds: [30, 60, 120, 180, 240].includes(duration) ? duration : 120,
+          ...kept,
           visibility: track.visibility,
         },
       });
@@ -254,3 +249,41 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
     };
   });
 }
+
+const LENGTHS = [30, 60, 120, 180, 240] as const;
+type Length = (typeof LENGTHS)[number];
+
+/**
+ * Words that mean a description is about who sings. Looser than the music
+ * service's own detector (engine-tags.ts), which needs a word boundary that
+ * running Chinese or Japanese text never has: here a false positive only
+ * hands the voice back to the description, which is what `auto` did for every
+ * edit before this.
+ */
+const NAMES_A_VOICE = /女声|男声|女性|男性|女生|男生|女歌手|男歌手|人声|嗓|唱腔|合唱|对唱|對唱|デュエット|ボーカル|ボイス|歌声|コーラス|vocal|voice|singer|female|\bmale\b|\bman\b|\bwoman\b|duet|choir/i;
+
+/**
+ * What an edit keeps from the song it starts from (docs/OPEN_ITEMS.md §4).
+ * The edit screen shows a description and the lyrics; everything it does not
+ * show is the creator's earlier choice and is carried over, because an edit
+ * that changes one line should not also change the singer. The one exception
+ * is a description that talks about the voice: then the description decides,
+ * since the old choice, named first in the brief, would overrule it.
+ *
+ * Read from the source job's stored input, which is what the song was made
+ * from. A job stored before `voice` existed was made with `auto`; one with no
+ * stored length falls back to the delivered duration, then to two minutes.
+ */
+function keptChoices(
+  made: { voice?: unknown; energy?: unknown; durationSeconds?: unknown },
+  deliveredMs: number,
+  instructions: string | undefined,
+): { voice: VoiceChoice; energy: number; durationSeconds: Length } {
+  const stored = VoiceChoice.safeParse(made.voice);
+  const voice = instructions && NAMES_A_VOICE.test(instructions) ? 'auto' : stored.success ? stored.data : 'auto';
+  const energy = typeof made.energy === 'number' && made.energy >= 0 && made.energy <= 1 ? made.energy : 0.5;
+  const asked = LENGTHS.find((n) => n === made.durationSeconds);
+  const delivered = LENGTHS.find((n) => n === Math.round(deliveredMs / 1000));
+  return { voice, energy, durationSeconds: asked ?? delivered ?? 120 };
+}
+
