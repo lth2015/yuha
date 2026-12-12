@@ -123,7 +123,7 @@ JPY 是零小数货币，Stripe 的 `unit_amount` 直接写 980，不要乘 100�
 
 ### B7. 告警指标（CloudWatch，默认关闭）
 
-worker 每 5 分钟算一次 `infra/terraform/monitoring.tf` 里那 6 个告警用的指标（`UpstreamFailureRate`、`DailyBudgetConsumedRatio`、`WebhookBacklog`、`LedgerDiscrepancies`、`UngrantedPaidOrders`、`StaleUnknownJobs`），打开后用 PutMetricData 发出去（`apps/worker/src/metrics.ts`）。每次 6 个都发，0 也发：那些告警按「没数据＝出事」配置。
+worker 每 5 分钟算一次 `infra/terraform/monitoring.tf` 里那 8 个告警用的指标（`UpstreamFailureRate`、`DailyBudgetConsumedRatio`、`WebhookBacklog`、`LedgerDiscrepancies`、`UngrantedPaidOrders`、`StaleUnknownJobs`，以及最近一小时的补单数 `PaymentsSettledBySweep` 和补单失败数 `PaymentRepairFailures`），打开后用 PutMetricData 发出去（`apps/worker/src/metrics.ts`）。每次 8 个都发，0 也发：那些告警按「没数据＝出事」配置。
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |

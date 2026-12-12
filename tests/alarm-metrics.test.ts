@@ -1,7 +1,7 @@
 /**
  * The alarm metrics (OPEN_ITEMS, "CloudWatch metric publication").
  *
- * `infra/terraform/monitoring.tf` alarms on six custom metrics, and nothing
+ * `infra/terraform/monitoring.tf` alarms on eight custom metrics, and nothing
  * ever published one. The worker now computes them every five minutes and,
  * when `METRICS_PUBLISH=cloudwatch`, sends them with PutMetricData. Off by
  * default: the account production runs in has neither the permission nor the
@@ -47,7 +47,17 @@ const ZERO = {
   LedgerDiscrepancies: 0,
   UngrantedPaidOrders: 0,
   StaleUnknownJobs: 0,
+  PaymentsSettledBySweep: 0,
+  PaymentRepairFailures: 0,
 };
+
+async function event(name: string, props: object, minutesAgo = 1): Promise<void> {
+  await execute(
+    `INSERT INTO analytics_events (id, name, user_ref, props, run_mode, is_internal, occurred_at)
+     VALUES (?, ?, NULL, ?, 'production', 0, UTC_TIMESTAMP(3) - INTERVAL ? MINUTE)`,
+    [randomUUID(), name, JSON.stringify(props), minutesAgo],
+  );
+}
 
 describe('the alarm metrics', () => {
   it('are all zero on a quiet system — every one is sent, none is left missing', async () => {
@@ -82,6 +92,23 @@ describe('the alarm metrics', () => {
     expect((await collectAlarmMetrics(h.ctx)).DailyBudgetConsumedRatio).toBe(0.25);
   });
 
+  /*
+   * OPEN_ITEMS, "An alarm on settlement-by-sweep": a repair is the symptom of
+   * a webhook that never arrived, and none of the six can see it. Last hour,
+   * like the failure rate, so the alarm clears on its own once deliveries
+   * resume.
+   */
+  it('counts payments the sweep had to settle, and repairs that failed, over the last hour', async () => {
+    await event('payment_settled_by_sweep', { kind: 'checkout', order_id: 'a' });
+    await event('payment_settled_by_sweep', { kind: 'subscription', order_id: 'b' });
+    await event('payment_settled_by_sweep', { kind: 'checkout', order_id: 'c' }, 90); // outside the hour
+    await event('reconcile_checkout_failed', { order_id: 'd' });
+    await event('reconcile_subscription_failed', { order_id: 'e' });
+    const m = await collectAlarmMetrics(h.ctx);
+    expect(m.PaymentsSettledBySweep).toBe(2);
+    expect(m.PaymentRepairFailures).toBe(2);
+  });
+
   it('turns them into PutMetricData input, one datum per metric', () => {
     const at = new Date('2026-12-12T00:00:00Z');
     expect(cloudWatchMetricData('YUHA/production', { ...ZERO, WebhookBacklog: 3 }, at)).toEqual({
@@ -93,6 +120,8 @@ describe('the alarm metrics', () => {
         { MetricName: 'LedgerDiscrepancies', Value: 0, Unit: 'Count', Timestamp: at },
         { MetricName: 'UngrantedPaidOrders', Value: 0, Unit: 'Count', Timestamp: at },
         { MetricName: 'StaleUnknownJobs', Value: 0, Unit: 'Count', Timestamp: at },
+        { MetricName: 'PaymentsSettledBySweep', Value: 0, Unit: 'Count', Timestamp: at },
+        { MetricName: 'PaymentRepairFailures', Value: 0, Unit: 'Count', Timestamp: at },
       ],
     });
   });
