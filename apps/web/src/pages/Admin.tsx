@@ -66,6 +66,8 @@ interface Overview {
     listening?: { plays7d: number; top: Array<{ trackId: string; title: string; plays: number }> };
     /** Payments a sweep settled because the webhook never came, and failed repairs (7 days). */
     paymentRepairs?: { checkouts7d: number; subscriptions7d: number; failed7d: number };
+    /** What crashed in visitors' browsers in the last 7 days, grouped (POST /v1/client-errors). */
+    clientErrors?: { total7d: number; groups: Array<{ message: string; route: string; component: string | null; count: number; lastAt: string }> };
     technicalSuccessRate: Measured;
     budgetSpentTodayMinor: number;
     generationFailures: Array<{ code: string; state: string; count: number }>;
@@ -646,6 +648,33 @@ function OverviewPanel({ part }: { part: 'ops' | 'review' }) {
               </ol>
             ) : (
               <p className="muted small" style={{ margin: 0 }}>{t('admin.listen.none')}</p>
+            )}
+          </div>
+        )}
+        {ops.clientErrors && (
+          <div className="card stack client-errors-card">
+            <h3>{t('admin.crash.h3')}</h3>
+            <p className="small muted" style={{ margin: 0 }}>
+              {t('admin.crash.week', { n: ops.clientErrors.total7d })} {t('admin.crash.note')}
+            </p>
+            {ops.clientErrors.groups.length ? (
+              <ol className="client-errors-card__list">
+                {ops.clientErrors.groups.map((g) => (
+                  <li key={`${g.route}::${g.component ?? ''}::${g.message}`}>
+                    <code className="small">{g.message}</code>
+                    <span className="small muted">
+                      <span className="num">{g.route}</span>
+                      {g.component && ` · ${g.component}`}
+                      {' · '}
+                      {t('admin.crash.times', { n: g.count })}
+                      {' · '}
+                      {t('admin.crash.last', { when: formatJst(g.lastAt, true) })}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted small" style={{ margin: 0 }}>{t('admin.crash.none')}</p>
             )}
           </div>
         )}
