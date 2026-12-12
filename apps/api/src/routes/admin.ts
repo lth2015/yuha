@@ -99,7 +99,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
     const providerId = ctx.music.capabilities().providerId;
     const build = process.env['BUILD_SHA'] ?? null;
     const spl = ctx.config.LYRIC_SECONDS_PER_LINE;
-    const [ops, cost, revenue, funnel, discrepancies, queue, timings, invariants, qualityAllDay, qualityAllWeek, qualityNowDay, qualityNowWeek, listening, paymentRepairs] = await Promise.all([
+    const [ops, cost, revenue, funnel, discrepancies, queue, timings, invariants, qualityAllDay, qualityAllWeek, qualityNowDay, qualityNowWeek, listening, paymentRepairs, clientErrors] = await Promise.all([
       reporting.operationsSnapshot(),
       reporting.costSummary(30),
       reporting.revenueSummary(30),
@@ -115,6 +115,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       build ? qualityReport({ hours: 24 * 7, buildSha: build, lyricSecondsPerLine: spl }) : Promise.resolve(null),
       reporting.listeningSnapshot(),
       reporting.paymentRepairsSnapshot(),
+      reporting.clientErrorsSnapshot(),
     ]);
     return {
       mode: ctx.config.mode,
@@ -141,6 +142,8 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
         listening,
         // Payments a sweep settled because the webhook never came: a symptom to watch.
         paymentRepairs,
+        // What crashed in visitors' browsers this week (POST /v1/client-errors), grouped.
+        clientErrors,
         // The logic rules (packages/db/src/invariants.ts) over production's own data.
         invariants: invariants.map((r) => ({ name: r.name, rule: r.rule, count: r.count, sample: r.sample })),
         /*
