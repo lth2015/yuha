@@ -121,6 +121,16 @@ JPY 是零小数货币，Stripe 的 `unit_amount` 直接写 980，不要乘 100�
 
 负数会在启动时被拒绝，并且报错信息会说清楚这个键的 0 是「关闭功能」还是「取消上限」。
 
+### B7. 告警指标（CloudWatch，默认关闭）
+
+worker 每 5 分钟算一次 `infra/terraform/monitoring.tf` 里那 6 个告警用的指标（`UpstreamFailureRate`、`DailyBudgetConsumedRatio`、`WebhookBacklog`、`LedgerDiscrepancies`、`UngrantedPaidOrders`、`StaleUnknownJobs`），打开后用 PutMetricData 发出去（`apps/worker/src/metrics.ts`）。每次 6 个都发，0 也发：那些告警按「没数据＝出事」配置。
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `METRICS_PUBLISH` | `off` | `cloudwatch` 才发。打开前，worker 的 service account 角色要先有 `cloudwatch:PutMetricData`，否则每 5 分钟一行错误日志 |
+| `METRICS_NAMESPACE` | `YUHA/production` | 告警里的 namespace 必须和它一致（Terraform 里写的是 `LOOPSCENE/<environment>`，那套账号没建过，线上建告警时以这里为准） |
+| `METRICS_REGION` | 不填 | 不填时用 SDK 自己的（`AWS_REGION`） |
+
 ---
 
 ## C. 生产上线（AWS）必配清单

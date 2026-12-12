@@ -521,6 +521,16 @@ const envSchema = z.object({
   FREE_TRIAL_UNITS: int(2),
   MAX_CONCURRENT_JOBS_PER_USER: int(2),
   DAILY_BUDGET_MINOR: int(50_000),
+  /*
+   * The six custom metrics infra/terraform/monitoring.tf alarms on, published
+   * by the worker every five minutes (apps/worker/src/metrics.ts). Off until
+   * the account production runs in grants cloudwatch:PutMetricData to the
+   * worker and has the alarms: OPEN_ITEMS, "CloudWatch metric publication".
+   */
+  METRICS_PUBLISH: z.enum(['off', 'cloudwatch']).default('off'),
+  METRICS_NAMESPACE: z.string().min(1).default('YUHA/production'),
+  /** Region for PutMetricData; falls back to the SDK's own (AWS_REGION). */
+  METRICS_REGION: z.string().optional(),
   GENERATION_RATE_LIMIT_PER_HOUR: int(30),
   /** Lyrics written ahead of generation (Air → /create): no credit pays, so a cap per account per 24h. */
   LYRIC_DRAFTS_PER_DAY: int(10),
