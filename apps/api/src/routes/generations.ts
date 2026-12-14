@@ -4,6 +4,7 @@ import {
   AppError,
   IDEMPOTENCY_HEADER,
   LYRICS_MAX_CODEPOINTS,
+  PROMPT_MAX_CODEPOINTS,
   createGenerationRequest,
   idempotencyKeySchema,
 } from '@yuha/contracts';
@@ -112,8 +113,17 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
   });
 
   const editRequestSchema = z.object({
-    /** The creator's change instructions, screened like any prompt. Optional when the lyrics changed. */
-    instructions: z.string().trim().max(300).default(''),
+    /**
+     * The creator's change instructions, screened like any prompt — and they
+     * become the new take's prompt, so they share its limit, in code points,
+     * as the counter beside the field does. This was `.max(300)`: UTF-16, and
+     * lower than the "N / 500" the studio shows. Optional when the lyrics changed.
+     */
+    instructions: z
+      .string()
+      .trim()
+      .refine((v) => [...v].length <= PROMPT_MAX_CODEPOINTS, { message: `instructions must be at most ${PROMPT_MAX_CODEPOINTS} Unicode code points` })
+      .default(''),
     /**
      * The lyrics as the creator left them in the editor, when they changed
      * them. Their words are sung as written: a description changes the rest.
