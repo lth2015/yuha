@@ -123,6 +123,28 @@ describe('AI re-create', () => {
     expect(input.title).toBe('新标题');
   }, 60_000);
 
+  /*
+   * The instructions become the new take's prompt, and the studio counts and
+   * caps them as one — "N / 500", in code points. The route took at most 300
+   * UTF-16 units, so a description between the two passed the counter and
+   * came back 400; one with emoji, at half that.
+   */
+  it('takes instructions up to the prompt limit, counted in code points like the counter beside them', async () => {
+    const user = await h.createUser({ credits: 5 });
+    const trackId = await song(user);
+    const long = '让副歌更明亮一些，'.repeat(44); // 396 code points
+    const ok = await edit(user, trackId, { instructions: long });
+    expect(ok.statusCode).toBe(202);
+    expect((await inputOf(ok.json().jobId)).prompt).toBe(long.trim());
+
+    const emoji = '更欢快🎉'.repeat(125); // 500 code points, 625 UTF-16 units
+    expect((await edit(user, trackId, { instructions: emoji })).statusCode).toBe(202);
+
+    const over = await edit(user, trackId, { instructions: emoji + '一' });
+    expect(over.statusCode).toBe(400);
+    expect(over.json().error.code).toBe('VALIDATION_FAILED');
+  }, 60_000);
+
   it('refuses a request that changes nothing, before anything is spent', async () => {
     const user = await h.createUser({ credits: 3 });
     const trackId = await song(user);
