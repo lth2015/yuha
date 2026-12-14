@@ -158,6 +158,13 @@ jobs:
         # the card above while every other check passed.
         run: pnpm check:css-vars
 
+      - name: Code-point limits
+        # maxLength counts UTF-16; the title and prompt counters count code
+        # points, so a title of emoji stopped at 60 under a counter reading
+        # "60 / 120". Not in CI until 2026-12-14, and it had gone red on
+        # master unseen.
+        run: pnpm check:limits
+
       - name: Stewardship
         # The code is Apache-2.0 and stewarded by the NETX community; the
         # service is operated by someone else, and the 特定商取引法 block names

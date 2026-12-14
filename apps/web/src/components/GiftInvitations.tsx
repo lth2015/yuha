@@ -6,6 +6,7 @@ import { copyText } from '../lib/share';
 import { giftEvent } from '../lib/gift';
 import { greetingCardFile } from '../lib/share-art';
 import { ErrorNotice } from './common';
+import { clampToCodePoints } from '../lib/codepoints';
 
 interface Invitation {
   id: string;
@@ -145,15 +146,15 @@ export function GiftInvitations({ trackId, title, coverSeed, styles }: { trackId
       <h2 id="gift-make-heading">{t('giftInvite.title')}</h2>
       <p className="small muted">{t('giftInvite.lede')}</p>
       <label htmlFor="gift-to">{t('giftInvite.to')}</label>
-      <input id="gift-to" type="text" maxLength={GIFT_NAME_MAX} value={form.recipientName} placeholder={t('giftInvite.to.placeholder')}
-        onChange={(e) => setForm({ ...form, recipientName: e.target.value })} />
+      <input id="gift-to" type="text" value={form.recipientName} placeholder={t('giftInvite.to.placeholder')}
+        onChange={(e) => setForm({ ...form, recipientName: clampToCodePoints(e.target.value, GIFT_NAME_MAX) })} />
       <label htmlFor="gift-message">{t('giftInvite.message')}</label>
-      <textarea id="gift-message" rows={4} maxLength={GIFT_MESSAGE_MAX} value={form.message}
-        onChange={(e) => setForm({ ...form, message: e.target.value })} />
+      <textarea id="gift-message" rows={4} value={form.message}
+        onChange={(e) => setForm({ ...form, message: clampToCodePoints(e.target.value, GIFT_MESSAGE_MAX) })} />
       <p className="small muted num" aria-live="polite">{t('giftInvite.left', { n: Math.max(0, left) })}</p>
       <label htmlFor="gift-from">{t('giftInvite.from')}</label>
-      <input id="gift-from" type="text" maxLength={GIFT_NAME_MAX} value={form.senderName}
-        onChange={(e) => setForm({ ...form, senderName: e.target.value })} />
+      <input id="gift-from" type="text" value={form.senderName}
+        onChange={(e) => setForm({ ...form, senderName: clampToCodePoints(e.target.value, GIFT_NAME_MAX) })} />
       <span className="studio__dial-label" id="gift-theme">{t('giftInvite.theme')}</span>
       <div className="chips" role="group" aria-labelledby="gift-theme">
         {GIFT_THEMES.map((th) => (
