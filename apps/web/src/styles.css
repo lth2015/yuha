@@ -3453,6 +3453,9 @@ a.market-track__buy, .market-track__buy .btn { width: fit-content; max-width: 10
 .listening-card__list li { display: flex; justify-content: space-between; gap: var(--s3); align-items: center; }
 .listening-card__list a { display: flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; min-width: 0; }
 .listening-card__list .num { flex: none; }
+.client-errors-card__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
+.client-errors-card__list li { display: grid; gap: 2px; min-width: 0; }
+.client-errors-card__list code { overflow-wrap: anywhere; white-space: pre-wrap; }
 /* The accounts behind a ledger discrepancy, each a link to the customer console. */
 .ledger-drift { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
 .ledger-drift a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }

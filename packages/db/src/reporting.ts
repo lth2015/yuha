@@ -405,6 +405,48 @@ export async function paymentRepairsSnapshot(): Promise<PaymentRepairsSnapshot> 
   };
 }
 
+/**
+ * The crash reports the web app's error boundary sent (`client_error`, written
+ * by `POST /v1/client-errors`) over the last seven days, grouped by what broke
+ * and on which page, most frequent first. Until this, nothing read those rows:
+ * a crash reporter nobody watches is the same as none (OPEN_ITEMS, "Who reads
+ * the crash reports"). Ties put the most recent first, the likelier to be
+ * still broken. Staff's own crashes (`is_internal`) are left out, like every
+ * other count on the board.
+ */
+export interface ClientErrorsSnapshot {
+  total7d: number;
+  groups: Array<{ message: string; route: string; component: string | null; count: number; lastAt: string }>;
+}
+
+export async function clientErrorsSnapshot(limit = 10): Promise<ClientErrorsSnapshot> {
+  const where = `name = 'client_error' AND is_internal = 0
+        AND occurred_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 7 DAY)`;
+  const total = await queryOne<{ n: unknown }>(`SELECT COUNT(*) AS n FROM analytics_events WHERE ${where}`);
+  const rows = await query<{ message: string | null; route: string | null; component: string | null; n: unknown; last_at: Date | string }>(
+    `SELECT JSON_VALUE(props, '$.message')   AS message,
+            JSON_VALUE(props, '$.route')     AS route,
+            JSON_VALUE(props, '$.component') AS component,
+            COUNT(*) AS n, MAX(occurred_at) AS last_at
+       FROM analytics_events
+      WHERE ${where}
+      GROUP BY message, route, component
+      ORDER BY n DESC, last_at DESC
+      LIMIT ?`,
+    [limit],
+  );
+  return {
+    total7d: num(total?.n),
+    groups: rows.map((r) => ({
+      message: r.message ?? '',
+      route: r.route ?? '',
+      component: r.component ?? null,
+      count: num(r.n),
+      lastAt: new Date(r.last_at).toISOString(),
+    })),
+  };
+}
+
 export async function operationsSnapshot(budgetWindowHours = 24): Promise<OperationsSnapshot> {
   const states = await query<{ state: string; n: number }>(
     `SELECT state, COUNT(*) AS n FROM generation_jobs GROUP BY state`,
