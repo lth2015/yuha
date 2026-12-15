@@ -207,15 +207,18 @@ tone, so it waits on a provider agreement.
 
 ## 4. Decisions that need a human
 
-**An edit forgets the voice and the energy.** `POST /v1/tracks/:id/edit`
-rebuilds a create request from the track row, and that row records neither the
-voice the creator chose nor the energy — both live on the source job's
-`resolved_params`. So editing a duet re-generates it as whatever the model
-picks, silently. The fix is a join back to the job (or two columns on
-`tracks`); the decision is whether an edit should inherit every original
-choice or only the ones the editor is shown. Energy has behaved this way since
-the edit flow existed; the voice joins it today rather than being quietly
-dropped without a note.
+~~**An edit forgets the voice and the energy.**~~ **Closed 2026-12-11**, on
+the reading that an edit keeps whatever the edit screen does not show: it
+shows a description and the lyrics, so the voice, the energy and the length
+come from the source job's stored input. The one exception is a description
+that talks about who sings (「换成男声」, "a duet"): then the voice is `auto`
+and the description decides, because the old choice is named first in the
+brief and would overrule it. Fixing it found a third loss of the same shape:
+the length was rebuilt from the delivered duration, rounded, and anything that
+was not exactly 30/60/120/180/240 s fell back to 120 — so a 60 s song
+delivered at 58.6 s, inside the duration tolerance, came back two minutes
+long. `keptChoices` in `routes/generations.ts`; `tests/track-edit.test.ts`.
+The track row still records none of the three; the job's input is the record.
 
 | Question | Why it is not an engineering call |
 | --- | --- |
