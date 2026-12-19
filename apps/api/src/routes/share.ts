@@ -6,6 +6,7 @@ import { getMasterAsset, getShareCard, getTrack, trackEvent, upsertShareCard, ty
 import { VideoBusyError, isJpeg, renderShareVideo, sweepStaleVideoDirs } from '../services/share-video.js';
 import { WaveformBusyError, songPeaks } from '../services/waveform.js';
 import type { AppContext } from '../context.js';
+import { withInput } from './input.js';
 
 /**
  * Sharing a song so the post looks like the song (docs/GIFT_AND_SHARE_SPEC.md).
@@ -92,6 +93,7 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
 
   const idParam = z.object({ id: z.string().uuid() });
 
+  const shareCardBody = z.object({ png: z.string().min(1).max(2_100_000) });
   /**
    * PUT /v1/tracks/:id/share-card — the owner's browser uploads the preview
    * image it drew (1200×630 PNG). Replaces the previous one.
@@ -99,9 +101,9 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
   app.put(
     '/v1/tracks/:id/share-card',
     { preHandler: app.requireAuth, bodyLimit: 2_200_000, config: { guestAllowed: true } },
-    async (req) => {
-      const { id } = idParam.parse(req.params);
-      const body = z.object({ png: z.string().min(1).max(2_100_000) }).parse(req.body);
+    withInput({ params: idParam, body: shareCardBody }, async (req, reply, input) => {
+      const { id } = input.params();
+      const body = input.body();
       const track = await getTrack(id);
       if (!track || track.deleted_at || track.owner_id !== req.user!.id) throw new AppError('NOT_FOUND', 'no such song');
 
@@ -117,7 +119,7 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
       const put = await ctx.storage.put({ zone: 'delivery', key, body: bytes, contentType: 'image/png' });
       await upsertShareCard({ trackId: track.id, ownerId: track.owner_id, storageKey: key, byteSize: put.byteSize, sha256: put.sha256 });
       return { ok: true, shareUrl: shareUrl(track.id) };
-    },
+    }),
   );
 
   /**
@@ -198,17 +200,27 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
   app.post(
     '/v1/tracks/:id/video-taken',
     { preHandler: app.requireAuth, config: { guestAllowed: true, rateLimit: { max: 60, timeWindow: '5 minutes' } } },
-    async (req, reply) => {
-      const { id } = idParam.parse(req.params);
-      const body = videoTaken.parse(req.body);
+    withInput({ params: idParam, body: videoTaken }, async (req, reply, input) => {
+      const { id } = input.params();
+      const body = input.body();
       const track = await getTrack(id);
       if (!track || track.deleted_at || track.owner_id !== req.user!.id) throw new AppError('NOT_FOUND', 'no such song');
       await trackEvent({ name: 'video_taken', userRef: req.user!.id, props: body, runMode: ctx.config.mode, isInternal: ctx.config.isDemo })
         .catch((err) => req.log.warn({ err }, 'could not record a video taken'));
       return reply.status(202).send();
-    },
+    }),
   );
 
+  const shareVideoBody = z
+    .object({
+      start: z.number().min(0),
+      duration: z.number().min(3).max(245),
+      frames: z
+        .array(z.object({ at: z.number().min(0), jpeg: z.string().min(4).max(950_000) }))
+        .min(1)
+        .max(200),
+      ending: z.string().min(4).max(950_000).optional(),
+    });
   /**
    * POST /v1/tracks/:id/share-video — the owner's frames on the song's audio,
    * returned as an MP4 to share as a file. Nothing is stored.
@@ -216,23 +228,27 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
   app.post(
     '/v1/tracks/:id/share-video',
     { preHandler: app.requireAuth, bodyLimit: 40_000_000, config: { guestAllowed: true } },
-    async (req, reply) => {
-      const { id } = idParam.parse(req.params);
-      const body = z
-        .object({
-          start: z.number().min(0),
-          duration: z.number().min(3).max(245),
-          frames: z
-            .array(z.object({ at: z.number().min(0), jpeg: z.string().min(4).max(950_000) }))
-            .min(1)
-            .max(200),
-          ending: z.string().min(4).max(950_000).optional(),
-        })
-        .parse(req.body);
+    withInput({ params: idParam, body: shareVideoBody }, async (req, reply, input) => {
+      const { id } = input.params();
+      const body = input.body();
       return encodeForOwner(reply, id, req.user!.id, body, 'cover');
-    },
+    }),
   );
 
+  const photoVideoBody = z
+    .object({
+      start: z.number().min(0),
+      duration: z.number().min(3).max(245),
+      frames: z
+        .array(z.object({ at: z.number().min(0), jpeg: z.string().min(4).max(600_000) }))
+        .min(1)
+        .max(200),
+      ending: z.string().min(4).max(600_000).optional(),
+      // The owner confirmed the right to use the photos and the people in
+      // them (docs/legal/COUNSEL_RESPONSE_2026-11.md, 2). Required here, not
+      // only on the page, so no client can skip it.
+      rightsConfirmed: z.literal(true),
+    });
   /**
    * POST /v1/tracks/:id/photo-video — the photo MV (docs/PHOTO_MV_SPEC.md).
    * The same encode as the share video; the frames carry the owner's photos,
@@ -243,39 +259,25 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
   app.post(
     '/v1/tracks/:id/photo-video',
     { preHandler: app.requireAuth, bodyLimit: 40_000_000 },
-    async (req, reply) => {
+    withInput({ params: idParam, body: photoVideoBody }, async (req, reply, input) => {
       // Staff may use it while the public switch is off: the preview, on real
       // songs, before counsel signs off the text (docs/PHOTO_MV_SPEC.md).
       const staff = req.user!.role === 'admin' || req.user!.role === 'support';
       if (!(await ctx.features()).photoVideoEnabled && !staff) {
         throw new AppError('SERVICE_DISABLED', 'photo videos are not available yet');
       }
-      const { id } = idParam.parse(req.params);
-      const body = z
-        .object({
-          start: z.number().min(0),
-          duration: z.number().min(3).max(245),
-          frames: z
-            .array(z.object({ at: z.number().min(0), jpeg: z.string().min(4).max(600_000) }))
-            .min(1)
-            .max(200),
-          ending: z.string().min(4).max(600_000).optional(),
-          // The owner confirmed the right to use the photos and the people in
-          // them (docs/legal/COUNSEL_RESPONSE_2026-11.md, 2). Required here, not
-          // only on the page, so no client can skip it.
-          rightsConfirmed: z.literal(true),
-        })
-        .parse(req.body);
+      const { id } = input.params();
+      const body = input.body();
       return encodeForOwner(reply, id, req.user!.id, body, 'photo');
-    },
+    }),
   );
 
   /**
    * GET /v1/tracks/:id/waveform — the song's loudness over time.
    * The owner's, like the audio.
    */
-  app.get('/v1/tracks/:id/waveform', { preHandler: app.requireAuth }, async (req, reply) => {
-    const { id } = idParam.parse(req.params);
+  app.get('/v1/tracks/:id/waveform', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
+    const { id } = input.params();
     const track = await getTrack(id);
     if (!track || track.deleted_at || track.owner_id !== req.user!.id) throw new AppError('NOT_FOUND', 'no such song');
     if (track.state !== 'deliverable') throw new AppError('TRACK_NOT_DELIVERABLE', 'the song is not playable');
@@ -291,11 +293,11 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
       }
       throw err;
     }
-  });
+  }));
 
   /** GET /v1/share/songs/:id — the link people post. */
-  app.get('/v1/share/songs/:id', async (req, reply) => {
-    const parsed = idParam.safeParse(req.params);
+  app.get('/v1/share/songs/:id', withInput({ params: idParam }, async (req, reply, input) => {
+    const parsed = input.params.safe();
     if (!parsed.success) return reply.redirect(webOrigin, 302);
     const { id } = parsed.data;
     const ua = String(req.headers['user-agent'] ?? '');
@@ -306,11 +308,11 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
 
     const row = await getTrack(id);
     return sendPreview(reply, id, shareable(row) ? row : null);
-  });
+  }));
 
   /** GET /v1/share/songs/:id/card.png — the preview image, while the song is public. */
-  app.get('/v1/share/songs/:id/card.png', async (req, reply) => {
-    const parsed = idParam.safeParse(req.params);
+  app.get('/v1/share/songs/:id/card.png', withInput({ params: idParam }, async (req, reply, input) => {
+    const parsed = input.params.safe();
     const row = parsed.success ? await getTrack(parsed.data.id) : null;
     const card = shareable(row) ? await getShareCard(row.id) : null;
     if (!card) return reply.redirect(fallbackImage, 302);
@@ -322,7 +324,7 @@ export default async function shareRoutes(app: FastifyInstance, opts: { ctx: App
       .header('cache-control', 'private, no-store')
       .header('x-content-type-options', 'nosniff')
       .send(bytes);
-  });
+  }));
 
   async function sendPreview(reply: FastifyReply, id: string, row: TrackRow | null) {
     let title = 'YUHA — 让心动，有回声。';

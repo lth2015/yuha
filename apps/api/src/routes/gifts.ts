@@ -22,6 +22,7 @@ import {
 } from '@yuha/db';
 import { checkPrompt, checkTitle } from '@yuha/providers';
 import type { AppContext } from '../context.js';
+import { withInput } from './input.js';
 
 /**
  * Music Gift Invitation (docs/GIFT_INVITATION_PLAN.md, PRD V1.1).
@@ -83,11 +84,11 @@ export default async function giftRoutes(app: FastifyInstance, opts: { ctx: AppC
   app.post(
     '/v1/tracks/:id/gifts',
     { preHandler: app.requireAuth, config: { rateLimit: { max: 30, timeWindow: '1 hour', keyGenerator: (req) => req.user?.id ?? req.ip } } },
-    async (req, reply) => {
+    withInput({ body: giftInvitationRequest }, async (req, reply, input) => {
       const { id } = req.params as { id: string };
       const track = await getTrackForUser(id, req.user!.id);
       if (!track || track.state !== 'deliverable') throw new AppError('NOT_FOUND', 'track not found');
-      const parsed = giftInvitationRequest.safeParse(req.body);
+      const parsed = input.body.safe();
       if (!parsed.success) throw new AppError('VALIDATION_FAILED', parsed.error.issues[0]?.message ?? 'invalid invitation');
       screen(parsed.data);
       const { row, token } = await insertGiftInvitation({ trackId: track.id, ownerId: req.user!.id, ...parsed.data });
@@ -100,7 +101,7 @@ export default async function giftRoutes(app: FastifyInstance, opts: { ctx: AppC
       }).catch(() => undefined);
       // The link, once: only its hash is kept.
       return reply.status(201).send({ ...ownerView(row), url: giftUrl(token) });
-    },
+    }),
   );
 
   app.get('/v1/tracks/:id/gifts', { preHandler: app.requireAuth }, async (req) => {
@@ -110,16 +111,16 @@ export default async function giftRoutes(app: FastifyInstance, opts: { ctx: AppC
     return { items: (await listGiftInvitations(track.id, req.user!.id)).map(ownerView) };
   });
 
-  app.patch('/v1/gifts/:id', { preHandler: app.requireAuth }, async (req) => {
+  app.patch('/v1/gifts/:id', { preHandler: app.requireAuth }, withInput({ body: giftInvitationPatch }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
-    const parsed = giftInvitationPatch.safeParse(req.body);
+    const parsed = input.body.safe();
     if (!parsed.success) throw new AppError('VALIDATION_FAILED', parsed.error.issues[0]?.message ?? 'invalid invitation');
     screen(parsed.data);
     const out = await updateGiftInvitation(id, req.user!.id, parsed.data);
     if (out === 'not_found') throw new AppError('NOT_FOUND', 'invitation not found');
     if (out === 'revoked') throw new AppError('CONFLICT', 'a revoked invitation cannot be changed');
     return { updated: true };
-  });
+  }));
 
   app.post('/v1/gifts/:id/revoke', { preHandler: app.requireAuth }, async (req) => {
     const { id } = req.params as { id: string };
@@ -171,9 +172,9 @@ export default async function giftRoutes(app: FastifyInstance, opts: { ctx: AppC
     return { url: signed.url, expiresAt: new Date(Date.now() + ctx.config.DOWNLOAD_URL_TTL_SECONDS * 1000).toISOString() };
   });
 
-  app.post('/v1/gift/:token/events', { config: { rateLimit: { max: 60, timeWindow: '5 minutes' } } }, async (req, reply) => {
+  app.post('/v1/gift/:token/events', { config: { rateLimit: { max: 60, timeWindow: '5 minutes' } } }, withInput({ body: giftEventRequest }, async (req, reply, input) => {
     privately(reply);
-    const parsed = giftEventRequest.safeParse(req.body);
+    const parsed = input.body.safe();
     if (!parsed.success) throw new AppError('VALIDATION_FAILED', 'unknown event');
     const { token } = req.params as { token: string };
     const g = await openGiftInvitation(token);
@@ -199,5 +200,5 @@ export default async function giftRoutes(app: FastifyInstance, opts: { ctx: AppC
       }).catch(() => undefined);
     }
     return reply.status(202).send({ recorded: !seen });
-  });
+  }));
 }

@@ -9,6 +9,7 @@ import {
   listTracks,
   renameProject,
 } from '@yuha/db';
+import { withInput } from './input.js';
 
 export default async function projectRoutes(app: FastifyInstance) {
   app.get('/v1/projects', { preHandler: app.requireAuth }, async (req) => {
@@ -25,11 +26,12 @@ export default async function projectRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post('/v1/projects', { preHandler: app.requireAuth }, async (req, reply) => {
-    const body = z.object({ title: z.string().min(1).max(80), scene: Scene }).parse(req.body);
+  const projectsBody = z.object({ title: z.string().min(1).max(80), scene: Scene });
+  app.post('/v1/projects', { preHandler: app.requireAuth }, withInput({ body: projectsBody }, async (req, reply, input) => {
+    const body = input.body();
     const project = await insertProject({ ownerId: req.user!.id, title: body.title, scene: body.scene });
     return reply.status(201).send({ projectId: project.id, title: project.title, scene: project.scene });
-  });
+  }));
 
   app.get('/v1/projects/:id', { preHandler: app.requireAuth }, async (req) => {
     const { id } = req.params as { id: string };
@@ -52,14 +54,15 @@ export default async function projectRoutes(app: FastifyInstance) {
     };
   });
 
+  const projectsIdBody = z.object({ title: z.string().min(1).max(80) });
   /** UI-05: renaming is a local label change and never re-invokes the music model. */
-  app.patch('/v1/projects/:id', { preHandler: app.requireAuth }, async (req) => {
+  app.patch('/v1/projects/:id', { preHandler: app.requireAuth }, withInput({ body: projectsIdBody }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
-    const body = z.object({ title: z.string().min(1).max(80) }).parse(req.body);
+    const body = input.body();
     const updated = await renameProject({ projectId: id, userId: req.user!.id, title: body.title });
     if (!updated) throw new AppError('NOT_FOUND', 'project not found');
     return { projectId: updated.id, title: updated.title };
-  });
+  }));
 
   app.delete('/v1/projects/:id', { preHandler: app.requireAuth }, async (req, reply) => {
     const { id } = req.params as { id: string };

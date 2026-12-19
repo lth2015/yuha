@@ -8,6 +8,7 @@ import {
 } from '@yuha/db';
 import type { AppContext } from '../context.js';
 import { acknowledgeRightsCase } from '../services/notices.js';
+import { withInput } from './input.js';
 
 function caseNumber(): string {
   const d = new Date();
@@ -32,8 +33,8 @@ export default async function rightsRoutes(app: FastifyInstance, opts: { ctx: Ap
         rateLimit: { max: 5, timeWindow: '1 hour' },
       },
     },
-    async (req, reply) => {
-      const body = createRightsCaseRequest.parse(req.body);
+    withInput({ body: createRightsCaseRequest }, async (req, reply, input) => {
+      const body = input.body();
 
       const track = body.trackId ? await getTrack(body.trackId) : undefined;
       const created = await insertRightsCase({
@@ -86,7 +87,7 @@ export default async function rightsRoutes(app: FastifyInstance, opts: { ctx: Ap
           '調査中の一時停止は侵害の認定を意味しません。' +
           'すでに利用者の端末や外部プラットフォームに保存されたファイルを技術的に回収することはできません。',
       });
-    },
+    }),
   );
 
   /** Status lookup by case number, so a reporter can follow up without an account (/help/rights?case=). */

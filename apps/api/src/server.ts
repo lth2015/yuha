@@ -30,10 +30,13 @@ import trialRoutes from './routes/trial.js';
 
 import { redactUrlSecrets } from './log-redaction.js';
 import { keepsRawBody } from './webhook-paths.js';
+import { declaredInput, type InputSpec } from './routes/input.js';
 
 export interface RegisteredRoute {
   method: string;
   url: string;
+  /** The zod schemas its handler parses with, when declared with `withInput`. */
+  input?: InputSpec;
 }
 
 declare module 'fastify' {
@@ -106,7 +109,8 @@ export async function buildServer(ctx: AppContext): Promise<FastifyInstance> {
    */
   const routes: RegisteredRoute[] = [];
   app.addHook('onRoute', (r) => {
-    for (const method of [r.method].flat()) if (method !== 'HEAD') routes.push({ method, url: r.url });
+    const input = declaredInput(r.handler);
+    for (const method of [r.method].flat()) if (method !== 'HEAD') routes.push({ method, url: r.url, ...(input ? { input } : {}) });
   });
   app.decorate('registeredRoutes', routes);
 

@@ -14,6 +14,7 @@ import {
   startSceneMv,
   viewSceneMv,
 } from '../services/scene-mv.js';
+import { withInput } from './input.js';
 
 /**
  * The AI scene MV, for the song's owner (docs/agents/CODEX_SCENE_MV_UI.md has
@@ -36,15 +37,15 @@ export default async function sceneMvRoutes(app: FastifyInstance, opts: { ctx: A
   const shotsBody = z.object({ shots: z.array(z.string().trim().min(1).max(300)).min(1).max(2) });
   const guard = async (req: { user?: { role?: string } | null }) => assertSceneMvAllowed(ctx, req.user?.role);
 
-  app.post('/v1/tracks/:id/scene-mvs', { preHandler: app.requireAuth }, async (req, reply) => {
+  app.post('/v1/tracks/:id/scene-mvs', { preHandler: app.requireAuth }, withInput({ params: idParam, body: draftBody }, async (req, reply, input) => {
     await guard(req);
-    const { id } = idParam.parse(req.params);
-    return reply.code(201).send(await draftSceneMv(ctx, req.user!.id, id, draftBody.parse(req.body), req.user!.role));
-  });
+    const { id } = input.params();
+    return reply.code(201).send(await draftSceneMv(ctx, req.user!.id, id, input.body(), req.user!.role));
+  }));
 
-  app.get('/v1/tracks/:id/scene-mvs', { preHandler: app.requireAuth }, async (req, reply) => {
+  app.get('/v1/tracks/:id/scene-mvs', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
     await guard(req);
-    const { id } = idParam.parse(req.params);
+    const { id } = input.params();
     const track = await getTrack(id);
     if (!track || track.deleted_at || track.owner_id !== req.user!.id) throw new AppError('NOT_FOUND', 'no such song');
     const items = [];
@@ -53,45 +54,45 @@ export default async function sceneMvRoutes(app: FastifyInstance, opts: { ctx: A
       if (v) items.push(v);
     }
     return reply.header('cache-control', 'no-store').send({ items });
-  });
+  }));
 
-  app.get('/v1/scene-mvs/:id', { preHandler: app.requireAuth }, async (req, reply) => {
+  app.get('/v1/scene-mvs/:id', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
     await guard(req);
-    const { id } = idParam.parse(req.params);
+    const { id } = input.params();
     const v = await viewSceneMv(id, req.user!.id, req.user!.role);
     if (!v) throw new AppError('NOT_FOUND', 'no such scene MV');
     return reply.header('cache-control', 'no-store').send(v);
-  });
+  }));
 
-  app.patch('/v1/scene-mvs/:id', { preHandler: app.requireAuth }, async (req) => {
+  app.patch('/v1/scene-mvs/:id', { preHandler: app.requireAuth }, withInput({ params: idParam, body: shotsBody }, async (req, reply, input) => {
     await guard(req);
-    const { id } = idParam.parse(req.params);
-    return editSceneMvShots(id, req.user!.id, shotsBody.parse(req.body).shots, req.user!.role);
-  });
+    const { id } = input.params();
+    return editSceneMvShots(id, req.user!.id, input.body().shots, req.user!.role);
+  }));
 
-  app.post('/v1/scene-mvs/:id/start', { preHandler: app.requireAuth }, async (req, reply) => {
+  app.post('/v1/scene-mvs/:id/start', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
     await guard(req);
-    const { id } = idParam.parse(req.params);
+    const { id } = input.params();
     return reply.code(202).send(await startSceneMv(ctx, id, req.user!.id, req.user!.role));
-  });
+  }));
 
-  app.post('/v1/scene-mvs/:id/cancel', { preHandler: app.requireAuth }, async (req) => {
+  app.post('/v1/scene-mvs/:id/cancel', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
     await guard(req);
-    const { id } = idParam.parse(req.params);
+    const { id } = input.params();
     return cancelOwnSceneMv(ctx, id, req.user!.id, req.user!.role);
-  });
+  }));
 
-  app.get('/v1/scene-mvs/:id/download', { preHandler: app.requireAuth }, async (req, reply) => {
+  app.get('/v1/scene-mvs/:id/download', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
     await guard(req);
-    const { id } = idParam.parse(req.params);
+    const { id } = input.params();
     return reply.header('cache-control', 'no-store').send(await downloadSceneMv(ctx, id, req.user!.id));
-  });
+  }));
 
-  app.delete('/v1/scene-mvs/:id', { preHandler: app.requireAuth }, async (req, reply) => {
+  app.delete('/v1/scene-mvs/:id', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
     await guard(req);
-    const { id } = idParam.parse(req.params);
+    const { id } = input.params();
     if (!(await viewSceneMv(id, req.user!.id))) throw new AppError('NOT_FOUND', 'no such scene MV');
     await removeSceneMv(ctx.storage, id, req.log, ctx.video);
     return reply.code(204).send();
-  });
+  }));
 }

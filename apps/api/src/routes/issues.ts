@@ -18,6 +18,7 @@ import {
 } from '@yuha/db';
 import type { AppContext } from '../context.js';
 import { compensateAsOperator } from '../services/operator-grant.js';
+import { withInput } from './input.js';
 
 /**
  * Reporting a problem with one song, privately (docs/ISSUE_REPORTS_SPEC.md).
@@ -55,13 +56,13 @@ export default async function issueRoutes(app: FastifyInstance, opts: { ctx: App
   app.post(
     '/v1/tracks/:id/issues',
     { preHandler: app.requireAuth, config: { rateLimit: { max: 30, timeWindow: '1 hour' } } },
-    async (req, reply) => {
+    withInput({ body: createIssueReportRequest }, async (req, reply, input) => {
       const { id } = req.params as { id: string };
       // The owner's song or nothing: a stranger's request and a missing song
       // answer the same, so an id never confirms that a song exists.
       const track = await getTrackForUser(id, req.user!.id);
       if (!track) throw new AppError('NOT_FOUND', 'song not found');
-      const body = createIssueReportRequest.parse(req.body);
+      const body = input.body();
       if ((await countRecentIssueReports(req.user!.id)) >= PER_HOUR) {
         throw new AppError('RATE_LIMITED', 'that is a lot of reports in an hour — try again a little later');
       }
@@ -85,7 +86,7 @@ export default async function issueRoutes(app: FastifyInstance, opts: { ctx: App
         },
       });
       return reply.status(201).send(view(report));
-    },
+    }),
   );
 
   app.get('/v1/tracks/:id/issues', { preHandler: app.requireAuth }, async (req) => {
@@ -97,8 +98,9 @@ export default async function issueRoutes(app: FastifyInstance, opts: { ctx: App
 
   // --------------------------------------------------------------- console
 
-  app.get('/v1/admin/issues', { preHandler: staff }, async (req) => {
-    const q = z.object({ status: z.enum(['open', 'resolved', 'all']).default('open') }).parse(req.query);
+  const adminIssuesQuery = z.object({ status: z.enum(['open', 'resolved', 'all']).default('open') });
+  app.get('/v1/admin/issues', { preHandler: staff }, withInput({ query: adminIssuesQuery }, async (req, reply, input) => {
+    const q = input.query();
     const rows = await listIssueReports(q.status);
     return {
       items: rows.map((r) => ({
@@ -111,7 +113,7 @@ export default async function issueRoutes(app: FastifyInstance, opts: { ctx: App
         userEmail: req.user!.role === 'admin' ? r.user_email : maskEmail(r.user_email),
       })),
     };
-  });
+  }));
 
   /**
    * A short-lived link to the song's audio — only with the owner's consent,
@@ -138,17 +140,18 @@ export default async function issueRoutes(app: FastifyInstance, opts: { ctx: App
     return { url: signed.url, expiresAt: signed.expiresAt.toISOString() };
   });
 
+  const idResolveParams = z.object({ id: z.string().uuid() });
+  const idResolveBody = z
+      .object({ reason: z.string().trim().min(5).max(500), compensate: z.boolean().default(false) });
   /**
    * Resolves a report, optionally giving one credit back for the song
    * (docs/FAILURE_COMPENSATION_SPEC.md). One transaction: a refused
    * compensation — the song already compensated, the operator's daily
    * allowance spent — leaves the report open and the balance untouched.
    */
-  app.post('/v1/admin/issues/:id/resolve', { preHandler: staff }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    const body = z
-      .object({ reason: z.string().trim().min(5).max(500), compensate: z.boolean().default(false) })
-      .parse(req.body);
+  app.post('/v1/admin/issues/:id/resolve', { preHandler: staff }, withInput({ params: idResolveParams, body: idResolveBody }, async (req, reply, input) => {
+    const { id } = input.params();
+    const body = input.body();
     const compensatedUnits = await withTxRetry(async (tx) => {
       const report = await lockIssueReport(id, tx);
       if (!report) throw new AppError('NOT_FOUND', 'report not found');
@@ -190,5 +193,5 @@ export default async function issueRoutes(app: FastifyInstance, opts: { ctx: App
       return compensation?.units ?? null;
     });
     return { status: 'resolved', compensatedUnits };
-  });
+  }));
 }

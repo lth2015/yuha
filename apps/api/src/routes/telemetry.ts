@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { clientErrorReport, normalizeSource, previewReport } from '@yuha/contracts';
 import { recordPageView, trackEvent } from '@yuha/db';
 import type { AppContext } from '../context.js';
+import { withInput } from './input.js';
 
 /**
  * Where browser crashes go.
@@ -71,8 +72,8 @@ export default async function telemetryRoutes(app: FastifyInstance, opts: { ctx:
         rateLimit: { max: 30, timeWindow: '5 minutes' },
       },
     },
-    async (req, reply) => {
-      const body = clientErrorReport.parse(req.body);
+    withInput({ body: clientErrorReport }, async (req, reply, input) => {
+      const body = input.body();
 
       await trackEvent({
         name: 'client_error',
@@ -98,7 +99,7 @@ export default async function telemetryRoutes(app: FastifyInstance, opts: { ctx:
       // 202 and an empty body: the browser is mid-crash and has nothing useful
       // to do with a response. Recording must never become a second failure.
       return reply.status(202).send();
-    },
+    }),
   );
 
   /**
@@ -127,8 +128,8 @@ export default async function telemetryRoutes(app: FastifyInstance, opts: { ctx:
         rateLimit: { max: 120, timeWindow: '5 minutes' },
       },
     },
-    async (req, reply) => {
-      const body = previewReport.parse(req.body);
+    withInput({ body: previewReport }, async (req, reply, input) => {
+      const body = input.body();
 
       await trackEvent({
         name: 'preview_10s',
@@ -141,7 +142,7 @@ export default async function telemetryRoutes(app: FastifyInstance, opts: { ctx:
       });
 
       return reply.status(202).send();
-    },
+    }),
   );
 
   /**
@@ -169,8 +170,8 @@ export default async function telemetryRoutes(app: FastifyInstance, opts: { ctx:
         rateLimit: { max: 120, timeWindow: '1 minute' },
       },
     },
-    async (req, reply) => {
-      const body = visitReport.parse(req.body);
+    withInput({ body: visitReport }, async (req, reply, input) => {
+      const body = input.body();
       const staff = req.user?.role === 'admin' || req.user?.role === 'support';
       await recordPageView({
         visitorRef: body.visitorId,
@@ -190,6 +191,6 @@ export default async function telemetryRoutes(app: FastifyInstance, opts: { ctx:
         req.log.error({ err }, 'could not record a page_view event');
       });
       return reply.status(202).send();
-    },
+    }),
   );
 }

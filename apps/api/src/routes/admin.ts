@@ -50,6 +50,7 @@ import { creditResetOverview, getCreditResetView, startCreditReset } from '../se
 import { getLyricRealignView, lyricRealignOverview, startLyricRealign } from '../services/lyric-realign.js';
 import { changeRole, reactivateAccount, suspendAccount } from '../services/account-admin.js';
 import { recordManualRefund } from '../services/manual-refund.js';
+import { withInput } from './input.js';
 
 /**
  * Operations console API (UI-15).
@@ -197,15 +198,16 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    * month, 5 years by year — each ending today in Japan.
    */
   const DEFAULT_SPAN_DAYS = { day: 30, week: 12 * 7, month: 365, year: 5 * 365 } as const;
-  app.get('/v1/admin/stats', { preHandler: staff }, async (req) => {
-    const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-    const q = z
+  /** A calendar date, as the console's date pickers send it. */
+  const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+  const adminStatsQuery = z
       .object({
         granularity: z.enum(['day', 'week', 'month', 'year']).default('day'),
         from: ymd.optional(),
         to: ymd.optional(),
-      })
-      .parse(req.query);
+      });
+  app.get('/v1/admin/stats', { preHandler: staff }, withInput({ query: adminStatsQuery }, async (req, reply, input) => {
+    const q = input.query();
     const to = q.to ?? jstToday();
     const from =
       q.from ??
@@ -219,14 +221,11 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       throw new AppError('VALIDATION_FAILED', 'that range has too many buckets for this granularity — pick a coarser one');
     }
     return statsReport({ granularity: q.granularity, from, to });
-  });
+  }));
 
   // --------------------------------------------------------------- orders
 
-  /** Orders across all accounts, newest first, with how each was paid. */
-  app.get('/v1/admin/orders', { preHandler: staff }, async (req) => {
-    const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-    const q = z
+  const adminOrdersQuery = z
       .object({
         status: z.enum(['pending', 'paid', 'failed', 'refunded', 'partially_refunded', 'canceled']).optional(),
         method: z.enum(['card', 'jpyc', 'usdc', 'netx']).optional(),
@@ -235,8 +234,10 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
         to: ymd.optional(),
         before: z.string().datetime().optional(),
         limit: z.coerce.number().int().min(1).max(200).default(50),
-      })
-      .parse(req.query);
+      });
+  /** Orders across all accounts, newest first, with how each was paid. */
+  app.get('/v1/admin/orders', { preHandler: staff }, withInput({ query: adminOrdersQuery }, async (req, reply, input) => {
+    const q = input.query();
     return listOrdersForConsole({
       ...(q.status ? { status: q.status } : {}),
       ...(q.method ? { method: q.method } : {}),
@@ -246,53 +247,55 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       ...(q.before ? { before: new Date(q.before) } : {}),
       limit: q.limit,
     });
-  });
+  }));
 
+  const manualRefundParams = z.object({ id: z.string().uuid() });
+  const manualRefundBody = z.object({
+      totalRefundedMinor: z.number().int().positive(),
+      evidence: z.string().trim().min(3).max(200),
+      reason: z.string().trim().min(3).max(500),
+    });
   /**
    * A refund sent outside Stripe (a stablecoin transfer back), recorded so the
    * system takes back what the money bought: unused credits, or the licence on
    * a full refund (services/manual-refund.ts). Admin-only, reason required,
    * like every other decision about money.
    */
-  app.post('/v1/admin/orders/:id/manual-refund', { preHandler: adminOnly }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    const body = z.object({
-      totalRefundedMinor: z.number().int().positive(),
-      evidence: z.string().trim().min(3).max(200),
-      reason: z.string().trim().min(3).max(500),
-    }).parse(req.body);
+  app.post('/v1/admin/orders/:id/manual-refund', { preHandler: adminOnly }, withInput({ params: manualRefundParams, body: manualRefundBody }, async (req, reply, input) => {
+    const { id } = input.params();
+    const body = input.body();
     return recordManualRefund(ctx, {
       orderId: id, totalRefundedMinor: body.totalRefundedMinor, evidence: body.evidence, reason: body.reason,
       actorId: req.user!.id, actorRole: req.user!.role,
     });
-  });
+  }));
 
   // ------------------------------------------------------------ audit log
 
-  /** The audit log with the people resolved, for the console's audit tab. */
-  app.get('/v1/admin/audit', { preHandler: staff }, async (req) => {
-    const q = z
+  const adminAuditQuery = z
       .object({
         action: z.string().trim().min(1).max(64).optional(),
         email: z.string().trim().min(1).max(320).optional(),
         before: z.string().datetime().optional(),
         limit: z.coerce.number().int().min(1).max(200).default(100),
-      })
-      .parse(req.query);
+      });
+  /** The audit log with the people resolved, for the console's audit tab. */
+  app.get('/v1/admin/audit', { preHandler: staff }, withInput({ query: adminAuditQuery }, async (req, reply, input) => {
+    const q = input.query();
     return listAuditForConsole({
       ...(q.action ? { action: q.action } : {}),
       ...(q.email ? { email: q.email } : {}),
       ...(q.before ? { before: new Date(q.before) } : {}),
       limit: q.limit,
     });
-  });
+  }));
 
   // ---------------------------------------------------------------- jobs
 
-  app.get('/v1/admin/jobs', { preHandler: staff }, async (req) => {
-    const q = z
-      .object({ state: z.string().optional(), userId: z.string().uuid().optional(), limit: z.coerce.number().max(200).default(50) })
-      .parse(req.query);
+  const adminJobsQuery = z
+      .object({ state: z.string().optional(), userId: z.string().uuid().optional(), limit: z.coerce.number().max(200).default(50) });
+  app.get('/v1/admin/jobs', { preHandler: staff }, withInput({ query: adminJobsQuery }, async (req, reply, input) => {
+    const q = input.query();
     const rows = await query(
       `SELECT j.id, j.user_id, j.state, j.error_code, j.provider_id, j.attempt_count,
               j.created_at, j.finished_at, j.track_id
@@ -304,20 +307,21 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       [q.state ?? null, q.state ?? null, q.userId ?? null, q.userId ?? null, q.limit],
     );
     return { items: rows };
-  });
+  }));
 
+  const idOwnerParams = z.object({ id: z.string().uuid() });
   /**
    * Whose job this is. The quality card lists the jobs that missed by id, and
    * the customer console finds an account by email only, so a listed miss
    * could not be opened. A job id is not a search — it names one row and
    * enumerates nothing — so, unlike the email search, it is not audited.
    */
-  app.get('/v1/admin/jobs/:id/owner', { preHandler: staff }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  app.get('/v1/admin/jobs/:id/owner', { preHandler: staff }, withInput({ params: idOwnerParams }, async (req, reply, input) => {
+    const { id } = input.params();
     const job = await queryOne<{ user_id: string }>(`SELECT user_id FROM generation_jobs WHERE id = ?`, [id]);
     if (!job) throw new AppError('NOT_FOUND', 'no such job');
     return { userId: job.user_id };
-  });
+  }));
 
   /** Per-job upstream cost trail (AI-06). */
   app.get('/v1/admin/jobs/:id/costs', { preHandler: staff }, async (req) => {
@@ -333,6 +337,8 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
 
   // ----------------------------------------------------------- customers
 
+  const adminUsersQuery = z
+        .object({ email: z.string().trim().min(3).max(320) });
   /**
    * GET /v1/admin/users?email=…
    *
@@ -361,14 +367,12 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
        */
       config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
     },
-    async (req) => {
+    withInput({ query: adminUsersQuery }, async (req, reply, input) => {
     // Trimmed BEFORE the length check: `?email=%20%20a%20%20` passed a
     // `min(3)` applied to the raw string and then arrived at the lookup as one
     // character, which answered "no accounts" rather than "that is not a
     // search".
-      const { email } = z
-        .object({ email: z.string().trim().min(3).max(320) })
-        .parse(req.query);
+      const { email } = input.query();
       const found = await findCustomers({ email });
       /*
        * A READ is audited here, which almost nothing else in this file does.
@@ -391,12 +395,13 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
         after: { matches: found.items.length, more: found.more },
       });
       return found;
-    },
+    }),
   );
 
+  const usersIdParams = z.object({ id: z.string().uuid() });
   /** One account: balance, where each batch of credits came from, and orders. */
-  app.get('/v1/admin/users/:id', { preHandler: staff }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  app.get('/v1/admin/users/:id', { preHandler: staff }, withInput({ params: usersIdParams }, async (req, reply, input) => {
+    const { id } = input.params();
     const view = await getCustomer(id);
     // Opening one customer's record is also a read worth a row: it carries
     // the address, the balance and the whole order history.
@@ -409,8 +414,15 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       reason: 'operator console customer record',
     });
     return view;
-  });
+  }));
 
+  const idGrantParams = z.object({ id: z.string().uuid() });
+  const idGrantBody = ledgerReasoned
+      .extend({
+        units: z.number().int().min(1).max(10_000),
+        validityDays: z.number().int().min(1).max(3650).optional(),
+        idempotencyKey: idempotencyKeySchema.optional(),
+      });
   /**
    * POST /v1/admin/users/:id/grant
    *
@@ -420,15 +432,9 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    * stays open to support — that one is an apology for a failure, bounded at
    * twenty, and refusing it would make support unable to do its job.
    */
-  app.post('/v1/admin/users/:id/grant', { preHandler: adminOnly }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    const body = ledgerReasoned
-      .extend({
-        units: z.number().int().min(1).max(10_000),
-        validityDays: z.number().int().min(1).max(3650).optional(),
-        idempotencyKey: idempotencyKeySchema.optional(),
-      })
-      .parse(req.body);
+  app.post('/v1/admin/users/:id/grant', { preHandler: adminOnly }, withInput({ params: idGrantParams, body: idGrantBody }, async (req, reply, input) => {
+    const { id } = input.params();
+    const body = input.body();
     /*
      * The schema's bounds are a sanity filter, not the policy. The real caps
      * are configuration and live in the service, so the refusal names the
@@ -444,7 +450,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       actorId: req.user!.id,
       actorRole: req.user!.role,
     });
-  });
+  }));
 
   // -------------------------------------------------------- credit resets
 
@@ -457,15 +463,16 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    */
   app.get('/v1/admin/credit-resets', { preHandler: adminOnly }, async () => creditResetOverview(ctx));
 
-  app.get('/v1/admin/credit-resets/:id', { preHandler: adminOnly }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const resetsIdParams = z.object({ id: z.string().uuid() });
+  app.get('/v1/admin/credit-resets/:id', { preHandler: adminOnly }, withInput({ params: resetsIdParams }, async (req, reply, input) => {
+    const { id } = input.params();
     return getCreditResetView(id);
-  });
+  }));
 
-  app.post('/v1/admin/credit-resets', { preHandler: adminOnly }, async (req, reply) => {
-    const body = z
-      .object({ reason: z.string().trim().min(3).max(500), idempotencyKey: idempotencyKeySchema })
-      .parse(req.body);
+  const creditResetsBody = z
+      .object({ reason: z.string().trim().min(3).max(500), idempotencyKey: idempotencyKeySchema });
+  app.post('/v1/admin/credit-resets', { preHandler: adminOnly }, withInput({ body: creditResetsBody }, async (req, reply, input) => {
+    const body = input.body();
     const view = await startCreditReset(ctx, {
       idempotencyKey: body.idempotencyKey,
       reason: body.reason,
@@ -473,7 +480,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       actorRole: req.user!.role,
     });
     return reply.status(202).send(view);
-  });
+  }));
 
   /*
    * Lyric re-alignment (docs/LYRIC_ALIGNMENT.md). Admin only: every song is a
@@ -483,15 +490,16 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    */
   app.get('/v1/admin/lyric-realignments', { preHandler: adminOnly }, async () => lyricRealignOverview(ctx));
 
-  app.get('/v1/admin/lyric-realignments/:id', { preHandler: adminOnly }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const realignmentsIdParams = z.object({ id: z.string().uuid() });
+  app.get('/v1/admin/lyric-realignments/:id', { preHandler: adminOnly }, withInput({ params: realignmentsIdParams }, async (req, reply, input) => {
+    const { id } = input.params();
     return getLyricRealignView(id);
-  });
+  }));
 
-  app.post('/v1/admin/lyric-realignments', { preHandler: adminOnly }, async (req, reply) => {
-    const body = z
-      .object({ reason: z.string().trim().min(3).max(500), idempotencyKey: idempotencyKeySchema })
-      .parse(req.body);
+  const lyricRealignmentsBody = z
+      .object({ reason: z.string().trim().min(3).max(500), idempotencyKey: idempotencyKeySchema });
+  app.post('/v1/admin/lyric-realignments', { preHandler: adminOnly }, withInput({ body: lyricRealignmentsBody }, async (req, reply, input) => {
+    const body = input.body();
     const view = await startLyricRealign(ctx, {
       idempotencyKey: body.idempotencyKey,
       reason: body.reason,
@@ -499,9 +507,11 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       actorRole: req.user!.role,
     });
     return reply.status(202).send(view);
-  });
+  }));
 
   // -------------------------------------------------------- compensation
+
+  const userIdParam = z.object({ id: z.string().uuid() });
 
   /**
    * Issues make-good credits. Never edits an existing consumption row — a new
@@ -512,30 +522,35 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    * the same transaction as the change — services/account-admin.ts says what
    * a suspension does and does not do, and why each guard exists.
    */
-  app.post('/v1/admin/users/:id/suspend', { preHandler: adminOnly }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    const body = reasoned.parse(req.body);
+  app.post('/v1/admin/users/:id/suspend', { preHandler: adminOnly }, withInput({ params: userIdParam, body: reasoned }, async (req, reply, input) => {
+    const { id } = input.params();
+    const body = input.body();
     return suspendAccount({ actor: { id: req.user!.id, role: req.user!.role }, userId: id, reason: body.reason });
-  });
+  }));
 
-  app.post('/v1/admin/users/:id/reactivate', { preHandler: adminOnly }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    const body = reasoned.parse(req.body);
+  app.post('/v1/admin/users/:id/reactivate', { preHandler: adminOnly }, withInput({ params: userIdParam, body: reasoned }, async (req, reply, input) => {
+    const { id } = input.params();
+    const body = input.body();
     return reactivateAccount({ actor: { id: req.user!.id, role: req.user!.role }, userId: id, reason: body.reason });
-  });
+  }));
 
-  app.post('/v1/admin/users/:id/role', { preHandler: adminOnly }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    const body = reasoned.extend({ role: UserRole }).parse(req.body);
+  const idRoleParams = z.object({ id: z.string().uuid() });
+  const idRoleBody = reasoned.extend({ role: UserRole });
+  app.post('/v1/admin/users/:id/role', { preHandler: adminOnly }, withInput({ params: idRoleParams, body: idRoleBody }, async (req, reply, input) => {
+    const { id } = input.params();
+    const body = input.body();
     return changeRole({
       actor: { id: req.user!.id, role: req.user!.role },
       userId: id,
       role: body.role,
       reason: body.reason,
     });
-  });
+  }));
 
-  app.post('/v1/admin/users/:id/compensate', { preHandler: staff }, async (req) => {
+  const idCompensateParams = z.object({ id: z.string().uuid() });
+  const idCompensateBody = ledgerReasoned
+      .extend({ units: z.number().int().min(1).max(20), jobId: z.string().uuid().optional() });
+  app.post('/v1/admin/users/:id/compensate', { preHandler: staff }, withInput({ params: idCompensateParams, body: idCompensateBody }, async (req, reply, input) => {
     /*
      * Validated and guarded the same way as `grant`, which it was not.
      *
@@ -546,10 +561,8 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
      * is open to `support` and whose daily allowance is four times larger.
      * The wider door had the weaker checks.
      */
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    const body = ledgerReasoned
-      .extend({ units: z.number().int().min(1).max(20), jobId: z.string().uuid().optional() })
-      .parse(req.body);
+    const { id } = input.params();
+    const body = input.body();
 
     const result = await withTxRetry((tx) =>
       compensateAsOperator(
@@ -559,12 +572,13 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       ),
     );
     return { batchId: result.batch.id, created: result.created, units: body.units };
-  });
+  }));
 
   // ------------------------------------------------------- rights cases
 
-  app.get('/v1/admin/rights-cases', { preHandler: staff }, async (req) => {
-    const q = z.object({ status: z.string().optional() }).parse(req.query);
+  const rightsCasesQuery = z.object({ status: z.string().optional() });
+  app.get('/v1/admin/rights-cases', { preHandler: staff }, withInput({ query: rightsCasesQuery }, async (req, reply, input) => {
+    const q = input.query();
     const rows = await listRightsCases(q.status);
     return {
       items: rows.map((c) => ({
@@ -579,7 +593,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
         updatedAt: c.updated_at.toISOString(),
       })),
     };
-  });
+  }));
 
   app.get('/v1/admin/rights-cases/:id', { preHandler: staff }, async (req) => {
     const { id } = req.params as { id: string };
@@ -601,15 +615,15 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
     };
   });
 
+  const idResolveBody = reasoned
+      .extend({ status: z.enum(['under_review', 'dismissed', 'upheld', 'restored']) });
   /**
    * Restore / uphold / dismiss. Only an admin may change a licence's status,
    * and both the case and the track transition are audited.
    */
-  app.post('/v1/admin/rights-cases/:id/resolve', { preHandler: adminOnly }, async (req) => {
+  app.post('/v1/admin/rights-cases/:id/resolve', { preHandler: adminOnly }, withInput({ body: idResolveBody }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
-    const body = reasoned
-      .extend({ status: z.enum(['under_review', 'dismissed', 'upheld', 'restored']) })
-      .parse(req.body);
+    const body = input.body();
 
     const before = await getRightsCase(id);
     if (!before) throw new AppError('NOT_FOUND', 'case not found');
@@ -653,20 +667,21 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
           ? '外部プラットフォームや利用者の端末に既にダウンロードされたファイルを技術的に回収することはできません。通知と協力の窓口を案内してください。'
           : null,
     };
-  });
+  }));
 
   // --------------------------------------------------- operational switches
 
   app.get('/v1/admin/settings', { preHandler: staff }, async () => ({ items: await listSettings() }));
 
+  const settingsKeyBody = reasoned.extend({ value: z.unknown() });
   /**
    * Runtime switches can only narrow what configuration already allows — see
    * `AppContext.features`. A switch cannot re-enable something the run mode
    * forbids, so an operator cannot turn on commercial delivery from here.
    */
-  app.put('/v1/admin/settings/:key', { preHandler: adminOnly }, async (req) => {
+  app.put('/v1/admin/settings/:key', { preHandler: adminOnly }, withInput({ body: settingsKeyBody }, async (req, reply, input) => {
     const { key } = req.params as { key: string };
-    const body = reasoned.extend({ value: z.unknown() }).parse(req.body);
+    const body = input.body();
     const allowed = ['feature_overrides', 'daily_budget_minor', 'maintenance_notice'];
     if (!allowed.includes(key)) throw new AppError('VALIDATION_FAILED', `unknown setting "${key}"`);
 
@@ -681,7 +696,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       after: { value: body.value },
     });
     return { key, value: body.value };
-  });
+  }));
 
   /*
    * NETX: pause and resume (docs/NETX_PAYMENT.md §4).
@@ -706,8 +721,9 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
     };
   });
 
-  app.put('/v1/admin/netx-payments', { preHandler: adminOnly }, async (req) => {
-    const body = reasoned.extend({ accepting: z.boolean() }).parse(req.body);
+  const netxPaymentsBody = reasoned.extend({ accepting: z.boolean() });
+  app.put('/v1/admin/netx-payments', { preHandler: adminOnly }, withInput({ body: netxPaymentsBody }, async (req, reply, input) => {
+    const body = input.body();
     const before = await getSetting<{ accepting?: boolean }>(NETX_PAUSE_SETTING, {});
     await setSetting({ key: NETX_PAUSE_SETTING, value: { accepting: body.accepting }, updatedBy: req.user!.id, reason: body.reason });
     await writeAuditLog({
@@ -726,7 +742,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       accepting: features.netxPaymentsEnabled,
       yenPerToken: NETX_BSC.pricing.kind === 'fixed-yen' ? NETX_BSC.pricing.yenPerToken : null,
     };
-  });
+  }));
 
   // ------------------------------------------------------ reconciliation
 
@@ -744,6 +760,13 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
 
   // --------------------------------------------------- account deletion (SEC-11)
 
+  const adminDeletionsQuery = z
+      .object({
+        status: z
+          .enum(['requested', 'verified', 'executing', 'executed', 'failed', 'cancelled'])
+          .optional(),
+        limit: z.coerce.number().max(200).default(50),
+      });
   /**
    * The deletion queue. Staff can see what is waiting and what happened.
    *
@@ -751,15 +774,8 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    * had no answer: the request wrote one `analytics_events` row and nothing
    * else, so the only way to find a pending erasure was to know it existed.
    */
-  app.get('/v1/admin/deletions', { preHandler: staff }, async (req) => {
-    const q = z
-      .object({
-        status: z
-          .enum(['requested', 'verified', 'executing', 'executed', 'failed', 'cancelled'])
-          .optional(),
-        limit: z.coerce.number().max(200).default(50),
-      })
-      .parse(req.query);
+  app.get('/v1/admin/deletions', { preHandler: staff }, withInput({ query: adminDeletionsQuery }, async (req, reply, input) => {
+    const q = input.query();
     const items = await listAccountDeletions(q);
     return {
       items: items.map((d) => ({
@@ -777,7 +793,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
         failure: d.failure,
       })),
     };
-  });
+  }));
 
   /**
    * A human states that the person asking owns the account.
@@ -788,9 +804,9 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    * request endpoint has always told users ("Deletion runs after identity
    * verification") — this is the first code that makes that sentence true.
    */
-  app.post('/v1/admin/deletions/:id/verify', { preHandler: adminOnly }, async (req) => {
+  app.post('/v1/admin/deletions/:id/verify', { preHandler: adminOnly }, withInput({ body: reasoned }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
-    const body = reasoned.parse(req.body);
+    const body = input.body();
 
     const before = await getAccountDeletion(id);
     if (!before) throw new AppError('NOT_FOUND', 'deletion request not found');
@@ -810,7 +826,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
     });
 
     return { id, status: 'verified' };
-  });
+  }));
 
   /**
    * Carry it out.
@@ -820,9 +836,9 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
    * outcome — what went, and what the three holds kept — rather than an
    * acknowledgement that something was scheduled.
    */
-  app.post('/v1/admin/deletions/:id/execute', { preHandler: adminOnly }, async (req) => {
+  app.post('/v1/admin/deletions/:id/execute', { preHandler: adminOnly }, withInput({ body: reasoned }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
-    const body = reasoned.parse(req.body);
+    const body = input.body();
 
     const deletion = await getAccountDeletion(id);
     if (!deletion) throw new AppError('NOT_FOUND', 'deletion request not found');
@@ -848,7 +864,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
     });
 
     return { id, status: 'executed', outcome };
-  });
+  }));
 
   /**
    * Card orders held before delivery (⑥ in docs/FRAUD_PREVENTION.md).
@@ -862,11 +878,11 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
     items: await heldOrderQueue(),
   }));
 
-  app.post('/v1/admin/order-reviews/:id/decide', { preHandler: adminOnly }, async (req) => {
+  const idDecideBody = z
+      .object({ decision: z.enum(['release', 'refuse']), reason: z.string().min(3).max(500) });
+  app.post('/v1/admin/order-reviews/:id/decide', { preHandler: adminOnly }, withInput({ body: idDecideBody }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
-    const body = z
-      .object({ decision: z.enum(['release', 'refuse']), reason: z.string().min(3).max(500) })
-      .parse(req.body);
+    const body = input.body();
     return decideHeldOrder({
       reviewId: id,
       decision: body.decision,
@@ -874,14 +890,14 @@ export default async function adminRoutes(app: FastifyInstance, opts: { ctx: App
       actorId: req.user!.id,
       actorRole: req.user!.role,
     });
-  });
+  }));
 
-  app.get('/v1/admin/audit-logs', { preHandler: staff }, async (req) => {
-    const q = z
-      .object({ subjectType: z.string().optional(), subjectId: z.string().optional(), limit: z.coerce.number().max(200).default(100) })
-      .parse(req.query);
+  const auditLogsQuery = z
+      .object({ subjectType: z.string().optional(), subjectId: z.string().optional(), limit: z.coerce.number().max(200).default(100) });
+  app.get('/v1/admin/audit-logs', { preHandler: staff }, withInput({ query: auditLogsQuery }, async (req, reply, input) => {
+    const q = input.query();
     return { items: await listAuditLogs(q) };
-  });
+  }));
 }
 
 /**

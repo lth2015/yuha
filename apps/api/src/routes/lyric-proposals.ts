@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.js';
 import { applyLyricProposal, readLyricProposal, requestLyricProposal, resumeLyricProposals } from '../services/lyric-proposal.js';
+import { withInput } from './input.js';
 
 /**
  * "Align it again" for one song (services/lyric-proposal.ts).
@@ -17,20 +18,21 @@ export default async function lyricProposalRoutes(app: FastifyInstance, opts: { 
     void resumeLyricProposals(ctx, (msg, err) => app.log.warn({ err }, msg));
   });
 
-  app.post('/v1/tracks/:id/lyric-proposal', { preHandler: app.requireAuth }, async (req, reply) => {
-    const { id } = idParam.parse(req.params);
+  app.post('/v1/tracks/:id/lyric-proposal', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
+    const { id } = input.params();
     const view = await requestLyricProposal(ctx, id, req.user!.id, (msg, err) => req.log.warn({ err, trackId: id }, msg));
     return reply.code(202).send(view);
-  });
+  }));
 
-  app.get('/v1/tracks/:id/lyric-proposal', { preHandler: app.requireAuth }, async (req, reply) => {
-    const { id } = idParam.parse(req.params);
+  app.get('/v1/tracks/:id/lyric-proposal', { preHandler: app.requireAuth }, withInput({ params: idParam }, async (req, reply, input) => {
+    const { id } = input.params();
     const view = await readLyricProposal(ctx, id, req.user!.id, (msg, err) => req.log.warn({ err, trackId: id }, msg));
     return reply.header('cache-control', 'no-store').send(view ?? { status: 'none' });
-  });
+  }));
 
-  app.post('/v1/tracks/:id/lyric-proposal/:proposalId/apply', { preHandler: app.requireAuth }, async (req) => {
-    const { id, proposalId } = idParam.extend({ proposalId: z.string().uuid() }).parse(req.params);
+  const proposalidApplyParams = idParam.extend({ proposalId: z.string().uuid() });
+  app.post('/v1/tracks/:id/lyric-proposal/:proposalId/apply', { preHandler: app.requireAuth }, withInput({ params: proposalidApplyParams }, async (req, reply, input) => {
+    const { id, proposalId } = input.params();
     return applyLyricProposal(id, req.user!.id, proposalId);
-  });
+  }));
 }

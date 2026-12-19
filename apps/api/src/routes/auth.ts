@@ -36,6 +36,7 @@ import {
 } from '../services/mfa.js';
 import { noticeAccountChange, noticeSignIn } from '../services/notices.js';
 import { devLoginAllowed, parseDevLoginAllowlist } from '../auth/allowlist.js';
+import { withInput } from './input.js';
 
 const devLoginSchema = z.object({
   email: z.string().email(),
@@ -193,15 +194,15 @@ export default async function authRoutes(
     return { recorded: await setAcquisitionSource(req.user!.id, source) };
   });
 
-  /** UI-02: age and terms confirmation, with marketing consent kept separate. */
-  app.post('/v1/me/consent', { preHandler: app.requireAuth }, async (req) => {
-    const body = z
+  const meConsentBody = z
       .object({
         ageConfirmed: z.literal(true),
         termsAccepted: z.literal(true),
         marketingOptIn: z.boolean().default(false),
-      })
-      .parse(req.body);
+      });
+  /** UI-02: age and terms confirmation, with marketing consent kept separate. */
+  app.post('/v1/me/consent', { preHandler: app.requireAuth }, withInput({ body: meConsentBody }, async (req, reply, input) => {
+    const body = input.body();
     const updated = await confirmAgeAndTerms({
       consentVersion: CONSENT_VERSION,
       userId: req.user!.id,
@@ -210,8 +211,9 @@ export default async function authRoutes(
     if (!updated) throw new AppError('NOT_FOUND', 'user not found');
     await grantTrialIfEligible(ctx, updated.id);
     return toMeView(updated);
-  });
+  }));
 
+  const meMarketingBody = z.object({ optIn: z.boolean() });
   /**
    * SEC-11: unsubscribing from marketing is its own action, unrelated to billing.
    *
@@ -220,14 +222,14 @@ export default async function authRoutes(
    * (docs/legal/COUNSEL_RESPONSE_2026-11.md, principle 6). Today a confirmed
    * age means 18 or older; when a 13–17 band exists, it is refused here too.
    */
-  app.post('/v1/me/marketing', { preHandler: app.requireAuth }, async (req) => {
-    const body = z.object({ optIn: z.boolean() }).parse(req.body);
+  app.post('/v1/me/marketing', { preHandler: app.requireAuth }, withInput({ body: meMarketingBody }, async (req, reply, input) => {
+    const body = input.body();
     if (body.optIn && !req.user!.age_confirmed_at) {
       throw new AppError('AGE_NOT_CONFIRMED', 'marketing email needs a confirmed age of 18 or older');
     }
     await setMarketingOptIn({ userId: req.user!.id, optIn: body.optIn });
     return { marketingOptIn: body.optIn };
-  });
+  }));
 
   /**
    * Development login. Registered only when the dev auth adapter is active,
@@ -237,11 +239,11 @@ export default async function authRoutes(
   const allowlist = parseDevLoginAllowlist(ctx.config.DEV_LOGIN_ALLOWLIST);
   if (adapter instanceof DevAuthAdapter) {
     const dev = adapter;
-    app.post('/v1/auth/dev-login', async (req) => {
+    app.post('/v1/auth/dev-login', withInput({ body: devLoginSchema }, async (req, reply, input) => {
       if (ctx.config.mode === 'production') {
         throw new AppError('FORBIDDEN', 'development login does not exist in production');
       }
-      const body = devLoginSchema.parse(req.body);
+      const body = input.body();
       // Before anything is written: a refused address must not leave a user
       // row, a trial grant or a signup event behind.
       if (!devLoginAllowed(body.email, allowlist)) {
@@ -292,7 +294,7 @@ export default async function authRoutes(
         // The web app keeps the demo banner up while this is true.
         demo: ctx.config.isDemo,
       };
-    });
+    }));
   }
 
   // ------------------------------------------------------------- google oauth
@@ -313,6 +315,8 @@ export default async function authRoutes(
       : null;
 
   if (google) {
+    const googleStartQuery = z
+        .object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() });
     app.get('/v1/auth/google/start', async (_req, reply) => {
       const verifier = randomBytes(32).toString('base64url');
       // The nonce goes two ways: inside the signed state, which Google echoes
@@ -326,10 +330,8 @@ export default async function authRoutes(
         .redirect(google.authorizationUrl(state, pkceChallenge(verifier)));
     });
 
-    app.get(GOOGLE_CALLBACK_PATH, async (req, reply) => {
-      const query = z
-        .object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() })
-        .parse(req.query);
+    app.get(GOOGLE_CALLBACK_PATH, withInput({ query: googleStartQuery }, async (req, reply, input) => {
+      const query = input.query();
       if (query.error) {
         return reply.redirect(
           `${ctx.config.PUBLIC_WEB_URL}/auth?google_error=${encodeURIComponent(query.error)}`,
@@ -405,8 +407,9 @@ export default async function authRoutes(
       // one-time code for it over POST.
       const code = await issueAuthCode({ userId: user.id });
       return reply.redirect(google.callbackRedirect(code.code));
-    });
+    }));
 
+    const googleExchangeBody = z.object({ code: z.string().min(16).max(256) });
     app.post(
       '/v1/auth/google/exchange',
       {
@@ -414,8 +417,8 @@ export default async function authRoutes(
           rateLimit: { max: 20, timeWindow: '1 minute' },
         },
       },
-      async (req) => {
-        const body = z.object({ code: z.string().min(16).max(256) }).parse(req.body);
+      withInput({ body: googleExchangeBody }, async (req, reply, input) => {
+        const body = input.body();
         const consumed = await consumeAuthCode(body.code);
         if (!consumed) throw new AppError('AUTH_EXCHANGE_FAILED', 'code is invalid, expired or already used');
 
@@ -447,7 +450,7 @@ export default async function authRoutes(
           user: await toMeView(user),
           demo: ctx.config.isDemo,
         };
-      },
+      }),
     );
   }
 
@@ -500,8 +503,9 @@ export default async function authRoutes(
     return enrollMfa(ctx, req.user!.id);
   });
 
-  app.post('/v1/auth/mfa/confirm', { preHandler: app.requireAuth }, async (req) => {
-    const body = z.object({ code: z.string().regex(/^\d{6}$/) }).parse(req.body);
+  const mfaConfirmBody = z.object({ code: z.string().regex(/^\d{6}$/) });
+  app.post('/v1/auth/mfa/confirm', { preHandler: app.requireAuth }, withInput({ body: mfaConfirmBody }, async (req, reply, input) => {
+    const body = input.body();
     const result = await confirmMfa(ctx, { userId: req.user!.id, code: body.code });
     void noticeAccountChange(ctx, { email: req.user!.email, change: 'mfa_enabled', at: new Date() });
     /*
@@ -517,21 +521,24 @@ export default async function authRoutes(
       mfaVerified: true,
     });
     return { ...result, token: session.token, expiresAt: session.expiresAt.toISOString() };
-  });
+  }));
 
+  const mfaDisableBody = z.object({ code: z.string().min(6).max(16) });
   app.post('/v1/auth/mfa/disable', {
     preHandler: app.requireAuth,
     // Per address as well as per account (the account lock is in disableMfa).
     config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
-  }, async (req) => {
-    const body = z.object({ code: z.string().min(6).max(16) }).parse(req.body);
+  }, withInput({ body: mfaDisableBody }, async (req, reply, input) => {
+    const body = input.body();
     await disableMfa(ctx, { userId: req.user!.id, code: body.code });
     // The one an attacker performs. Turning a second factor off is the change
     // most worth telling somebody about.
     void noticeAccountChange(ctx, { email: req.user!.email, change: 'mfa_disabled', at: new Date() });
     return { disabled: true };
-  });
+  }));
 
+  const mfaVerifyBody = z
+        .object({ challengeToken: z.string().min(20), code: z.string().min(6).max(16) });
   /** The session minting endpoint a challenge holder reaches after a valid code. */
   app.post(
     '/v1/auth/mfa/verify',
@@ -540,10 +547,8 @@ export default async function authRoutes(
         rateLimit: { max: 12, timeWindow: '1 minute' },
       },
     },
-    async (req) => {
-      const body = z
-        .object({ challengeToken: z.string().min(20), code: z.string().min(6).max(16) })
-        .parse(req.body);
+    withInput({ body: mfaVerifyBody }, async (req, reply, input) => {
+      const body = input.body();
       const { userId, usedRecoveryCode } = await verifyMfaChallenge(ctx, body);
 
       const user = await getUser(userId);
@@ -572,7 +577,7 @@ export default async function authRoutes(
         usedRecoveryCode,
         demo: ctx.config.isDemo,
       };
-    },
+    }),
   );
 
   /** Account settings reads whether MFA is on. */
@@ -582,12 +587,15 @@ export default async function authRoutes(
     return { enabled: !!factor, confirmedAt: factor?.confirmed_at?.toISOString() ?? null };
   });
 
+  // No body at all is a request with no reason given.
+  const deletionRequestBody = z.preprocess((v) => v ?? {}, z.object({ reason: z.string().max(1000).optional() }));
+
   /**
    * SEC-11: account deletion is distinct from cancelling a subscription and
    * from unsubscribing marketing, and the response states what is retained.
    */
-  app.post('/v1/me/deletion-request', { preHandler: app.requireAuth }, async (req) => {
-    const body = z.object({ reason: z.string().max(1000).optional() }).parse(req.body ?? {});
+  app.post('/v1/me/deletion-request', { preHandler: app.requireAuth }, withInput({ body: deletionRequestBody }, async (req, _reply, input) => {
+    const body = input.body();
 
     /*
      * The ticket used to be a `randomUUID()` handed to the user and written
@@ -649,5 +657,5 @@ export default async function authRoutes(
       removedCodes: ['profile', 'songs_exports', 'marketing'],
       noteCode: 'three_operations',
     };
-  });
+  }));
 }

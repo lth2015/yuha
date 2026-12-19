@@ -19,6 +19,7 @@ import {
   toJst,
 } from '../services/billing.js';
 import { creditHistory } from '../services/credit-history.js';
+import { withInput } from './input.js';
 
 export default async function billingRoutes(app: FastifyInstance, opts: { ctx: AppContext }) {
   const { ctx } = opts;
@@ -26,8 +27,8 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
   /** Public price list. Amounts are tax-inclusive JPY from the server catalogue. */
   app.get('/v1/products', async () => ({ items: await listProducts(ctx) }));
 
-  app.post('/v1/checkout', { preHandler: app.requireAgeConfirmed }, async (req) => {
-    const body = createCheckoutRequest.parse(req.body);
+  app.post('/v1/checkout', { preHandler: app.requireAgeConfirmed }, withInput({ body: createCheckoutRequest }, async (req, reply, input) => {
+    const body = input.body();
     const result = await createCheckout(ctx, {
       userId: req.user!.id,
       priceKey: body.priceKey,
@@ -36,7 +37,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
       ...(body.cancelPath ? { cancelPath: body.cancelPath } : {}),
     });
     return result;
-  });
+  }));
 
   app.get('/v1/orders/:id', { preHandler: app.requireAuth }, async (req) => {
     const { id } = req.params as { id: string };
@@ -108,11 +109,12 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
     items: await creditHistory(req.user!.id),
   }));
 
+  const subscriptionPortalBody = z.object({ subscriptionId: z.string().uuid() });
   app.post(
     '/v1/subscription/portal',
     { preHandler: app.requireAuth, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
-    async (req) => {
-      const body = z.object({ subscriptionId: z.string().uuid() }).parse(req.body);
+    withInput({ body: subscriptionPortalBody }, async (req, reply, input) => {
+      const body = input.body();
       try {
         return await openBillingPortal(ctx, { userId: req.user!.id, subscriptionId: body.subscriptionId });
       } catch (err) {
@@ -120,17 +122,17 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
         if (cause) req.log.warn({ err: cause }, 'stripe refused a customer portal session');
         throw err;
       }
-    },
+    }),
   );
 
-  app.post('/v1/subscription/cancel', { preHandler: app.requireAuth }, async (req) => {
-    const body = cancelSubscriptionRequest.parse(req.body);
+  app.post('/v1/subscription/cancel', { preHandler: app.requireAuth }, withInput({ body: cancelSubscriptionRequest }, async (req, reply, input) => {
+    const body = input.body();
     return cancelSubscription(ctx, {
       userId: req.user!.id,
       subscriptionId: body.subscriptionId,
       idempotencyKey: body.idempotencyKey,
     });
-  });
+  }));
 
   /**
    * POST /api/webhooks/stripe, and POST /v1/webhooks/stripe
