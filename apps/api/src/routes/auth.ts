@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AppError, CONSENT_VERSION, normalizeSource, type MeView } from '@yuha/contracts';
+import { AppError, CONSENT_VERSION, normalizeSource, type MeView, meView } from '@yuha/contracts';
 import { refuseInactive } from '../plugins/auth.js';
 import {
   confirmAgeAndTerms,
@@ -181,7 +181,7 @@ export default async function authRoutes(
 ) {
   const { ctx, adapter } = opts;
 
-  app.get('/v1/me', { preHandler: app.requireAuth, config: { guestAllowed: true } }, async (req) => toMeView(req.user!));
+  app.get('/v1/me', { preHandler: app.requireAuth, config: { guestAllowed: true } }, withInput({ response: meView }, async (req) => toMeView(req.user!)));
 
   /**
    * The campaign this browser arrived through, sent once after sign-in

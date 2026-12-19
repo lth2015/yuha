@@ -4,6 +4,11 @@ import {
   AppError,
   cancelSubscriptionRequest,
   createCheckoutRequest,
+  productView,
+  createCheckoutResponse,
+  entitlementsView,
+  orderView,
+  cancelSubscriptionResponse,
 } from '@yuha/contracts';
 import { listOrders, recordWebhookEvent, listPayments, setOrderReceiptIfMissing } from '@yuha/db';
 import { SimulatedPaymentsAdapter } from '@yuha/providers';
@@ -25,9 +30,9 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
   const { ctx } = opts;
 
   /** Public price list. Amounts are tax-inclusive JPY from the server catalogue. */
-  app.get('/v1/products', async () => ({ items: await listProducts(ctx) }));
+  app.get('/v1/products', withInput({ response: z.object({ items: z.array(productView) }) }, async () => ({ items: await listProducts(ctx) })));
 
-  app.post('/v1/checkout', { preHandler: app.requireAgeConfirmed }, withInput({ body: createCheckoutRequest }, async (req, reply, input) => {
+  app.post('/v1/checkout', { preHandler: app.requireAgeConfirmed }, withInput({ response: createCheckoutResponse, body: createCheckoutRequest }, async (req, reply, input) => {
     const body = input.body();
     const result = await createCheckout(ctx, {
       userId: req.user!.id,
@@ -44,7 +49,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
     return getOrderView(req.user!.id, id);
   });
 
-  app.get('/v1/orders', { preHandler: app.requireAuth }, async (req) => {
+  app.get('/v1/orders', { preHandler: app.requireAuth }, withInput({ response: z.object({ items: z.array(orderView) }) }, async (req) => {
     const rows = await listOrders(req.user!.id);
     /*
      * Receipts missing from orders paid before they were recorded: fetched
@@ -81,7 +86,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
         receiptUrl: o.receipt_url,
       })),
     };
-  });
+  }));
 
   /** Payment / fee / refund breakdown for one order (PAY-11). */
   app.get('/v1/orders/:id/payments', { preHandler: app.requireAuth }, async (req) => {
@@ -100,8 +105,8 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
     };
   });
 
-  app.get('/v1/entitlements', { preHandler: app.requireAuth }, async (req) =>
-    getEntitlements(req.user!.id),
+  app.get('/v1/entitlements', { preHandler: app.requireAuth }, withInput({ response: entitlementsView }, async (req) =>
+    getEntitlements(req.user!.id)),
   );
 
   /** One line per event in the caller's credits, from the ledger (docs/FAILURE_COMPENSATION_SPEC.md). */
@@ -125,7 +130,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: { ctx: A
     }),
   );
 
-  app.post('/v1/subscription/cancel', { preHandler: app.requireAuth }, withInput({ body: cancelSubscriptionRequest }, async (req, reply, input) => {
+  app.post('/v1/subscription/cancel', { preHandler: app.requireAuth }, withInput({ response: cancelSubscriptionResponse, body: cancelSubscriptionRequest }, async (req, reply, input) => {
     const body = input.body();
     return cancelSubscription(ctx, {
       userId: req.user!.id,

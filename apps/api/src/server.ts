@@ -30,7 +30,7 @@ import trialRoutes from './routes/trial.js';
 
 import { redactUrlSecrets } from './log-redaction.js';
 import { keepsRawBody } from './webhook-paths.js';
-import { declaredInput, type InputSpec } from './routes/input.js';
+import { declaredInput, responseContract, type InputSpec } from './routes/input.js';
 
 export interface RegisteredRoute {
   method: string;
@@ -46,7 +46,7 @@ declare module 'fastify' {
   }
 }
 
-export async function buildServer(ctx: AppContext): Promise<FastifyInstance> {
+export async function buildServer(ctx: AppContext, opts: { checkResponses?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
       level: ctx.config.LOG_LEVEL,
@@ -113,6 +113,8 @@ export async function buildServer(ctx: AppContext): Promise<FastifyInstance> {
     for (const method of [r.method].flat()) if (method !== 'HEAD') routes.push({ method, url: r.url, ...(input ? { input } : {}) });
   });
   app.decorate('registeredRoutes', routes);
+  // Declared response schemas; checked against every reply only under the test harness.
+  responseContract(app, { check: opts.checkResponses ?? false });
 
   await app.register(errorPlugin);
   await app.register(cors, {

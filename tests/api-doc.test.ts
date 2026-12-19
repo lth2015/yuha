@@ -15,8 +15,9 @@
  * Request bodies, queries and path parameters are in it, converted from the
  * zod schemas each handler parses with (`withInput`, apps/api/src/routes/
  * input.ts) — the objects that validate, not a copy that could drift.
- * Response bodies are not: no route declares one, and a schema written here by
- * hand would drift exactly as the Markdown did.
+ * A response appears where the route declares one with `withInput({ response })`;
+ * the harness parses every 2xx reply of such a route against it
+ * (tests/response-contract.test.ts), so those are checked too.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -72,9 +73,9 @@ function documented(): Set<string> {
   return new Set(documentation().keys());
 }
 
-/** The request side of a zod schema: what a caller sends, before transforms and defaults. */
-function jsonSchema(schema: ZodTypeAny): Record<string, unknown> {
-  const out = zodToJsonSchema(schema, { target: 'openApi3', effectStrategy: 'input', pipeStrategy: 'input', $refStrategy: 'none', removeAdditionalStrategy: 'strict' }) as Record<string, unknown>;
+/** A zod schema as JSON Schema: the input side for what a caller sends, the output side for what a route replies. */
+function jsonSchema(schema: ZodTypeAny, side: 'input' | 'output' = 'input'): Record<string, unknown> {
+  const out = zodToJsonSchema(schema, { target: 'openApi3', effectStrategy: side, pipeStrategy: side, $refStrategy: 'none', removeAdditionalStrategy: 'strict' }) as Record<string, unknown>;
   delete out['$schema'];
   return out;
 }
@@ -109,7 +110,12 @@ function openapi(): string {
       ...(doc?.access ? { 'x-access': doc.access } : {}),
       ...(params.length ? { parameters: params } : {}),
       ...(r.input?.body ? { requestBody: { required: !r.input.body.safeParse(undefined).success, content: { 'application/json': { schema: jsonSchema(r.input.body) } } } } : {}),
-      responses: { default: { description: 'See docs/API.md' } },
+      responses: {
+        ...(r.input?.response
+          ? { '2XX': { description: 'Checked against every reply in the test suite (tests/response-contract.test.ts)', content: { 'application/json': { schema: jsonSchema(r.input.response, 'output') } } } }
+          : {}),
+        default: { description: 'See docs/API.md' },
+      },
     };
   }
   const doc = {
@@ -182,6 +188,12 @@ describe('docs/API.md', () => {
     }
     expect(inline).toEqual([]);
     expect(casts).toBeLessThanOrEqual(UNVALIDATED_READS);
+  });
+
+  it('describes a declared response with the schema every reply is checked against', () => {
+    const doc = JSON.parse(openapi());
+    const me = doc.paths['/v1/me'].get.responses['2XX'].content['application/json'].schema;
+    expect(Object.keys(me.properties)).toEqual(expect.arrayContaining(['userId', 'email', 'creditsAvailable']));
   });
 
   it('names no route the server does not register', () => {

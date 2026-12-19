@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { createRightsCaseRequest } from '@yuha/contracts';
+import { createRightsCaseRequest, createRightsCaseResponse } from '@yuha/contracts';
 import {
   getTrack,
   insertRightsCase,
@@ -33,7 +33,7 @@ export default async function rightsRoutes(app: FastifyInstance, opts: { ctx: Ap
         rateLimit: { max: 5, timeWindow: '1 hour' },
       },
     },
-    withInput({ body: createRightsCaseRequest }, async (req, reply, input) => {
+    withInput({ response: createRightsCaseResponse, body: createRightsCaseRequest }, async (req, reply, input) => {
       const body = input.body();
 
       const track = body.trackId ? await getTrack(body.trackId) : undefined;

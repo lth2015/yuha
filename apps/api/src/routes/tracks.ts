@@ -7,6 +7,8 @@ import {
   renameTrackRequest,
   type LicenseSnapshotView,
   type TrackView,
+  listTracksResponse,
+  trackView,
 } from '@yuha/contracts';
 import type { LyricTimings } from '@yuha/contracts';
 import {
@@ -90,7 +92,7 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
   const { ctx } = opts;
 
   /** GET /v1/tracks — private library, scoped to the caller (UI-08). */
-  app.get('/v1/tracks', { preHandler: app.requireAuth }, withInput({ query: listTracksQuery }, async (req, reply, input) => {
+  app.get('/v1/tracks', { preHandler: app.requireAuth }, withInput({ response: listTracksResponse, query: listTracksQuery }, async (req, reply, input) => {
     const q = input.query();
     const rows = await listTracks({
       userId: req.user!.id,
@@ -122,7 +124,7 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
    * and `licensedByMe` is null because there is nobody to have bought one.
    * Private songs stay NOT_FOUND to everyone but their owner.
    */
-  app.get('/v1/tracks/:id', { preHandler: app.optionalAuth }, async (req) => {
+  app.get('/v1/tracks/:id', { preHandler: app.optionalAuth }, withInput({ response: trackView }, async (req) => {
     const { id } = req.params as { id: string };
     const viewerId = req.user?.id ?? null;
     const track = viewerId ? await getTrackForUser(id, viewerId) : null;
@@ -171,7 +173,7 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
       lyrics: publicRow.lyrics,
       exports: [],
     };
-  });
+  }));
 
   /** POST /v1/tracks/:id/exports — trimming and re-downloads never cost credits. */
   app.post(

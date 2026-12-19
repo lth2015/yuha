@@ -93,7 +93,8 @@ export async function createHarness(overrides: Record<string, string> = {}): Pro
   // previous run left behind.
   await resetData();
 
-  const app = await buildServer(ctx);
+  // Every declared response is checked against what the route sends (tests/response-contract.test.ts).
+  const app = await buildServer(ctx, { checkResponses: true });
   await app.ready();
 
   const auth = new DevAuthAdapter({ secret: env.DEV_AUTH_SECRET! });

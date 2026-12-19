@@ -8,6 +8,9 @@ import {
   createGenerationRequest,
   idempotencyKeySchema,
   VoiceChoice,
+  createGenerationResponse,
+  jobView,
+  cancelJobResponse,
 } from '@yuha/contracts';
 import { dismissUnfinishedJob, getBalance, getJob, getTrackForUser, listOpenJobs, listUnfinishedJobs, trackEvent } from '@yuha/db';
 import type { AppContext } from '../context.js';
@@ -36,7 +39,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
         },
       },
     },
-    withInput({ body: createGenerationRequest }, async (req, reply, input) => {
+    withInput({ response: createGenerationResponse, body: createGenerationRequest }, async (req, reply, input) => {
       const rawKey = req.headers[IDEMPOTENCY_HEADER];
       const parsedKey = idempotencyKeySchema.safeParse(Array.isArray(rawKey) ? rawKey[0] : rawKey);
       if (!parsedKey.success) {
@@ -95,24 +98,24 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
   });
 
   /** GET /v1/jobs/:id — owner-scoped status polling with backoff hints. */
-  app.get('/v1/jobs/:id', { preHandler: app.requireAuth, config: { guestAllowed: true } }, async (req) => {
+  app.get('/v1/jobs/:id', { preHandler: app.requireAuth, config: { guestAllowed: true } }, withInput({ response: jobView }, async (req) => {
     const { id } = req.params as { id: string };
     return getJobView(ctx, id, req.user!.id);
-  });
+  }));
 
-  app.post('/v1/jobs/:id/cancel', { preHandler: app.requireAuth, config: { guestAllowed: true } }, async (req) => {
+  app.post('/v1/jobs/:id/cancel', { preHandler: app.requireAuth, config: { guestAllowed: true } }, withInput({ response: cancelJobResponse }, async (req) => {
     const { id } = req.params as { id: string };
     return cancelGeneration(ctx, { jobId: id, userId: req.user!.id });
-  });
+  }));
 
   /**
    * Open jobs for the current user, so the studio can restore in-flight work
    * after a refresh or a re-login (GEN-10).
    */
-  app.get('/v1/jobs', { preHandler: app.requireAuth, config: { guestAllowed: true } }, async (req) => {
+  app.get('/v1/jobs', { preHandler: app.requireAuth, config: { guestAllowed: true } }, withInput({ response: z.object({ items: z.array(jobView) }) }, async (req) => {
     const rows = await listOpenJobs(req.user!.id);
     return { items: await getJobViews(ctx, rows) };
-  });
+  }));
 
   const editRequestSchema = z.object({
     /**
