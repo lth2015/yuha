@@ -2138,6 +2138,34 @@
           }
         },
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "checkoutUrl": {
+                      "type": "string"
+                    },
+                    "simulated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "orderId",
+                    "checkoutUrl",
+                    "simulated"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -2217,6 +2245,136 @@
       "get": {
         "summary": "Balance, per-batch detail with expiry, and subscription state including",
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "availableUnits": {
+                      "type": "integer"
+                    },
+                    "reservedUnits": {
+                      "type": "integer"
+                    },
+                    "batches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "batchId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "one_time_order",
+                              "subscription_period",
+                              "promo_trial",
+                              "compensation",
+                              "manual_adjustment",
+                              "operator_gift",
+                              "credit_reset"
+                            ]
+                          },
+                          "grantedUnits": {
+                            "type": "integer"
+                          },
+                          "reservedUnits": {
+                            "type": "integer"
+                          },
+                          "consumedUnits": {
+                            "type": "integer"
+                          },
+                          "availableUnits": {
+                            "type": "integer"
+                          },
+                          "effectiveFrom": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "productKey": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "batchId",
+                          "source",
+                          "grantedUnits",
+                          "reservedUnits",
+                          "consumedUnits",
+                          "availableUnits",
+                          "effectiveFrom",
+                          "expiresAt",
+                          "productKey"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "subscription": {
+                      "type": "object",
+                      "properties": {
+                        "subscriptionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "incomplete",
+                            "trialing",
+                            "active",
+                            "past_due",
+                            "canceled",
+                            "unpaid",
+                            "paused"
+                          ]
+                        },
+                        "currentPeriodStart": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "currentPeriodEnd": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "cancelAtPeriodEnd": {
+                          "type": "boolean"
+                        },
+                        "endsAtJst": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "subscriptionId",
+                        "status",
+                        "currentPeriodStart",
+                        "currentPeriodEnd",
+                        "cancelAtPeriodEnd",
+                        "endsAtJst"
+                      ],
+                      "additionalProperties": true,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "availableUnits",
+                    "reservedUnits",
+                    "batches",
+                    "subscription"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -2530,6 +2688,64 @@
           }
         },
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "projectId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "VALIDATING",
+                        "RESERVED",
+                        "QUEUED",
+                        "SUBMITTED",
+                        "UNKNOWN",
+                        "PROCESSING",
+                        "DELIVERED",
+                        "FAILED",
+                        "REJECTED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "phase": {
+                      "type": "string",
+                      "enum": [
+                        "validating",
+                        "queued",
+                        "generating",
+                        "processing",
+                        "verifying",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "deduplicated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "jobId",
+                    "projectId",
+                    "state",
+                    "phase",
+                    "deduplicated"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -2709,6 +2925,215 @@
       "get": {
         "summary": "Jobs still in flight for the caller, so the studio restores in-flight work after a",
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "jobId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "projectId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "VALIDATING",
+                              "RESERVED",
+                              "QUEUED",
+                              "SUBMITTED",
+                              "UNKNOWN",
+                              "PROCESSING",
+                              "DELIVERED",
+                              "FAILED",
+                              "REJECTED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "phase": {
+                            "type": "string",
+                            "enum": [
+                              "validating",
+                              "queued",
+                              "generating",
+                              "processing",
+                              "verifying",
+                              "done",
+                              "failed"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "simple",
+                              "custom"
+                            ]
+                          },
+                          "title": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "prompt": {
+                            "type": "string"
+                          },
+                          "styles": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "instrumental": {
+                            "type": "boolean"
+                          },
+                          "energy": {
+                            "type": "number"
+                          },
+                          "durationSeconds": {
+                            "type": "number"
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": [
+                              "private",
+                              "public"
+                            ]
+                          },
+                          "trackId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "errorCode": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "failureReason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "estimate": {
+                            "type": "object",
+                            "properties": {
+                              "minSeconds": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "maxSeconds": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "delayed": {
+                                "type": "boolean"
+                              },
+                              "basis": {
+                                "type": "string",
+                                "enum": [
+                                  "measured",
+                                  "default"
+                                ]
+                              },
+                              "samples": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "minSeconds",
+                              "maxSeconds",
+                              "delayed",
+                              "basis",
+                              "samples"
+                            ],
+                            "additionalProperties": true
+                          },
+                          "lyrics": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "queuePosition": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "queueDeadlineAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          },
+                          "demo": {
+                            "type": "boolean"
+                          },
+                          "credit": {
+                            "type": "string",
+                            "enum": [
+                              "held",
+                              "spent",
+                              "returned",
+                              "compensated",
+                              "none"
+                            ]
+                          },
+                          "failure": {
+                            "type": "string",
+                            "enum": [
+                              "refused",
+                              "timeout",
+                              "cancelled",
+                              "technical"
+                            ],
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "jobId",
+                          "projectId",
+                          "state",
+                          "phase",
+                          "mode",
+                          "title",
+                          "prompt",
+                          "styles",
+                          "instrumental",
+                          "energy",
+                          "durationSeconds",
+                          "visibility",
+                          "trackId",
+                          "errorCode",
+                          "estimate",
+                          "createdAt",
+                          "updatedAt",
+                          "demo",
+                          "credit",
+                          "failure"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -2729,6 +3154,203 @@
           }
         ],
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "projectId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "VALIDATING",
+                        "RESERVED",
+                        "QUEUED",
+                        "SUBMITTED",
+                        "UNKNOWN",
+                        "PROCESSING",
+                        "DELIVERED",
+                        "FAILED",
+                        "REJECTED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "phase": {
+                      "type": "string",
+                      "enum": [
+                        "validating",
+                        "queued",
+                        "generating",
+                        "processing",
+                        "verifying",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "simple",
+                        "custom"
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "prompt": {
+                      "type": "string"
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "instrumental": {
+                      "type": "boolean"
+                    },
+                    "energy": {
+                      "type": "number"
+                    },
+                    "durationSeconds": {
+                      "type": "number"
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "private",
+                        "public"
+                      ]
+                    },
+                    "trackId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "failureReason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "estimate": {
+                      "type": "object",
+                      "properties": {
+                        "minSeconds": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "maxSeconds": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "delayed": {
+                          "type": "boolean"
+                        },
+                        "basis": {
+                          "type": "string",
+                          "enum": [
+                            "measured",
+                            "default"
+                          ]
+                        },
+                        "samples": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "minSeconds",
+                        "maxSeconds",
+                        "delayed",
+                        "basis",
+                        "samples"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "lyrics": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "queuePosition": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "queueDeadlineAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "demo": {
+                      "type": "boolean"
+                    },
+                    "credit": {
+                      "type": "string",
+                      "enum": [
+                        "held",
+                        "spent",
+                        "returned",
+                        "compensated",
+                        "none"
+                      ]
+                    },
+                    "failure": {
+                      "type": "string",
+                      "enum": [
+                        "refused",
+                        "timeout",
+                        "cancelled",
+                        "technical"
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "jobId",
+                    "projectId",
+                    "state",
+                    "phase",
+                    "mode",
+                    "title",
+                    "prompt",
+                    "styles",
+                    "instrumental",
+                    "energy",
+                    "durationSeconds",
+                    "visibility",
+                    "trackId",
+                    "errorCode",
+                    "estimate",
+                    "createdAt",
+                    "updatedAt",
+                    "demo",
+                    "credit",
+                    "failure"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -2749,6 +3371,51 @@
           }
         ],
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "VALIDATING",
+                        "RESERVED",
+                        "QUEUED",
+                        "SUBMITTED",
+                        "UNKNOWN",
+                        "PROCESSING",
+                        "DELIVERED",
+                        "FAILED",
+                        "REJECTED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "cancelled": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "jobId",
+                    "state",
+                    "cancelled",
+                    "reason"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -3161,6 +3828,67 @@
         "summary": "The current account: id, email, name, avatar, role, age confirmation, marketing choice and credits available",
         "x-access": "user or guest",
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "avatarUrl": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "user",
+                        "support",
+                        "admin",
+                        "guest"
+                      ]
+                    },
+                    "ageConfirmed": {
+                      "type": "boolean"
+                    },
+                    "marketingOptIn": {
+                      "type": "boolean"
+                    },
+                    "creditsAvailable": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "email",
+                    "displayName",
+                    "avatarUrl",
+                    "role",
+                    "ageConfirmed",
+                    "marketingOptIn",
+                    "creditsAvailable",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -3295,6 +4023,101 @@
       "get": {
         "summary": "Server-verified state. `entitlementGranted` is driven by the verified payment,",
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orderId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "priceKey": {
+                            "type": "string"
+                          },
+                          "displayName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "priceVersion": {
+                            "type": "integer"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "one_time",
+                              "subscription"
+                            ]
+                          },
+                          "amountMinor": {
+                            "type": "integer"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "paid",
+                              "failed",
+                              "refunded",
+                              "partially_refunded",
+                              "canceled"
+                            ]
+                          },
+                          "entitlementGranted": {
+                            "type": "boolean"
+                          },
+                          "heldForReview": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "paidAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "receiptUrl": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "orderId",
+                          "priceKey",
+                          "displayName",
+                          "priceVersion",
+                          "kind",
+                          "amountMinor",
+                          "currency",
+                          "status",
+                          "entitlementGranted",
+                          "heldForReview",
+                          "createdAt",
+                          "paidAt",
+                          "receiptUrl"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -3602,6 +4425,137 @@
       "get": {
         "summary": "Price catalogue: tax-inclusive JPY, unit count, validity, renewal behaviour.",
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "priceKey": {
+                            "type": "string",
+                            "enum": [
+                              "drop_5",
+                              "pro_monthly",
+                              "premier_monthly",
+                              "market_license",
+                              "official_bgm_license"
+                            ]
+                          },
+                          "priceVersion": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "minimum": 0
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "one_time",
+                              "subscription"
+                            ]
+                          },
+                          "displayName": {
+                            "type": "string"
+                          },
+                          "amountMinor": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "currency": {
+                            "type": "string",
+                            "enum": [
+                              "usd",
+                              "jpy"
+                            ]
+                          },
+                          "taxIncluded": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "units": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "minimum": 0
+                          },
+                          "validityDays": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "autoRenew": {
+                            "type": "boolean"
+                          },
+                          "available": {
+                            "type": "boolean"
+                          },
+                          "paymentMethods": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "method": {
+                                  "type": "string",
+                                  "enum": [
+                                    "card",
+                                    "jpyc",
+                                    "usdc",
+                                    "netx"
+                                  ]
+                                },
+                                "available": {
+                                  "type": "boolean"
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "card_closed",
+                                    "no_auto_renewal"
+                                  ],
+                                  "nullable": true
+                                }
+                              },
+                              "required": [
+                                "method",
+                                "available",
+                                "reason"
+                              ],
+                              "additionalProperties": true
+                            }
+                          }
+                        },
+                        "required": [
+                          "priceKey",
+                          "priceVersion",
+                          "kind",
+                          "displayName",
+                          "amountMinor",
+                          "currency",
+                          "taxIncluded",
+                          "units",
+                          "validityDays",
+                          "autoRenew",
+                          "available"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -3613,6 +4567,58 @@
         "summary": "List the account's projects; create one",
         "x-access": "user",
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "projectId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "scene": {
+                            "type": "string"
+                          },
+                          "trackCount": {
+                            "type": "integer"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "projectId",
+                          "title",
+                          "scene",
+                          "trackCount",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -3803,6 +4809,33 @@
           }
         },
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "caseNumber": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "receivedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "caseNumber",
+                    "status",
+                    "receivedAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -3833,6 +4866,259 @@
       "get": {
         "summary": "What this deployment actually is. The web app renders the demo banner and",
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "demo",
+                        "integration",
+                        "production"
+                      ]
+                    },
+                    "season": {
+                      "type": "string",
+                      "enum": [
+                        "xmas",
+                        "newyear"
+                      ],
+                      "nullable": true
+                    },
+                    "serverTime": {
+                      "type": "string"
+                    },
+                    "demo": {
+                      "type": "boolean"
+                    },
+                    "syntheticAudio": {
+                      "type": "boolean"
+                    },
+                    "features": {
+                      "type": "object",
+                      "properties": {
+                        "subscriptionsEnabled": {
+                          "type": "boolean"
+                        },
+                        "freeTrialEnabled": {
+                          "type": "boolean"
+                        },
+                        "freeTrialUnits": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "wavExportEnabled": {
+                          "type": "boolean"
+                        },
+                        "photoVideoEnabled": {
+                          "type": "boolean"
+                        },
+                        "photoVideoPreview": {
+                          "type": "boolean"
+                        },
+                        "lyricAutoAlign": {
+                          "type": "boolean"
+                        },
+                        "bgmStudio": {
+                          "type": "boolean"
+                        },
+                        "officialBgmMarketplace": {
+                          "type": "boolean"
+                        },
+                        "officialBgmSales": {
+                          "type": "boolean"
+                        },
+                        "lyricStrictTimeline": {
+                          "type": "boolean"
+                        },
+                        "sceneMv": {
+                          "type": "boolean"
+                        },
+                        "guestTrialEnabled": {
+                          "type": "boolean"
+                        },
+                        "commercialDeliveryEnabled": {
+                          "type": "boolean"
+                        },
+                        "realPaymentsEnabled": {
+                          "type": "boolean"
+                        },
+                        "cardPaymentsEnabled": {
+                          "type": "boolean"
+                        },
+                        "qrWalletsEnabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "subscriptionsEnabled",
+                        "freeTrialEnabled",
+                        "freeTrialUnits",
+                        "wavExportEnabled",
+                        "photoVideoEnabled",
+                        "guestTrialEnabled",
+                        "commercialDeliveryEnabled",
+                        "realPaymentsEnabled",
+                        "cardPaymentsEnabled",
+                        "qrWalletsEnabled"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "adapters": {
+                      "type": "object",
+                      "properties": {
+                        "auth": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "music": {
+                          "type": "string"
+                        },
+                        "storage": {
+                          "type": "string"
+                        },
+                        "queue": {
+                          "type": "string"
+                        },
+                        "payments": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "auth",
+                        "text",
+                        "music",
+                        "storage",
+                        "queue",
+                        "payments"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "stripePublishableKey": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "legalEntityConfigured": {
+                      "type": "boolean"
+                    },
+                    "stablecoin": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "chainId": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "minimum": 0
+                        },
+                        "tokens": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "enum": [
+                                  "jpyc",
+                                  "usdc",
+                                  "netx"
+                                ]
+                              },
+                              "chainId": {
+                                "type": "integer",
+                                "exclusiveMinimum": true,
+                                "minimum": 0
+                              },
+                              "stablecoin": {
+                                "type": "boolean"
+                              },
+                              "yenPerToken": {
+                                "type": "number",
+                                "exclusiveMinimum": true,
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "address": {
+                                "type": "string"
+                              },
+                              "decimals": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "chainId",
+                              "stablecoin",
+                              "yenPerToken",
+                              "address",
+                              "decimals",
+                              "label"
+                            ],
+                            "additionalProperties": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "chainId",
+                        "tokens"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "authMethods": {
+                      "type": "object",
+                      "properties": {
+                        "dev": {
+                          "type": "boolean"
+                        },
+                        "google": {
+                          "type": "boolean"
+                        },
+                        "googleConfigured": {
+                          "type": "boolean"
+                        },
+                        "cognito": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "dev",
+                        "google",
+                        "googleConfigured",
+                        "cognito"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "season",
+                    "serverTime",
+                    "demo",
+                    "syntheticAudio",
+                    "features",
+                    "adapters",
+                    "stripePublishableKey",
+                    "legalEntityConfigured",
+                    "stablecoin",
+                    "authMethods"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -4075,6 +5361,35 @@
           }
         },
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscriptionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "cancelAtPeriodEnd": {
+                      "type": "boolean"
+                    },
+                    "effectiveAt": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "subscriptionId",
+                    "cancelAtPeriodEnd",
+                    "effectiveAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -4180,6 +5495,385 @@
           }
         ],
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "trackId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "projectId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "jobId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artistName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "artistId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "processing",
+                              "deliverable",
+                              "suspended",
+                              "deleted"
+                            ]
+                          },
+                          "scene": {
+                            "type": "string",
+                            "enum": [
+                              "night_walk",
+                              "daily_log",
+                              "outfit",
+                              "gaming"
+                            ]
+                          },
+                          "mood": {
+                            "type": "string",
+                            "enum": [
+                              "calm",
+                              "dreamy",
+                              "warm",
+                              "melancholic",
+                              "confident",
+                              "playful",
+                              "tense",
+                              "uplifting"
+                            ],
+                            "nullable": true
+                          },
+                          "styles": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "vocalMode": {
+                            "type": "string",
+                            "enum": [
+                              "instrumental",
+                              "with_vocals"
+                            ]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": [
+                              "private",
+                              "public"
+                            ]
+                          },
+                          "durationSeconds": {
+                            "type": "number"
+                          },
+                          "coverSeed": {
+                            "type": "integer"
+                          },
+                          "lyricTimings": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "corrected",
+                                  "aligned",
+                                  "estimated"
+                                ]
+                              },
+                              "lines": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string"
+                                    },
+                                    "section": {
+                                      "type": "string"
+                                    },
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "end": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "confidence": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "words": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "w": {
+                                            "type": "string"
+                                          },
+                                          "start": {
+                                            "type": "number",
+                                            "minimum": 0
+                                          },
+                                          "end": {
+                                            "type": "number",
+                                            "minimum": 0
+                                          }
+                                        },
+                                        "required": [
+                                          "w",
+                                          "start",
+                                          "end"
+                                        ],
+                                        "additionalProperties": true
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "text",
+                                    "section",
+                                    "start",
+                                    "end"
+                                  ],
+                                  "additionalProperties": true
+                                },
+                                "maxItems": 200
+                              },
+                              "aligner": {
+                                "type": "string",
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "lines",
+                              "aligner"
+                            ],
+                            "additionalProperties": true,
+                            "nullable": true
+                          },
+                          "lyricSync": {
+                            "type": "string",
+                            "enum": [
+                              "syncing",
+                              "synced",
+                              "partial",
+                              "deferred",
+                              "unavailable",
+                              "idle"
+                            ],
+                            "nullable": true
+                          },
+                          "dedication": {
+                            "type": "object",
+                            "properties": {
+                              "to": {},
+                              "occasion": {
+                                "type": "string",
+                                "enum": [
+                                  "birthday",
+                                  "thanks",
+                                  "sorry",
+                                  "love",
+                                  "miss",
+                                  "farewell",
+                                  "cheer",
+                                  "christmas",
+                                  "new_year",
+                                  "other"
+                                ]
+                              },
+                              "note": {},
+                              "lang": {
+                                "type": "string",
+                                "enum": [
+                                  "zh",
+                                  "ja",
+                                  "en"
+                                ],
+                                "default": "zh"
+                              }
+                            },
+                            "required": [
+                              "to",
+                              "occasion"
+                            ],
+                            "additionalProperties": true,
+                            "nullable": true
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "song",
+                              "bgm"
+                            ]
+                          },
+                          "bgm": {
+                            "type": "object",
+                            "properties": {
+                              "scenario": {
+                                "type": "string",
+                                "enum": [
+                                  "travel",
+                                  "food",
+                                  "pet",
+                                  "vlog",
+                                  "ad",
+                                  "tech",
+                                  "holiday"
+                                ]
+                              },
+                              "genre": {
+                                "type": "string",
+                                "enum": [
+                                  "japanese_healing",
+                                  "lofi",
+                                  "jazz",
+                                  "pop",
+                                  "ambient",
+                                  "electronic",
+                                  "cinematic"
+                                ]
+                              },
+                              "mood": {
+                                "type": "string",
+                                "enum": [
+                                  "warm",
+                                  "romantic",
+                                  "cheerful",
+                                  "calm",
+                                  "energetic",
+                                  "mysterious"
+                                ]
+                              },
+                              "durationSeconds": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "enum": [
+                                      15
+                                    ]
+                                  },
+                                  {
+                                    "type": "number",
+                                    "enum": [
+                                      30
+                                    ]
+                                  },
+                                  {
+                                    "type": "number",
+                                    "enum": [
+                                      60
+                                    ]
+                                  }
+                                ]
+                              },
+                              "tempo": {
+                                "type": "string",
+                                "enum": [
+                                  "slow",
+                                  "medium",
+                                  "fast"
+                                ],
+                                "default": "medium"
+                              },
+                              "note": {
+                                "type": "string",
+                                "maxLength": 300,
+                                "default": ""
+                              }
+                            },
+                            "required": [
+                              "scenario",
+                              "genre",
+                              "mood",
+                              "durationSeconds"
+                            ],
+                            "additionalProperties": true,
+                            "nullable": true
+                          },
+                          "licenseCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "licensedByMe": {
+                            "type": "boolean",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "previewUrl": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "demo": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "trackId",
+                          "projectId",
+                          "jobId",
+                          "title",
+                          "artistName",
+                          "artistId",
+                          "state",
+                          "scene",
+                          "mood",
+                          "styles",
+                          "vocalMode",
+                          "visibility",
+                          "durationSeconds",
+                          "coverSeed",
+                          "lyricTimings",
+                          "lyricSync",
+                          "dedication",
+                          "kind",
+                          "bgm",
+                          "licenseCount",
+                          "licensedByMe",
+                          "createdAt",
+                          "previewUrl",
+                          "demo"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }
@@ -4218,6 +5912,368 @@
           }
         ],
         "responses": {
+          "2XX": {
+            "description": "Checked against every reply in the test suite (tests/response-contract.test.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "trackId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "projectId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "jobId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "artistName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "artistId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "processing",
+                        "deliverable",
+                        "suspended",
+                        "deleted"
+                      ]
+                    },
+                    "scene": {
+                      "type": "string",
+                      "enum": [
+                        "night_walk",
+                        "daily_log",
+                        "outfit",
+                        "gaming"
+                      ]
+                    },
+                    "mood": {
+                      "type": "string",
+                      "enum": [
+                        "calm",
+                        "dreamy",
+                        "warm",
+                        "melancholic",
+                        "confident",
+                        "playful",
+                        "tense",
+                        "uplifting"
+                      ],
+                      "nullable": true
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "vocalMode": {
+                      "type": "string",
+                      "enum": [
+                        "instrumental",
+                        "with_vocals"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "private",
+                        "public"
+                      ]
+                    },
+                    "durationSeconds": {
+                      "type": "number"
+                    },
+                    "coverSeed": {
+                      "type": "integer"
+                    },
+                    "lyricTimings": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "corrected",
+                            "aligned",
+                            "estimated"
+                          ]
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "type": "string"
+                              },
+                              "section": {
+                                "type": "string"
+                              },
+                              "start": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "end": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "confidence": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "words": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "w": {
+                                      "type": "string"
+                                    },
+                                    "start": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    "end": {
+                                      "type": "number",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "w",
+                                    "start",
+                                    "end"
+                                  ],
+                                  "additionalProperties": true
+                                }
+                              }
+                            },
+                            "required": [
+                              "text",
+                              "section",
+                              "start",
+                              "end"
+                            ],
+                            "additionalProperties": true
+                          },
+                          "maxItems": 200
+                        },
+                        "aligner": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "lines",
+                        "aligner"
+                      ],
+                      "additionalProperties": true,
+                      "nullable": true
+                    },
+                    "lyricSync": {
+                      "type": "string",
+                      "enum": [
+                        "syncing",
+                        "synced",
+                        "partial",
+                        "deferred",
+                        "unavailable",
+                        "idle"
+                      ],
+                      "nullable": true
+                    },
+                    "dedication": {
+                      "type": "object",
+                      "properties": {
+                        "to": {},
+                        "occasion": {
+                          "type": "string",
+                          "enum": [
+                            "birthday",
+                            "thanks",
+                            "sorry",
+                            "love",
+                            "miss",
+                            "farewell",
+                            "cheer",
+                            "christmas",
+                            "new_year",
+                            "other"
+                          ]
+                        },
+                        "note": {},
+                        "lang": {
+                          "type": "string",
+                          "enum": [
+                            "zh",
+                            "ja",
+                            "en"
+                          ],
+                          "default": "zh"
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "occasion"
+                      ],
+                      "additionalProperties": true,
+                      "nullable": true
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "song",
+                        "bgm"
+                      ]
+                    },
+                    "bgm": {
+                      "type": "object",
+                      "properties": {
+                        "scenario": {
+                          "type": "string",
+                          "enum": [
+                            "travel",
+                            "food",
+                            "pet",
+                            "vlog",
+                            "ad",
+                            "tech",
+                            "holiday"
+                          ]
+                        },
+                        "genre": {
+                          "type": "string",
+                          "enum": [
+                            "japanese_healing",
+                            "lofi",
+                            "jazz",
+                            "pop",
+                            "ambient",
+                            "electronic",
+                            "cinematic"
+                          ]
+                        },
+                        "mood": {
+                          "type": "string",
+                          "enum": [
+                            "warm",
+                            "romantic",
+                            "cheerful",
+                            "calm",
+                            "energetic",
+                            "mysterious"
+                          ]
+                        },
+                        "durationSeconds": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "enum": [
+                                15
+                              ]
+                            },
+                            {
+                              "type": "number",
+                              "enum": [
+                                30
+                              ]
+                            },
+                            {
+                              "type": "number",
+                              "enum": [
+                                60
+                              ]
+                            }
+                          ]
+                        },
+                        "tempo": {
+                          "type": "string",
+                          "enum": [
+                            "slow",
+                            "medium",
+                            "fast"
+                          ],
+                          "default": "medium"
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 300,
+                          "default": ""
+                        }
+                      },
+                      "required": [
+                        "scenario",
+                        "genre",
+                        "mood",
+                        "durationSeconds"
+                      ],
+                      "additionalProperties": true,
+                      "nullable": true
+                    },
+                    "licenseCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "licensedByMe": {
+                      "type": "boolean",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "previewUrl": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "demo": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "trackId",
+                    "projectId",
+                    "jobId",
+                    "title",
+                    "artistName",
+                    "artistId",
+                    "state",
+                    "scene",
+                    "mood",
+                    "styles",
+                    "vocalMode",
+                    "visibility",
+                    "durationSeconds",
+                    "coverSeed",
+                    "lyricTimings",
+                    "lyricSync",
+                    "dedication",
+                    "kind",
+                    "bgm",
+                    "licenseCount",
+                    "licensedByMe",
+                    "createdAt",
+                    "previewUrl",
+                    "demo"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
           "default": {
             "description": "See docs/API.md"
           }

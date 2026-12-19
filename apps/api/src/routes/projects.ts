@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AppError, Scene } from '@yuha/contracts';
+import { AppError, Scene, projectView } from '@yuha/contracts';
 import {
   deleteProject,
   getProjectForUser,
@@ -12,7 +12,7 @@ import {
 import { withInput } from './input.js';
 
 export default async function projectRoutes(app: FastifyInstance) {
-  app.get('/v1/projects', { preHandler: app.requireAuth }, async (req) => {
+  app.get('/v1/projects', { preHandler: app.requireAuth }, withInput({ response: z.object({ items: z.array(projectView) }) }, async (req) => {
     const rows = await listProjects(req.user!.id);
     return {
       items: rows.map((p) => ({
@@ -24,7 +24,7 @@ export default async function projectRoutes(app: FastifyInstance) {
         updatedAt: p.updated_at.toISOString(),
       })),
     };
-  });
+  }));
 
   const projectsBody = z.object({ title: z.string().min(1).max(80), scene: Scene });
   app.post('/v1/projects', { preHandler: app.requireAuth }, withInput({ body: projectsBody }, async (req, reply, input) => {

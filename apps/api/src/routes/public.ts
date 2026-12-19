@@ -2,12 +2,13 @@ import { readdir } from 'node:fs/promises';
 import { realAligner } from '../services/lyric-proposal.js';
 import { canBrowseOfficialBgm, canBuyOfficialBgm } from '../services/official-marketplace.js';
 import type { FastifyInstance } from 'fastify';
-import { seasonAt, type RuntimeInfo } from '@yuha/contracts';
+import { seasonAt, type RuntimeInfo, runtimeInfo } from '@yuha/contracts';
 import type { AppContext } from '../context.js';
 import { resolveFromRoot } from '../paths.js';
 import { freeTrialAvailable } from '../services/billing.js';
 import { acceptingStablecoinTokens } from '../services/stablecoin-tokens.js';
 import { toDisplayAddress } from '@yuha/providers';
+import { withInput } from './input.js';
 
 /**
  * Public, unauthenticated endpoints: the runtime descriptor, the sample audio
@@ -33,7 +34,7 @@ export default async function publicRoutes(app: FastifyInstance, opts: { ctx: Ap
    * disables unavailable features from this, so the interface can never claim a
    * capability the running configuration does not have (§3.1).
    */
-  app.get('/v1/runtime', { preHandler: app.optionalAuth }, async (req) => {
+  app.get('/v1/runtime', { preHandler: app.optionalAuth }, withInput({ response: runtimeInfo }, async (req) => {
     const features = await ctx.features();
     // Staff may look at a season before it starts (?previewSeason=xmas); nobody else can move the calendar.
     const asked = (req.query as { previewSeason?: string }).previewSeason;
@@ -113,7 +114,7 @@ export default async function publicRoutes(app: FastifyInstance, opts: { ctx: Ap
       },
     };
     return info;
-  });
+  }));
 
   /**
    * Synthesised sample audio with its provenance note (UI-01 heritage).
