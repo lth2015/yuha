@@ -18,6 +18,7 @@ import {
   stablecoinAccountingCsv,
   stablecoinReviewQueue,
 } from '../services/stablecoin-admin.js';
+import { withInput } from './input.js';
 
 /**
  * Stablecoin payment routes, on /v1 like every other route in this server —
@@ -37,6 +38,8 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
 
   const addressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/, 'not an Ethereum address');
 
+  const walletChallengeBody = z
+        .object({ address: addressSchema, chainId: z.number().int().positive() });
   app.post(
     '/v1/payments/stablecoin/wallet-challenge',
     {
@@ -45,10 +48,8 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
       // a loose limit here is a way to spam somebody's wallet with popups.
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     },
-    async (req) => {
-      const body = z
-        .object({ address: addressSchema, chainId: z.number().int().positive() })
-        .parse(req.body);
+    withInput({ body: walletChallengeBody }, async (req, reply, input) => {
+      const body = input.body();
       // Only chains a currency is served on. A wallet proved on some other
       // chain would be a row nothing can ever use, and a signing prompt for it.
       if (!servedChain(ctx.config, body.chainId)) {
@@ -60,9 +61,15 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
         address: body.address,
       });
       return { nonce: issued.nonce, message: issued.message, expiresAt: issued.expiresAt.toISOString() };
-    },
+    }),
   );
 
+  const walletVerifyBody = z
+        .object({
+          nonce: z.string().regex(/^[0-9a-f]{32}$/),
+          address: addressSchema,
+          signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/),
+        });
   app.post(
     '/v1/payments/stablecoin/wallet-verify',
     {
@@ -71,14 +78,8 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
       // this endpoint recovers a public key per call, so it is worth a cap.
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     },
-    async (req) => {
-      const body = z
-        .object({
-          nonce: z.string().regex(/^[0-9a-f]{32}$/),
-          address: addressSchema,
-          signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/),
-        })
-        .parse(req.body);
+    withInput({ body: walletVerifyBody }, async (req, reply, input) => {
+      const body = input.body();
       const wallet = await verifyWalletChallenge(ctx, {
         userId: req.user!.id,
         nonce: body.nonce,
@@ -90,7 +91,7 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
         chainId: wallet.chainId,
         verifiedAt: wallet.verifiedAt.toISOString(),
       };
-    },
+    }),
   );
 
   /**
@@ -115,14 +116,7 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
     };
   });
 
-  app.post(
-    '/v1/payments/stablecoin/quote',
-    {
-      preHandler: app.requireAgeConfirmed,
-      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
-    },
-    async (req) => {
-      const body = z
+  const stablecoinQuoteBody = z
         .object({
           // Any catalogue key. Which of them stablecoin may pay for is decided
           // in one place (services/payment-methods.ts), and this used to be a
@@ -133,8 +127,15 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
           tokenKey: z.enum(['jpyc', 'usdc', 'netx']),
           payer: addressSchema,
           trackId: z.string().uuid().optional(),
-        })
-        .parse(req.body);
+        });
+  app.post(
+    '/v1/payments/stablecoin/quote',
+    {
+      preHandler: app.requireAgeConfirmed,
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+    },
+    withInput({ body: stablecoinQuoteBody }, async (req, reply, input) => {
+      const body = input.body();
       return createStablecoinQuote(ctx, {
         userId: req.user!.id,
         priceKey: body.priceKey,
@@ -144,7 +145,7 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
         role: req.user!.role,
         ...(body.trackId ? { trackId: body.trackId } : {}),
       });
-    },
+    }),
   );
 
   app.post(
@@ -156,6 +157,7 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
     },
   );
 
+  const stablecoinTransactionBody = z.object({ txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
   app.post(
     '/v1/orders/:id/stablecoin-transaction',
     {
@@ -164,9 +166,9 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
       // gain by hammering it, since the scanner finds the same payment anyway.
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     },
-    async (req, reply) => {
+    withInput({ body: stablecoinTransactionBody }, async (req, reply, input) => {
       const { id } = req.params as { id: string };
-      const body = z.object({ txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }).parse(req.body);
+      const body = input.body();
 
       /*
        * The order id is checked for ownership and is NOT used to attribute the
@@ -188,7 +190,7 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
         return reply.code(202).send({ accepted: true, detail: outcome.reason, orderId: status.orderId });
       }
       return reply.send({ accepted: true, outcome: outcome.kind, orderId: status.orderId });
-    },
+    }),
   );
 
   app.get('/v1/orders/:id/payment-status', { preHandler: app.requireAuth }, async (req) => {
@@ -204,14 +206,14 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
   /** Short, over, late and unattributed money, with the amounts side by side. */
   app.get('/v1/admin/stablecoin-payments', { preHandler: staff }, async () => stablecoinReviewQueue());
 
-  app.post('/v1/admin/stablecoin-payments/:id/review', { preHandler: adminOnly }, async (req) => {
-    const { id } = req.params as { id: string };
-    const body = z
+  const idReviewBody = z
       .object({
         decision: z.enum(['accept_as_paid', 'reject']),
         reason: z.string().min(3).max(500),
-      })
-      .parse(req.body);
+      });
+  app.post('/v1/admin/stablecoin-payments/:id/review', { preHandler: adminOnly }, withInput({ body: idReviewBody }, async (req, reply, input) => {
+    const { id } = req.params as { id: string };
+    const body = input.body();
     return decideStablecoinReview({
       intentId: id,
       decision: body.decision,
@@ -219,8 +221,14 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
       actorId: req.user!.id,
       actorRole: req.user!.role,
     });
-  });
+  }));
 
+  const idDecideBody = z
+      .object({
+        decision: z.enum(['attach_to_order', 'dismiss']),
+        orderId: z.string().uuid().optional(),
+        reason: z.string().min(3).max(500),
+      });
   /**
    * Attaching unattributed money to an order, or writing it off.
    *
@@ -229,15 +237,9 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
    * unattributed queue existed, with nothing able to act on it, while three
    * ordinary sequences put real payments in it permanently.
    */
-  app.post('/v1/admin/stablecoin-transfers/:id/decide', { preHandler: adminOnly }, async (req) => {
+  app.post('/v1/admin/stablecoin-transfers/:id/decide', { preHandler: adminOnly }, withInput({ body: idDecideBody }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
-    const body = z
-      .object({
-        decision: z.enum(['attach_to_order', 'dismiss']),
-        orderId: z.string().uuid().optional(),
-        reason: z.string().min(3).max(500),
-      })
-      .parse(req.body);
+    const body = input.body();
     return decideOrphanTransfer({
       orphanId: id,
       decision: body.decision,
@@ -246,21 +248,21 @@ export default async function stablecoinRoutes(app: FastifyInstance, opts: { ctx
       actorId: req.user!.id,
       actorRole: req.user!.role,
     });
-  });
+  }));
 
+  const stablecoinExportQuery = z
+      .object({ from: z.string().datetime(), to: z.string().datetime() });
   /**
    * The monthly reconciliation file. Staff rather than admin-only: reading
    * what was received is not the same authority as deciding a disputed
    * payment.
    */
-  app.get('/v1/admin/accounting/stablecoin-export', { preHandler: staff }, async (req, reply) => {
-    const q = z
-      .object({ from: z.string().datetime(), to: z.string().datetime() })
-      .parse(req.query);
+  app.get('/v1/admin/accounting/stablecoin-export', { preHandler: staff }, withInput({ query: stablecoinExportQuery }, async (req, reply, input) => {
+    const q = input.query();
     const csv = await stablecoinAccountingCsv({ from: new Date(q.from), to: new Date(q.to) });
     return reply
       .header('content-type', 'text/csv; charset=utf-8')
       .header('content-disposition', `attachment; filename="stablecoin-${q.from.slice(0, 10)}.csv"`)
       .send(csv);
-  });
+  }));
 }

@@ -40,6 +40,26 @@
       "get": {
         "summary": "Monthly reconciliation CSV; payment and delivery dates kept apart",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -51,6 +71,48 @@
       "get": {
         "summary": "The audit log with actor and subject emails resolved. `action` is a prefix (`user.` for suspensions and role changes); `email` matches actor or subject",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -62,6 +124,34 @@
       "get": {
         "summary": "Audit trail (raw rows)",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 200,
+              "default": 100
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -82,6 +172,34 @@
       "post": {
         "summary": "Starts a credit reset, or continues the one its `idempotencyKey` started; reason required (audited). `202` at once; it runs in the background. `409 CONFLICT` while another is unfinished",
         "x-access": "**admin**",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9._:-]+$"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "idempotencyKey"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -99,7 +217,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -114,6 +233,34 @@
       "get": {
         "summary": "Account deletion queue (SEC-11)",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "verified",
+                "executing",
+                "executed",
+                "failed",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -135,6 +282,27 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -156,6 +324,27 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -167,6 +356,22 @@
       "get": {
         "summary": "Problem reports across accounts",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "resolved",
+                "all"
+              ],
+              "default": "open"
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -205,10 +410,36 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "compensate": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -220,6 +451,35 @@
       "get": {
         "summary": "Job search",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -258,7 +518,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -282,6 +543,34 @@
       "post": {
         "summary": "How many songs a lyric re-alignment run would visit and the recent runs; start one (202)",
         "x-access": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9._:-]+$"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "idempotencyKey"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -299,7 +588,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -314,6 +604,45 @@
       "get": {
         "summary": "Every official BGM track, in any state",
         "x-access": "admin",
+        "parameters": [
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "japanese_healing",
+                "lofi",
+                "jazz",
+                "pop",
+                "ambient",
+                "electronic",
+                "cinematic"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -331,10 +660,97 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "copy": {
+                    "type": "object",
+                    "properties": {
+                      "zh": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "maxLength": 120,
+                            "default": ""
+                          },
+                          "intro": {
+                            "type": "string",
+                            "maxLength": 400,
+                            "default": ""
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "ja": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "maxLength": 120,
+                            "default": ""
+                          },
+                          "intro": {
+                            "type": "string",
+                            "maxLength": 400,
+                            "default": ""
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "en": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "maxLength": 120,
+                            "default": ""
+                          },
+                          "intro": {
+                            "type": "string",
+                            "maxLength": 400,
+                            "default": ""
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    },
+                    "additionalProperties": true,
+                    "default": {}
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 24
+                    },
+                    "maxItems": 8,
+                    "default": []
+                  },
+                  "rating": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "multipleOf": 0.1,
+                    "nullable": true,
+                    "default": null
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -352,7 +768,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -373,7 +790,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -394,7 +812,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -415,10 +834,40 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unreviewed",
+                      "cleared",
+                      "refused"
+                    ]
+                  },
+                  "basis": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "default": ""
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -436,10 +885,41 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "review",
+                      "publish",
+                      "archive"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "action",
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -473,6 +953,32 @@
       "post": {
         "summary": "List every ready track; list, unlist or retire one",
         "x-access": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "revision"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -484,6 +990,32 @@
       "post": {
         "summary": "Clear sale rights for every waiting track at once, with a reason",
         "x-access": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "basis": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "basis",
+                  "revision"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -515,6 +1047,31 @@
       "put": {
         "summary": "`{ accepting, reason }`; pause/resume new NETX quotes. Existing quotes and scanning continue. Uses the separate `netx_payments` setting",
         "x-access": "**admin**",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "accepting": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "accepting"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -547,6 +1104,35 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "release",
+                      "refuse"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "decision",
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -558,6 +1144,86 @@
       "get": {
         "summary": "Orders across every account, newest first. `method` is `card` · `jpyc` · `usdc`; `email` is a prefix; `from`/`to` are JST days; `before` (ISO time) pages, and `more` says there is another page. Each row says whether delivery is held for review and carries the Stripe payment intent",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "paid",
+                "failed",
+                "refunded",
+                "partially_refunded",
+                "canceled"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "card",
+                "jpyc",
+                "usdc",
+                "netx"
+              ]
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -575,10 +1241,44 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "totalRefundedMinor": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "minimum": 0
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "totalRefundedMinor",
+                  "evidence",
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -612,6 +1312,16 @@
       "get": {
         "summary": "Case queue (reporter email masked below admin)",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -654,6 +1364,37 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "under_review",
+                      "dismissed",
+                      "upheld",
+                      "restored"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason",
+                  "status"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -686,6 +1427,28 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -718,6 +1481,35 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept_as_paid",
+                      "reject"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "decision",
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -739,6 +1531,39 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "attach_to_order",
+                      "dismiss"
+                    ]
+                  },
+                  "orderId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "decision",
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -750,6 +1575,41 @@
       "get": {
         "summary": "The dashboard: page views and visitors, signups, generations (delivered / failed / in progress), paid orders and revenue by card / JPYC / USDC, card refunds, credits granted by source and consumed. `granularity` is `day` (default) · `week` (ISO, keyed by its Monday) · `month` · `year`; buckets are J",
         "x-access": "support",
+        "parameters": [
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+              ],
+              "default": "day"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -761,6 +1621,18 @@
       "get": {
         "summary": "Accounts matching an email. **Prefix only**, three characters minimum, deleted accounts excluded — see `findUsersByEmail` for why it is not a substring search",
         "x-access": "support / admin",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 320
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -778,7 +1650,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -799,10 +1672,42 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "units": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "units"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -820,10 +1725,49 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "units": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "validityDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9._:-]+$"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "units"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -841,10 +1785,32 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -862,10 +1828,41 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "support",
+                      "admin"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason",
+                  "role"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -883,10 +1880,32 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -908,6 +1927,44 @@
     "/v1/auth/dev-login": {
       "post": {
         "summary": "Issues a real signed bearer token for a demo account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "ageConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "termsAccepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "marketingOptIn": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "email",
+                  "ageConfirmed",
+                  "termsAccepted"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -919,6 +1976,26 @@
       "post": {
         "summary": "Finish enrolling with a code from the app",
         "x-access": "user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -930,6 +2007,27 @@
       "post": {
         "summary": "Remove the second factor, with a current code",
         "x-access": "user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 16
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -963,6 +2061,32 @@
       "post": {
         "summary": "Exchange an MFA challenge and a valid code for a session that has presented the factor",
         "x-access": "public, rate-limited",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challengeToken": {
+                    "type": "string",
+                    "minLength": 20
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 16
+                  }
+                },
+                "required": [
+                  "challengeToken",
+                  "code"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -973,6 +2097,46 @@
     "/v1/checkout": {
       "post": {
         "summary": "{ \"priceKey\": \"drop_5\", \"idempotencyKey\": \"checkout-…\" }",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "priceKey": {
+                    "type": "string",
+                    "enum": [
+                      "drop_5",
+                      "pro_monthly",
+                      "premier_monthly",
+                      "market_license",
+                      "official_bgm_license"
+                    ]
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  },
+                  "successPath": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "cancelPath": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "priceKey",
+                  "idempotencyKey"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -984,6 +2148,44 @@
       "post": {
         "summary": "A browser crash caught by the error boundary. Unauthenticated on purpose: a crash on the sign-in screen is the one most worth hearing about",
         "x-access": "none",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "route": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "component": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "nullable": true,
+                    "default": null
+                  },
+                  "lang": {
+                    "type": "string",
+                    "maxLength": 8,
+                    "nullable": true,
+                    "default": null
+                  }
+                },
+                "required": [
+                  "message",
+                  "route"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1085,6 +2287,248 @@
     "/v1/generations": {
       "post": {
         "summary": "Headers: `Idempotency-Key` (required).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "simple",
+                      "custom"
+                    ],
+                    "default": "simple"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "default": ""
+                  },
+                  "lyrics": {
+                    "type": "string"
+                  },
+                  "styles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "maxItems": 6,
+                    "default": []
+                  },
+                  "instrumental": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "energy": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "default": 0.5
+                  },
+                  "durationSeconds": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "enum": [
+                              30
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              60
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              120
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              180
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              240
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "auto"
+                        ]
+                      }
+                    ],
+                    "default": 120
+                  },
+                  "voice": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "female",
+                      "male",
+                      "duet",
+                      "choir"
+                    ],
+                    "default": "auto"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ],
+                    "default": "private"
+                  },
+                  "dedication": {
+                    "type": "object",
+                    "properties": {
+                      "to": {
+                        "type": "string"
+                      },
+                      "occasion": {
+                        "type": "string",
+                        "enum": [
+                          "birthday",
+                          "thanks",
+                          "sorry",
+                          "love",
+                          "miss",
+                          "farewell",
+                          "cheer",
+                          "christmas",
+                          "new_year",
+                          "other"
+                        ]
+                      },
+                      "note": {
+                        "type": "string"
+                      },
+                      "lang": {
+                        "type": "string",
+                        "enum": [
+                          "zh",
+                          "ja",
+                          "en"
+                        ],
+                        "default": "zh"
+                      }
+                    },
+                    "required": [
+                      "to",
+                      "occasion"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "bgm": {
+                    "type": "object",
+                    "properties": {
+                      "scenario": {
+                        "type": "string",
+                        "enum": [
+                          "travel",
+                          "food",
+                          "pet",
+                          "vlog",
+                          "ad",
+                          "tech",
+                          "holiday"
+                        ]
+                      },
+                      "genre": {
+                        "type": "string",
+                        "enum": [
+                          "japanese_healing",
+                          "lofi",
+                          "jazz",
+                          "pop",
+                          "ambient",
+                          "electronic",
+                          "cinematic"
+                        ]
+                      },
+                      "mood": {
+                        "type": "string",
+                        "enum": [
+                          "warm",
+                          "romantic",
+                          "cheerful",
+                          "calm",
+                          "energetic",
+                          "mysterious"
+                        ]
+                      },
+                      "durationSeconds": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "enum": [
+                              15
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              30
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              60
+                            ]
+                          }
+                        ]
+                      },
+                      "tempo": {
+                        "type": "string",
+                        "enum": [
+                          "slow",
+                          "medium",
+                          "fast"
+                        ],
+                        "default": "medium"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "default": ""
+                      }
+                    },
+                    "required": [
+                      "scenario",
+                      "genre",
+                      "mood",
+                      "durationSeconds"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1148,6 +2592,40 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "enum": [
+                      "view",
+                      "play_start",
+                      "play_complete",
+                      "cta_click",
+                      "share",
+                      "create_entered",
+                      "song_completed"
+                    ]
+                  },
+                  "visitor": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "name",
+                  "visitor"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1169,6 +2647,36 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recipientName": {
+                    "type": "string"
+                  },
+                  "senderName": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "theme": {
+                    "type": "string",
+                    "enum": [
+                      "warm",
+                      "romantic",
+                      "celebration"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1311,6 +2819,97 @@
     "/v1/lyrics/draft": {
       "post": {
         "summary": "Lyrics written before generation, for the creator to read and edit: /create",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string"
+                  },
+                  "styles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "maxItems": 6,
+                    "default": []
+                  },
+                  "durationSeconds": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "enum": [
+                              30
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              60
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              120
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              180
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              240
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "auto"
+                        ]
+                      }
+                    ],
+                    "default": 120
+                  },
+                  "variants": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          3
+                        ]
+                      }
+                    ],
+                    "default": 1
+                  }
+                },
+                "required": [
+                  "prompt"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1322,6 +2921,45 @@
       "post": {
         "summary": "Three other ways to say one line of lyrics (docs/LYRIC_LINE_SPEC.md)",
         "x-access": "18+",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "default": ""
+                  },
+                  "lyrics": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 400
+                  },
+                  "styles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "maxItems": 6,
+                    "default": []
+                  }
+                },
+                "required": [
+                  "lyrics",
+                  "line"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1333,6 +2971,25 @@
       "post": {
         "summary": "The hint under a creator's own lyrics: each line's length in what is sung (Chinese characters, Japanese morae, English syllables), what a line has room for, and which lines may not fit. Never refuses or changes a word",
         "x-access": "user or guest, rate-limited",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lyrics": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lyrics"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1365,6 +3022,45 @@
       "get": {
         "summary": "The library's listed tracks",
         "x-access": "optional",
+        "parameters": [
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "japanese_healing",
+                "lofi",
+                "jazz",
+                "pop",
+                "ambient",
+                "electronic",
+                "cinematic"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1382,7 +3078,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1403,7 +3100,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1424,7 +3122,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1445,7 +3144,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1482,6 +3182,39 @@
       "post": {
         "summary": "Record age confirmation and terms acceptance (UI-02), with the wording version, and the marketing choice kept separate",
         "x-access": "user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ageConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "termsAccepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "marketingOptIn": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "ageConfirmed",
+                  "termsAccepted"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1493,6 +3226,23 @@
       "post": {
         "summary": "Ask for the account to be erased; lands in the console's deletion queue for identity verification",
         "x-access": "user",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1504,6 +3254,25 @@
       "post": {
         "summary": "Opt in or out of marketing mail, kept apart from the terms",
         "x-access": "user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "optIn": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "optIn"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1625,6 +3394,26 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "txHash": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{64}$"
+                  }
+                },
+                "required": [
+                  "txHash"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1635,6 +3424,56 @@
     "/v1/payments/stablecoin/quote": {
       "post": {
         "summary": "Creates or reuses the order and issues a priced quote, valid for `STABLECOIN_QUOTE_TTL_SECONDS`. Carries `amountAtomic` as a **string**, with `tokenDecimals`. USDC quotes also carry `rateText` (USD/JPY as the source wrote it) and `rateBufferBps`; both are `null` for JPYC. A USDC quote is refused wit",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "priceKey": {
+                    "type": "string",
+                    "enum": [
+                      "drop_5",
+                      "pro_monthly",
+                      "premier_monthly",
+                      "market_license",
+                      "official_bgm_license"
+                    ]
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  },
+                  "tokenKey": {
+                    "type": "string",
+                    "enum": [
+                      "jpyc",
+                      "usdc",
+                      "netx"
+                    ]
+                  },
+                  "payer": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "trackId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "priceKey",
+                  "idempotencyKey",
+                  "tokenKey",
+                  "payer"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1645,6 +3484,32 @@
     "/v1/payments/stablecoin/wallet-challenge": {
       "post": {
         "summary": "A SIWE-style message to sign; single-use nonce, short expiry",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "chainId": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "address",
+                  "chainId"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1655,6 +3520,36 @@
     "/v1/payments/stablecoin/wallet-verify": {
       "post": {
         "summary": "Recovers the address from the signature and records the wallet. One wallet belongs to one account per chain",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "address": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{130}$"
+                  }
+                },
+                "required": [
+                  "nonce",
+                  "address",
+                  "signature"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1676,6 +3571,26 @@
       "post": {
         "summary": "Ten seconds of a song were actually heard — the day-one activation metric",
         "x-access": "optional",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "trackId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "trackId"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1706,6 +3621,37 @@
       "post": {
         "summary": "List the account's projects; create one",
         "x-access": "user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "scene": {
+                    "type": "string",
+                    "enum": [
+                      "night_walk",
+                      "daily_log",
+                      "outfit",
+                      "gaming"
+                    ]
+                  }
+                },
+                "required": [
+                  "title",
+                  "scene"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1765,6 +3711,27 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1775,6 +3742,66 @@
     "/v1/rights-cases": {
       "post": {
         "summary": "**Unauthenticated and free by design** (SEC-10) — a rights holder must never",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "trackId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "audioSha256": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "reporterName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "reporterEmail": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "claimType": {
+                    "type": "string",
+                    "enum": [
+                      "copyright",
+                      "neighboring_rights",
+                      "name_or_voice",
+                      "other"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 4000
+                  },
+                  "evidenceUrls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "maxItems": 5,
+                    "default": []
+                  }
+                },
+                "required": [
+                  "reporterName",
+                  "reporterEmail",
+                  "claimType",
+                  "description"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1832,7 +3859,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1851,7 +3879,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1870,10 +3899,37 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shots": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "minItems": 1,
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "shots"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1891,7 +3947,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1912,7 +3969,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1933,7 +3991,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1953,7 +4012,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1973,7 +4033,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1987,6 +4048,32 @@
     "/v1/subscription/cancel": {
       "post": {
         "summary": "{ \"subscriptionId\": \"…\", \"idempotencyKey\": \"cancel-…\" }",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subscriptionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "subscriptionId",
+                  "idempotencyKey"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -1997,6 +4084,26 @@
     "/v1/subscription/portal": {
       "post": {
         "summary": "{ \"subscriptionId\": \"…\" }",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subscriptionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "subscriptionId"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2007,6 +4114,71 @@
     "/v1/tracks": {
       "get": {
         "summary": "Query: `state`, `q`, `projectId`, `cursor`, `limit` (≤50). Caller's tracks only.",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "processing",
+                "deliverable",
+                "suspended",
+                "deleted"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "song",
+                "bgm"
+              ]
+            }
+          }
+        ],
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2086,6 +4258,44 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string"
+                  },
+                  "occasion": {
+                    "type": "string",
+                    "enum": [
+                      "birthday",
+                      "thanks",
+                      "sorry",
+                      "love",
+                      "miss",
+                      "farewell",
+                      "cheer",
+                      "christmas",
+                      "new_year",
+                      "other"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "to",
+                  "occasion"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2107,6 +4317,26 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "instructions": {
+                    "type": "string",
+                    "default": ""
+                  },
+                  "lyrics": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2127,6 +4357,43 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clipStartSeconds": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "clipDurationSeconds": {
+                    "type": "integer",
+                    "minimum": 5
+                  },
+                  "fadeOut": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "mp3",
+                      "wav"
+                    ],
+                    "default": "mp3"
+                  }
+                },
+                "required": [
+                  "clipStartSeconds",
+                  "clipDurationSeconds"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2167,6 +4434,42 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recipientName": {
+                    "type": "string"
+                  },
+                  "senderName": {
+                    "type": "string",
+                    "default": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "default": ""
+                  },
+                  "theme": {
+                    "type": "string",
+                    "enum": [
+                      "warm",
+                      "romantic",
+                      "celebration"
+                    ],
+                    "default": "warm"
+                  }
+                },
+                "required": [
+                  "recipientName"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2207,6 +4510,50 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "missing_vocals",
+                      "lyrics_out_of_sync",
+                      "audio_quality",
+                      "download_failed",
+                      "other"
+                    ]
+                  },
+                  "atSeconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "audioConsent": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[\\w.:-]+$"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2244,7 +4591,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -2263,7 +4611,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -2284,7 +4633,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
@@ -2292,7 +4642,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -2334,10 +4685,74 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "duration": {
+                    "type": "number",
+                    "minimum": 3,
+                    "maximum": 245
+                  },
+                  "frames": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "jpeg": {
+                          "type": "string",
+                          "minLength": 4,
+                          "maxLength": 600000
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "jpeg"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "minItems": 1,
+                    "maxItems": 200
+                  },
+                  "ending": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 600000
+                  },
+                  "rightsConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "start",
+                  "duration",
+                  "frames",
+                  "rightsConfirmed"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2355,7 +4770,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -2374,10 +4790,61 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "seconds": {
+                    "type": "number",
+                    "exclusiveMinimum": true,
+                    "minimum": 0
+                  },
+                  "clipStart": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "clipEnd": {
+                    "type": "number",
+                    "exclusiveMinimum": true,
+                    "minimum": 0
+                  },
+                  "style": {
+                    "type": "string",
+                    "enum": [
+                      "neon_rain",
+                      "seaside_sunset",
+                      "soft_watercolor"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "nullable": true
+                  },
+                  "endCard": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "style"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2394,10 +4861,32 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "png": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2100000
+                  }
+                },
+                "required": [
+                  "png"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2414,10 +4903,67 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "duration": {
+                    "type": "number",
+                    "minimum": 3,
+                    "maximum": 245
+                  },
+                  "frames": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "jpeg": {
+                          "type": "string",
+                          "minLength": 4,
+                          "maxLength": 950000
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "jpeg"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "minItems": 1,
+                    "maxItems": 200
+                  },
+                  "ending": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 950000
+                  }
+                },
+                "required": [
+                  "start",
+                  "duration",
+                  "frames"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2438,6 +4984,25 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2455,10 +5020,43 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "cover",
+                      "photo"
+                    ]
+                  },
+                  "how": {
+                    "type": "string",
+                    "enum": [
+                      "download",
+                      "share_opened",
+                      "shared"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "how"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2480,6 +5078,29 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
+                  }
+                },
+                "required": [
+                  "visibility"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2497,7 +5118,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -2512,6 +5134,27 @@
       "post": {
         "summary": "The account signed in now takes the song this browser made as a guest, when the person says so",
         "x-access": "18+",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "guestToken": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "guestToken"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2534,6 +5177,41 @@
       "post": {
         "summary": "Open a guest trial session for this browser (docs/GROWTH_SPEC.md, part three)",
         "x-access": "public, rate-limited",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "deviceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "ageConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "termsAccepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "source": {}
+                },
+                "required": [
+                  "deviceId",
+                  "ageConfirmed",
+                  "termsAccepted"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"
@@ -2545,6 +5223,42 @@
       "post": {
         "summary": "A page was shown; the dashboard's visit numbers. Body `{ visitorId, path, refHost? }`: `visitorId` is a random UUID the browser made and keeps in localStorage (not the account, not an IP); `path` is stored without query string or fragment and with identifier-like segments collapsed to `:id`, because",
         "x-access": "optional",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "visitorId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "pattern": "^\\/"
+                  },
+                  "refHost": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "pattern": "^[a-z0-9.-]+$"
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "visitorId",
+                  "path"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "See docs/API.md"

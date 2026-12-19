@@ -5,6 +5,7 @@ import { normalizeSource } from '@yuha/contracts';
 import { AppError } from '@yuha/contracts';
 import type { AppContext } from '../context.js';
 import { claimGuestTrial, openGuestTrial } from '../services/guest-trial.js';
+import { withInput } from './input.js';
 
 /**
  * POST /v1/trial/start — a session for one song without an account
@@ -25,11 +26,11 @@ export default async function trialRoutes(app: FastifyInstance, opts: { ctx: App
   app.post(
     '/v1/trial/start',
     { config: { rateLimit: { max: 10, timeWindow: '1 hour' } } },
-    async (req, reply) => {
-      const body = startBody.parse(req.body);
+    withInput({ body: startBody }, async (req, reply, input) => {
+      const body = input.body();
       const opened = await openGuestTrial(ctx, { deviceId: body.deviceId, ip: req.ip, source: normalizeSource(body.source) });
       return reply.status(201).send({ token: opened.token, expiresAt: opened.expiresAt.toISOString(), userId: opened.userId });
-    },
+    }),
   );
 
   /**
@@ -46,6 +47,7 @@ export default async function trialRoutes(app: FastifyInstance, opts: { ctx: App
     return { trackId: song?.id ?? null };
   });
 
+  const trialClaimBody = z.object({ guestToken: z.string().min(10).max(2000) });
   /**
    * POST /v1/trial/claim — the account signed in now takes the song made on
    * this browser before it signed in. Only when the person says so
@@ -53,8 +55,8 @@ export default async function trialRoutes(app: FastifyInstance, opts: { ctx: App
    * its own age and terms: the guest's confirmation was the guest's.
    * An account only: a guest cannot claim into another guest.
    */
-  app.post('/v1/trial/claim', { preHandler: app.requireAgeConfirmed }, async (req) => {
-    const body = z.object({ guestToken: z.string().min(10).max(2000) }).parse(req.body);
+  app.post('/v1/trial/claim', { preHandler: app.requireAgeConfirmed }, withInput({ body: trialClaimBody }, async (req, reply, input) => {
+    const body = input.body();
     return claimGuestTrial(ctx, { guestToken: body.guestToken, userId: req.user!.id });
-  });
+  }));
 }

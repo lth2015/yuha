@@ -16,6 +16,7 @@ import {
 } from '@yuha/db';
 import { licenseStateFor } from '../services/market.js';
 import type { AppContext } from '../context.js';
+import { withInput } from './input.js';
 
 export function toPublicTrackView(
   ctx: AppContext,
@@ -100,9 +101,9 @@ export default async function exploreRoutes(app: FastifyInstance, opts: { ctx: A
    *
    * Unpublishing revokes the shared link immediately.
    */
-  app.post('/v1/tracks/:id/visibility', { preHandler: app.requireAuth, config: { guestAllowed: true } }, async (req) => {
+  app.post('/v1/tracks/:id/visibility', { preHandler: app.requireAuth, config: { guestAllowed: true } }, withInput({ body: setVisibilityRequest }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
-    const body = setVisibilityRequest.parse(req.body);
+    const body = input.body();
     const moved = await setTrackVisibility({
       trackId: id,
       ownerId: req.user!.id,
@@ -121,5 +122,5 @@ export default async function exploreRoutes(app: FastifyInstance, opts: { ctx: A
       isInternal: ctx.config.isDemo,
     });
     return { trackId: id, visibility: body.visibility };
-  });
+  }));
 }

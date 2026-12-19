@@ -17,6 +17,7 @@ import { claimLyricDrafts, recordCostEvent, settleLyricDraft, trackEvent } from 
 import { readJapaneseLines } from '@yuha/providers';
 import type { AppContext } from '../context.js';
 import { assertWithinDailyBudget } from '../services/generation.js';
+import { withInput } from './input.js';
 
 /**
  * POST /v1/lyrics/draft — lyrics written before generation.
@@ -49,8 +50,8 @@ export default async function lyricsRoutes(app: FastifyInstance, opts: { ctx: Ap
   app.post(
     '/v1/lyrics/measure',
     { preHandler: app.requireAuth, config: { guestAllowed: true, rateLimit: { max: 60, timeWindow: '1 minute' } } },
-    async (req) => {
-      const { lyrics } = measureBody.parse(req.body);
+    withInput({ body: measureBody }, async (req, reply, input) => {
+      const { lyrics } = input.body();
       const secondsPerLine = ctx.config.LYRIC_SECONDS_PER_LINE;
       const first = measureLyricLines(lyrics, { secondsPerLine });
       if (first.lang !== 'ja') return first;
@@ -62,14 +63,14 @@ export default async function lyricsRoutes(app: FastifyInstance, opts: { ctx: Ap
         // Unread lines stay uncounted; a hint that cannot read is a hint that says less.
         return first;
       }
-    },
+    }),
   );
 
   app.post(
     '/v1/lyrics/draft',
     { preHandler: app.requireAgeConfirmed },
-    async (req): Promise<LyricDraftResponse> => {
-      const body = lyricDraftRequest.parse(req.body);
+    withInput({ body: lyricDraftRequest }, async (req, reply, input) => {
+      const body = input.body();
       const userId = req.user!.id;
 
       const write = ctx.text.writeLyrics?.bind(ctx.text);
@@ -136,7 +137,7 @@ export default async function lyricsRoutes(app: FastifyInstance, opts: { ctx: Ap
         remaining: claim.remaining,
         ...(body.variants === 3 ? { variants: ok.map((w) => ({ angle: w.angle!, lyrics: w.lyrics! })) } : {}),
       };
-    },
+    }),
   );
 
   /**
@@ -151,8 +152,8 @@ export default async function lyricsRoutes(app: FastifyInstance, opts: { ctx: Ap
   app.post(
     '/v1/lyrics/line',
     { preHandler: app.requireAgeConfirmed },
-    async (req): Promise<LyricLineResponse> => {
-      const body = lyricLineRequest.parse(req.body);
+    withInput({ body: lyricLineRequest }, async (req, reply, input) => {
+      const body = input.body();
       const userId = req.user!.id;
       if (!isSungLine(body.lyrics.split('\n')[body.line])) {
         throw new AppError('VALIDATION_FAILED', 'line must be a sung line of the lyrics, not empty and not a section marker');
@@ -208,6 +209,6 @@ export default async function lyricsRoutes(app: FastifyInstance, opts: { ctx: Ap
       if (outcome === 'refused') throw new AppError('UPSTREAM_REJECTED', 'the lyrics model declined this line');
       if (outcome !== 'ok') throw new AppError('UPSTREAM_UNAVAILABLE', 'the line could not be rewritten');
       return { lines, remaining: claim.remaining };
-    },
+    }),
   );
 }

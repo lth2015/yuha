@@ -36,6 +36,7 @@ import { screenDedication } from '../services/generation.js';
 import { toPublicTrackView } from './explore.js';
 import { removeSceneMvsOfTrack } from '../services/scene-mv-cleanup.js';
 import { lyricSyncStateFor, lyricSyncStateOnOpen } from '../services/lyric-sync-state.js';
+import { withInput } from './input.js';
 
 async function toTrackView(
   ctx: AppContext,
@@ -89,8 +90,8 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
   const { ctx } = opts;
 
   /** GET /v1/tracks — private library, scoped to the caller (UI-08). */
-  app.get('/v1/tracks', { preHandler: app.requireAuth }, async (req) => {
-    const q = listTracksQuery.parse(req.query);
+  app.get('/v1/tracks', { preHandler: app.requireAuth }, withInput({ query: listTracksQuery }, async (req, reply, input) => {
+    const q = input.query();
     const rows = await listTracks({
       userId: req.user!.id,
       limit: q.limit + 1,
@@ -106,7 +107,7 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
       items,
       nextCursor: rows.length > q.limit ? page[page.length - 1]!.created_at.toISOString() : null,
     };
-  });
+  }));
 
   /**
    * GET /v1/tracks/:id — owner detail with exports, or a published song read
@@ -185,11 +186,11 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
         },
       },
     },
-    async (req) => {
+    withInput({ body: createExportRequest }, async (req, reply, input) => {
       const { id } = req.params as { id: string };
-      const body = createExportRequest.parse(req.body);
+      const body = input.body();
       return createExport(ctx, { userId: req.user!.id, trackId: id, request: body });
-    },
+    }),
   );
 
   /** Re-issues a short-lived link for an existing export (UI-08 "再ダウンロード"). */
@@ -291,14 +292,14 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
    * now nothing read it at either door. No credit is spent and no audio is
    * touched — the song is already made, and this only says what it is called.
    */
-  app.post('/v1/tracks/:id/title', { preHandler: app.requireAuth }, async (req) => {
+  app.post('/v1/tracks/:id/title', { preHandler: app.requireAuth }, withInput({ body: renameTrackRequest }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
     // Ownership first, and a missing song and someone else's song answer
     // identically: a 403 here would confirm that an id names a real song.
     const track = await getTrackForUser(id, req.user!.id);
     if (!track) throw new AppError('NOT_FOUND', 'song not found');
 
-    const parsed = renameTrackRequest.safeParse(req.body);
+    const parsed = input.body.safe();
     if (!parsed.success) {
       throw new AppError('VALIDATION_FAILED', 'a song needs a name, and it has a length limit');
     }
@@ -326,7 +327,7 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
       isInternal: ctx.config.isDemo,
     });
     return { trackId: track.id, title };
-  });
+  }));
 
   /**
    * POST /v1/tracks/:id/dedication — the owner corrects who the song is for.
@@ -339,13 +340,13 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
    * they are. The stored preview card shows the old name, so it goes now and
    * the owner's page draws a new one.
    */
-  app.post('/v1/tracks/:id/dedication', { preHandler: app.requireAuth }, async (req) => {
+  app.post('/v1/tracks/:id/dedication', { preHandler: app.requireAuth }, withInput({ body: editDedicationRequest }, async (req, reply, input) => {
     const { id } = req.params as { id: string };
     const track = await getTrackForUser(id, req.user!.id);
     if (!track) throw new AppError('NOT_FOUND', 'song not found');
     if (!track.dedication) throw new AppError('CONFLICT', 'this song was not written for somebody');
 
-    const parsed = editDedicationRequest.safeParse(req.body);
+    const parsed = input.body.safe();
     if (!parsed.success) throw new AppError('VALIDATION_FAILED', 'a dedication needs a name and an occasion, within their limits');
     const { to, occasion, note } = parsed.data;
     screenDedication({ to, note });
@@ -369,7 +370,7 @@ export default async function trackRoutes(app: FastifyInstance, opts: { ctx: App
       isInternal: ctx.config.isDemo,
     });
     return { trackId: track.id, dedication };
-  });
+  }));
 
   app.post('/v1/tracks/:id/adopted', { preHandler: app.requireAuth }, async (req, reply) => {
     const { id } = req.params as { id: string };

@@ -12,6 +12,7 @@ import {
 import { dismissUnfinishedJob, getBalance, getJob, getTrackForUser, listOpenJobs, listUnfinishedJobs, trackEvent } from '@yuha/db';
 import type { AppContext } from '../context.js';
 import { cancelGeneration, createGeneration, getJobDraft, getJobViews, getJobView } from '../services/generation.js';
+import { withInput } from './input.js';
 
 export default async function generationRoutes(app: FastifyInstance, opts: { ctx: AppContext }) {
   const { ctx } = opts;
@@ -35,7 +36,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
         },
       },
     },
-    async (req, reply) => {
+    withInput({ body: createGenerationRequest }, async (req, reply, input) => {
       const rawKey = req.headers[IDEMPOTENCY_HEADER];
       const parsedKey = idempotencyKeySchema.safeParse(Array.isArray(rawKey) ? rawKey[0] : rawKey);
       if (!parsedKey.success) {
@@ -46,7 +47,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
           parsedKey.error.issues[0]?.message ?? `a valid ${IDEMPOTENCY_HEADER} header is required`,
         );
       }
-      const body = createGenerationRequest.parse(req.body);
+      const body = input.body();
 
       const result = await createGeneration(ctx, {
         userId: req.user!.id,
@@ -61,7 +62,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
         ...await getJobView(ctx, result.job.id, req.user!.id),
         deduplicated: result.deduplicated,
       });
-    },
+    }),
   );
 
   /**
@@ -147,7 +148,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
   app.post(
     '/v1/tracks/:id/edit',
     { preHandler: app.requireAgeConfirmed },
-    async (req, reply) => {
+    withInput({ body: editRequestSchema }, async (req, reply, input) => {
       const { id } = req.params as { id: string };
       const rawKey = req.headers[IDEMPOTENCY_HEADER];
       const parsedKey = idempotencyKeySchema.safeParse(Array.isArray(rawKey) ? rawKey[0] : rawKey);
@@ -159,7 +160,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
           parsedKey.error.issues[0]?.message ?? `a valid ${IDEMPOTENCY_HEADER} header is required`,
         );
       }
-      const body = editRequestSchema.parse(req.body);
+      const body = input.body();
 
       const track = await getTrackForUser(id, req.user!.id);
       if (!track) throw new AppError('NOT_FOUND', 'track not found');
@@ -243,7 +244,7 @@ export default async function generationRoutes(app: FastifyInstance, opts: { ctx
         deduplicated: result.deduplicated,
         revision: { title: revision.title, styles: revision.styles, hasLyrics: !!revision.lyrics },
       });
-    },
+    }),
   );
 
   /**
