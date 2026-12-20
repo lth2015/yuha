@@ -71,11 +71,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.1.2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22.13.1
           cache: pnpm
@@ -83,7 +83,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -112,7 +112,7 @@ jobs:
 
       - name: Restore cached audio fixtures
         id: fixtures
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: assets/fixtures/audio
           # The generator is the only input: it synthesises every file from
@@ -286,11 +286,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.1.2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22.13.1
           cache: pnpm
@@ -303,7 +303,7 @@ jobs:
 
       - name: Restore cached audio fixtures
         id: fixtures
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: assets/fixtures/audio
           key: audio-fixtures-${{ hashFiles('scripts/make-audio-fixtures.mjs') }}
@@ -328,7 +328,7 @@ jobs:
       # what Chromium needs because it ships Google Chrome.
       - name: Restore cached Playwright Chromium
         id: pw-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
