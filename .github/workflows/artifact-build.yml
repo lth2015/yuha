@@ -50,7 +50,7 @@ jobs:
           echo "tag=${date_tag}-${SHA:0:6}" >> "$GITHUB_OUTPUT"
 
       - name: Debug GitHub OIDC claims
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const token = await core.getIDToken('sts.amazonaws.com');
@@ -66,7 +66,7 @@ jobs:
               environment: payload.environment
             });
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -75,7 +75,7 @@ jobs:
       - uses: aws-actions/amazon-ecr-login@v2
         id: ecr
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build and push API image
         env:
@@ -151,7 +151,7 @@ jobs:
           # through /air, so opening one never loads the web app first.
           AIR_SHARE_BASE=https://yuha.studio/air/index.html pnpm --filter @yuha/air build:web
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-dist-${{ steps.commit.outputs.sha }}
           path: apps/web/dist
