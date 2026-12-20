@@ -74,7 +74,7 @@ jobs:
           aws --version
 
       - name: Install kubectl
-        uses: azure/setup-kubectl@v4
+        uses: azure/setup-kubectl@v5
 
       - name: Resolve image tag
         id: image
@@ -86,7 +86,7 @@ jobs:
           echo "tag=${date_tag}-${SHA:0:6}" >> "$GITHUB_OUTPUT"
 
       - name: Debug GitHub OIDC claims
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const token = await core.getIDToken('sts.amazonaws.com');
@@ -102,7 +102,7 @@ jobs:
               environment: payload.environment
             });
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -127,7 +127,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Download the matching web artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: web-dist-${{ steps.release.outputs.commit_sha }}
           path: apps/web/dist
