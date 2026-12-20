@@ -938,8 +938,12 @@ describe('SEC-06 / §3.1: the runtime descriptor exposes no secrets', () => {
       DATABASE_URL: 'mysql://u:p@localhost:3306/x',
       DEV_AUTH_SECRET: 'x',
       STORAGE_SIGNING_SECRET: 'y',
+      // All four statutory rows (tests/tokusho-required.test.ts), and still
+      // no address: that is what this pins.
       LEGAL_ENTITY_NAME: 'テスト事業主',
+      LEGAL_ENTITY_REPRESENTATIVE: '山田太郎',
       LEGAL_ENTITY_CONTACT: 'legal@example.com',
+      LEGAL_ENTITY_PHONE: '03-0000-0000',
     } as never);
     expect(cfg.legalEntityConfigured).toBe(true);
   });

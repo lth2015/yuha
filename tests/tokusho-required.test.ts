@@ -26,7 +26,7 @@ const ALL = {
   LEGAL_ENTITY_NAME: 'テスト事業主',
   LEGAL_ENTITY_REPRESENTATIVE: 'テスト代表',
   LEGAL_ENTITY_CONTACT: 'legal@example.com',
-  LEGAL_ENTITY_PHONE: '000-0000-0000',
+  LEGAL_ENTITY_PHONE: '03-0000-0000',
 };
 
 describe('the API’s 特商法 fields in production', () => {
