@@ -1,4 +1,4 @@
-import { ConfigError, loadConfig, resolveEnv } from '../config.js';
+import { ConfigError, apiDisclosureProblems, loadConfig, resolveEnv } from '../config.js';
 
 /**
  * Would this environment start in production mode, and if not, what is wrong
@@ -126,6 +126,10 @@ export function productionReadiness(env: NodeJS.ProcessEnv): Readiness {
       const what = scrub(p, resolved);
       problems.push({ what, where: whereFor(what) });
     }
+  }
+  // What the API also refuses to start without, which loadConfig does not check.
+  for (const what of apiDisclosureProblems({ ...resolved, mode: 'production' })) {
+    problems.push({ what, where: whereFor(what) });
   }
 
   const stripe = {

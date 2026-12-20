@@ -861,6 +861,34 @@ export function resolveEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.Process
   return configEnv;
 }
 
+/**
+ * The 特商法 fields the API must have in production, beyond the two
+ * `loadConfig` requires: 運営統括責任者 and a telephone number. Blank counts as
+ * missing.
+ *
+ * The API's rule, not `loadConfig`'s. The worker runs the same `loadConfig`
+ * from a different secret object (qa-music-worker-secrets-kv) and never
+ * renders the disclosure; refusing to start it for these would stop song
+ * generation over a field it does not use. The API serves the page and takes
+ * the payments, so it refuses (apps/api/src/index.ts), and the production
+ * preflight reports the same (services/production-readiness.ts).
+ * tests/tokusho-required.test.ts.
+ */
+export function apiDisclosureProblems(config: {
+  mode: string;
+  LEGAL_ENTITY_REPRESENTATIVE?: string | undefined;
+  LEGAL_ENTITY_PHONE?: string | undefined;
+}): string[] {
+  if (config.mode !== 'production') return [];
+  const problems: string[] = [];
+  for (const key of ['LEGAL_ENTITY_REPRESENTATIVE', 'LEGAL_ENTITY_PHONE'] as const) {
+    if (!config[key]?.trim()) {
+      problems.push(`production mode requires ${key} for the API (特定商取引法: 運営統括責任者 and 電話番号 are statutory)`);
+    }
+  }
+  return problems;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const configEnv = resolveEnv(env);
   const parsed = envSchema.safeParse(configEnv);
@@ -1365,7 +1393,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     adapters,
     alignment,
     video,
-    legalEntityConfigured: !!(e.LEGAL_ENTITY_NAME && e.LEGAL_ENTITY_CONTACT),
+    // All four 特商法 rows, so the draft banner shows while any is missing
+    // (production's API refuses to start without them: apiDisclosureProblems).
+    legalEntityConfigured: [e.LEGAL_ENTITY_NAME, e.LEGAL_ENTITY_REPRESENTATIVE, e.LEGAL_ENTITY_CONTACT, e.LEGAL_ENTITY_PHONE].every(
+      (v) => !!v?.trim(),
+    ),
   };
 }
 

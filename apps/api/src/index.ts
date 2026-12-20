@@ -1,5 +1,5 @@
 import { closeDb, migrate } from '@yuha/db';
-import { ConfigError, loadConfig } from './config.js';
+import { ConfigError, apiDisclosureProblems, loadConfig } from './config.js';
 import { createContext } from './context.js';
 import { buildServer } from './server.js';
 
@@ -7,6 +7,9 @@ async function main(): Promise<void> {
   let config;
   try {
     config = loadConfig();
+    // The API alone also needs every 特商法 row (the worker does not render it).
+    const disclosure = apiDisclosureProblems(config);
+    if (disclosure.length) throw new ConfigError(disclosure);
   } catch (err) {
     if (err instanceof ConfigError) {
       // §3.1: an invalid mode/adapter combination fails at start-up rather than
